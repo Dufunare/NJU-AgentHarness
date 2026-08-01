@@ -178,3 +178,34 @@ Question 3 resolved: WebUI is a local observation and mechanism-demo interface o
 - No unresolved choices hidden inside prose.
 - No V0 requirements for MCP, Skills, multi-agent orchestration, vector memory, complex RAG, or full Agent OS.
 - Every core mechanism must be testable with Scripted Mock LLM and no network.
+
+## Review Revision Log
+
+### Revision 1 - Blocking Review Items
+
+Human review decision: do not confirm the first `SPEC.md`; revise it before moving to `writing-plans`.
+
+Accepted changes:
+
+- Add concrete credential management: `CredentialStore`, OS keychain adapter, environment fallback, `.env` development fallback, hidden set, status, update, and clear flows.
+- Config may store only `credentialRef`, never raw keys.
+- WebUI remains thin but must support temporary public mock-only deployment for course evaluation.
+- Add minimal approval closure: `approve <run-id>`, `reject <run-id>`, `approvePendingAction()`, and `rejectPendingAction()`.
+- Restrict `GovernanceDecision.kind` to `allow`, `deny`, and `requires_approval`.
+- Move command timeout to `ToolResult.status = timeout` and feedback classification.
+- Move run budget exits to `RunStopReason.max_rounds` and `RunStopReason.wall_clock_budget_exceeded`.
+- Clarify that passing tests are feedback only; explicit subsequent `done` is required for completion.
+- Require `ScriptedMockLLM` input assertions so feedback reinjection is tested rather than assumed.
+- Add non-functional requirements for performance, security, usability, and observability.
+- Add concrete technology choices and targets: Node.js 22 LTS, TypeScript strict mode, Vitest, Zod, Commander, Fastify, Vite/React, Open Design UI guidance, Windows x64 native artifact, Linux x64 container, and mock-only public WebUI deployment.
+- Add dual CI requirements for GitHub Actions and GitLab CI, including GitLab `unit-test`.
+- Rewrite non-goal acceptance wording in English.
+- Specify fingerprint stability, raw response redaction, protected `.harness/` state, and README final content requirements.
+
+Self-review after revision:
+
+- The revised `SPEC.md` separates governance decisions from tool timeout and run-budget stop reasons.
+- The revised `SPEC.md` requires explicit `done` after pass feedback.
+- The revised `SPEC.md` makes `ScriptedMockLLM` fail when expected feedback is missing from context.
+- The revised `SPEC.md` includes concrete NFRs, technology choices, deployment target, CI targets, and credential flows.
+- No harness implementation code was created during this revision.

@@ -20,9 +20,9 @@ Planned in `SPEC.md`; implementation steps will be listed in `PLAN.md`.
 
 Planned in `SPEC.md`; implementation steps will be listed in `PLAN.md`.
 
-## Web UI
+## WebUI
 
-Planned as a local thin shell over the same `HarnessCore` API used by CLI.
+Planned as a thin shell over the same `HarnessCore` API used by CLI. It must run locally and support a temporary public mock-only Render deployment for course evaluation.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ Planned around `harness.config.json`.
 
 ## Security Boundaries
 
-V0 is mock-first and does not require real LLM credentials for tests or demos. See `SPEC.md`.
+V0 is mock-first and does not require real LLM credentials for tests, demos, CI, or public mock-only WebUI deployment. Experimental real-provider credentials are stored through `CredentialStore`; config stores only `credentialRef`.
 
 ## Testing
 
@@ -38,7 +38,7 @@ Planned as deterministic offline tests with `ScriptedMockLLM`.
 
 ## Distribution
 
-Planned binary build and Docker startup paths are described in `SPEC.md`.
+Planned Windows x64 binary, Linux x64 Docker, and mock-only WebUI deployment paths are described in `SPEC.md`.
 
 ## Directory Structure
 

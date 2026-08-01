@@ -114,3 +114,33 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Human refinement: acceptance wording should say "Non-goals 中列出的能力不会作为 V0 验收条件" rather than "V0 scope boundary 中列出的能力没有被偷偷实现为必需功能."
 - Scope decision: all core tests and mechanism demos use `ScriptedMockLLM` and must not access network or real LLM APIs.
 - Next process step: write complete `SPEC.md`, self-review it for ambiguity/open items/scope creep, then ask for human review before invoking `writing-plans`.
+
+## 2026-08-01 - REVIEW-001 - SPEC Revision Required
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:brainstorming`.
+- Human review decision: do not confirm `SPEC.md`; revise blocking issues before `writing-plans`.
+- Required revisions accepted:
+  - Add real V0 credential storage through `CredentialStore`, including OS keychain adapter, environment fallback, `.env` development fallback, hidden set, status, update, and clear flows.
+  - Change WebUI from local-only to local plus temporary public mock-only demo deployment.
+  - Close the minimum approval loop with `approve <run-id>`, `reject <run-id>`, `approvePendingAction()`, and `rejectPendingAction()`.
+  - Remove `timeout` and budget outcomes from `GovernanceDecision`; command timeout belongs to `ToolResult` and feedback, while run budgets belong to `RunStopReason`.
+  - Clarify completion semantics: passing tests are feedback; only explicit subsequent `done` completes a run.
+  - Strengthen `ScriptedMockLLM` with input assertions proving feedback is present in context before corrective actions are returned.
+  - Add non-functional requirements, complete technology choices, Open Design WebUI guidance, and dual CI requirements.
+- Additional refinements accepted:
+  - Use English wording for the non-goal acceptance boundary.
+  - Rename `LLMProvider interface` tests to `LLMProvider contract tests`.
+  - Replace dynamic severity escalation with a fixed severity mapping.
+  - Exclude unstable fields from fingerprints.
+  - Redact `AgentDecision.raw` before trace storage.
+  - Store memory, trace, and pending approval state under protected `.harness/`.
+  - Block agent-requested writes to `.harness/`.
+  - Expand README final requirements.
+
+## 2026-08-01 - REVIEW-002 - SPEC Revision Applied
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:brainstorming`.
+- Files revised: `SPEC.md`, `README.md`, `SPEC_PROCESS.md`, `AGENT_LOG.md`.
+- Self-review result: revised `SPEC.md` now covers credential storage, mock-only public WebUI deployment, resumable approval flow, timeout responsibility split, explicit completion semantics, input-asserting `ScriptedMockLLM`, non-functional requirements, technology choices, Open Design guidance, and dual CI.
+- Self-review result: no harness implementation files were created.
+- Process state: wait for human review of revised `SPEC.md`; do not invoke `writing-plans` until SPEC is confirmed.
