@@ -1,0 +1,180 @@
+# SPEC_PROCESS
+
+This document records how the project spec and plan are generated through Superpowers brainstorming and planning.
+
+## Source Materials
+
+- `docs/reference/general demand.md`
+- `docs/reference/AI4SE_Final_Project_A_Coding_Agent_Harness.md`
+- `docs/reference/Agent 的一生 · 一段伪代码看懂全过程.html`
+
+## Initial Understanding
+
+The project is AI4SE final project A: Coding Agent Harness. The complete requirement is the general course requirements plus the harness-specific requirements.
+
+V0 must be small enough to finish with strong deterministic tests, but complete enough to demonstrate a real harness:
+
+- Own agent loop, not a wrapper around an existing agent framework.
+- Injectable LLM abstraction with Scripted Mock LLM.
+- Tool dispatch for coding operations.
+- Deterministic feedback loop as the main contribution.
+- Minimal governance, memory, and declarative configuration.
+- CLI, thin WebUI, binary build, and Docker startup.
+
+## Brainstorming Log
+
+### Iteration 1 - Scope Freeze
+
+Human decision: freeze V0 as a minimal course-deliverable harness, with feedback loop as the focus and full Agent OS features out of scope.
+
+Accepted by agent: yes.
+
+Reason: the course values engineered mechanisms that remain testable after removing the real LLM. A focused feedback-loop harness better satisfies that than a broad but shallow agent platform.
+
+### Iteration 2 - Repository Initialization
+
+Observation: Git repository already existed on `main`, with `origin/main` configured.
+
+Decision: do not run `git init`; record the existing initialized state instead.
+
+Reason: rerunning initialization is unnecessary, and the user asked to avoid irreversible operations.
+
+### Iteration 3 - Reference Material Registration
+
+Observation: source materials already existed under `Docs/reference/`.
+
+Decision: normalize the directory to `docs/reference/`.
+
+Reason: the user explicitly requested `docs/reference/`; the operation preserves files and only aligns naming.
+
+### Iteration 4 - Technology Stack
+
+Question: should V0 use TypeScript / Node.js?
+
+Human answer: TypeScript / Node.js is acceptable.
+
+Decision: use TypeScript / Node.js as the planned V0 stack.
+
+Reason: one language can cover the harness core, CLI, thin WebUI, Scripted Mock LLM tests, JSON/YAML declarative configuration, binary packaging, and Docker startup without broadening the implementation surface.
+
+### Iteration 5 - LLM Provider Boundary
+
+Question: what should V0 require for real LLM integration?
+
+Human answer: `ScriptedMockLLM` is the deterministic runtime baseline. All core mechanisms, automated tests, and mechanism demos must avoid network and real models. An experimental OpenAI-compatible provider may exist only to prove the LLM abstraction can connect to a real supplier.
+
+Decision: V0 will be mock-first and CI-offline. The OpenAI-compatible provider will be intentionally thin: single-turn non-streaming request, fixed timeout, and basic error normalization. It will not include production-grade retry, rate limiting, streaming, or multi-provider compatibility.
+
+Reason: this preserves the course's core requirement that mechanisms remain deterministic and testable after removing real LLM behavior, while still demonstrating that the abstraction is not mock-only.
+
+### Iteration 6 - Thin WebUI Boundary
+
+Question: how much should the required WebUI do in V0?
+
+Human answer: accept the recommended local observation and demo interface.
+
+Decision: V0 WebUI will run locally and focus on inspecting a mock harness run. It will show round trace, action, tool result, feedback classification, stop reason, and approval-pending state. It may start one scripted demo run, but will not become a full project-management interface.
+
+Reason: the UI requirement is real, but the project's main scoring depth is deterministic harness behavior. A thin observability UI demonstrates the mechanisms without competing with them.
+
+### Iteration 7 - Approach Selection
+
+Options presented:
+
+- Feedback-loop-first minimal modular harness.
+- CLI-first harness with WebUI reading trace files.
+- WebUI-driven harness demo.
+
+Human answer: confirm the feedback-loop-first minimal modular harness.
+
+Human modification: absorb one feature from the CLI-first option. CLI remains the primary development and testing entry point; WebUI is a thin visualization shell over the same core API, not a trace-file reader.
+
+Decision: V0 will use a UI-agnostic core harness API consumed by CLI, WebUI, tests, and scripted mechanism demos.
+
+Reason: this keeps the feedback-loop mechanisms central while still making the WebUI honest: it observes the same runtime path rather than replaying stale artifacts.
+
+### Iteration 8 - Architecture Boundary Approval
+
+Design section presented: TypeScript / Node.js single repository with a UI-agnostic `HarnessCore`; CLI, WebUI, tests, and mechanism demos consume the same core API. Core modules are `core`, `llm`, `tools`, `governance`, `feedback`, `memory`, `config`, `trace`, `cli`, and `webui`.
+
+Human answer: confirmed.
+
+Decision: architecture and module boundary section is approved for `SPEC.md`.
+
+### Iteration 9 - Core Data Flow and Feedback Approval
+
+Design section presented: run flow from config and context assembly through LLM decision, governance, tool execution, feedback classification, context reinjection, trace recording, and stop conditions.
+
+Human answer: confirmed.
+
+Decision: core data flow and feedback-loop section is approved for `SPEC.md`.
+
+### Iteration 10 - Governance Approval and Refinement
+
+Design section presented: governance, security, and approval state. Governance produces structured outcomes for allowed, denied, approval-pending, timeout, and budget-exceeded actions.
+
+Human answer: confirmed with refinement.
+
+Human refinement: Governance only performs policy judgment and state transition; it does not execute tools and does not depend on the LLM. All governance outcomes must be expressed as structured `GovernanceDecision` values and written into trace as the single source for CLI, WebUI, and tests.
+
+Decision: governance section is approved for `SPEC.md` with the human refinement included.
+
+### Iteration 11 - Configuration, Memory, Interfaces, and Delivery Approval
+
+Design section presented: configuration, memory, CLI, WebUI, mechanism demos, binary build, Docker, CI, and future-work boundary.
+
+Human answer: requested a confirmation version and approved that version.
+
+Human refinements:
+
+- `harness.config.json` is the declarative project configuration file.
+- Config contains workspace root, enabled tools, command timeout, max rounds, feedback retry policy, approval policy, LLM provider type, mock script path, and experimental real provider configuration references.
+- Config schema validation happens before entering the agent loop.
+- Memory is local JSON storage only, with `project_notes` and `checkpoints`, injected into context in fixed order.
+- CLI is the primary development and testing entry point: `run`, `demo`, `trace`, `config validate`, and `provider check`.
+- Mechanism demos are CLI-first and cover guardrail blocking, feedback-driven correction, no-progress termination, and the main feedback mechanism.
+- WebUI is a local thin shell over the same `HarnessCore` API and has no independent business logic.
+- Binary delivery prioritizes a runnable target-platform build artifact over a complex single-file package.
+- Docker provides a from-zero path to start CLI/WebUI.
+- CI runs only offline tests and build checks with Mock LLM; no real LLM API calls.
+- Replace the previous out-of-scope appendix framing with a V0 `Scope Boundary`: MCP, Skill, multi-agent, parallel scheduling, vector memory, complex RAG, cross-project global registry, full Agent OS, and production-grade real provider management are excluded from V0.
+
+Decision: configuration, memory, interface, WebUI, distribution, CI, and scope-boundary section is approved for `SPEC.md`.
+
+### Iteration 12 - Testing and Acceptance Approval
+
+Design section presented: deterministic unit tests, integration tests, provider tests with mock HTTP transport, CLI mechanism demos, WebUI verification, objective acceptance criteria, and SPEC writing rules.
+
+Human answer: confirmed with wording refinement.
+
+Human refinement: in `SPEC.md`, phrase the non-goal acceptance boundary as "Non-goals 中列出的能力不会作为 V0 验收条件."
+
+Decision: testing, acceptance, and SPEC-writing section is approved for `SPEC.md`.
+
+## AI Suggestions Accepted
+
+- Treat feedback loop as the V0 main contribution and keep other dimensions minimal.
+- Treat MCP, Skill, multi-agent orchestration, vector memory, complex RAG, and full Agent OS as V0 non-goals.
+- Keep Scripted Mock LLM as a first-class acceptance mechanism, not an afterthought.
+
+## AI Suggestions Rejected Or Deferred
+
+- No implementation scaffolding before design approval.
+- No implementation plan before `SPEC.md` is reviewed and approved.
+- No visual companion was offered yet because no visual design decision has become necessary.
+
+## Open Brainstorming Questions
+
+Question 1 resolved: TypeScript / Node.js is approved.
+
+Question 2 resolved: ScriptedMockLLM is the deterministic baseline; OpenAI-compatible provider is experimental and tested via mock HTTP transport.
+
+Question 3 resolved: WebUI is a local observation and mechanism-demo interface only.
+
+## Planned SPEC Self-Review Checklist
+
+- No placeholder markers in final `SPEC.md`.
+- No ambiguous acceptance criteria.
+- No unresolved choices hidden inside prose.
+- No V0 requirements for MCP, Skills, multi-agent orchestration, vector memory, complex RAG, or full Agent OS.
+- Every core mechanism must be testable with Scripted Mock LLM and no network.

@@ -1,0 +1,116 @@
+# AGENT_LOG
+
+This log records the Superpowers-driven project process. It is process evidence, not implementation notes.
+
+## 2026-08-01 - INIT-001 - Repository and Brainstorming Start
+
+- Triggered skills: `superpowers:using-superpowers`, `superpowers:brainstorming`.
+- Repository state: Git was already initialized on branch `main`, tracking `origin/main`; latest commit was `b7ae051 first commit`.
+- Human request: proceed only with repository initialization and brainstorming; do not write harness implementation code.
+- Process action: recognized that `git init` was unnecessary because `.git/` already exists.
+- Process action: normalized course reference directory from `Docs/reference/` to `docs/reference/` to match the requested path.
+- Human-provided frozen scope:
+  - Must implement agent loop, LLM abstraction, tool dispatch, minimal memory, minimal governance, feedback loop, and declarative configuration.
+  - Main depth dimension is feedback loop: deterministic sensors, failure classification, feedback reinjection, retry, and no-progress termination.
+  - Must support Scripted Mock LLM and deterministic offline unit tests with no network or real LLM.
+  - Minimum tools: `read_file`, `write_file`, `run_command`, `run_tests`.
+  - Minimum governance: workspace path boundary, dangerous command interception, approval state, max rounds, and command timeout.
+  - Memory is limited to simple structured project notes or checkpoints.
+  - Delivery modes: CLI, thin WebUI, binary build, Docker startup.
+  - Non-goals for V0: MCP, Skill, multi-agent, parallel scheduling, read/write locks, vector memory, complex RAG, cross-project global registry, and full Agent OS.
+- Scope decision: V0 will be designed as a course-deliverable harness, not an Agent OS.
+- Scope decision: feedback loop is the primary contribution; governance, memory, tools, LLM, config, CLI, WebUI, binary, and Docker remain minimal but complete.
+- Manual/user modifications observed: course materials were already present as untracked files under `Docs/reference/`; README existed as a minimal title placeholder.
+
+## Pending
+
+- Ask at most three V0-impacting questions, one at a time.
+- Present 2-3 minimal implementation approaches and recommend one.
+- Present design sections and wait for human confirmation.
+- After design confirmation, create `SPEC.md`.
+- After `SPEC.md` confirmation, invoke `writing-plans` and create `PLAN.md`.
+- Stop before implementation for cold-start validation.
+
+## 2026-08-01 - BRAIN-001 - Technology Stack Decision
+
+- Triggered skill: `superpowers:brainstorming`.
+- Question asked: whether V0 should use TypeScript / Node.js.
+- Human decision: TypeScript / Node.js is acceptable.
+- Scope decision: V0 SPEC will assume TypeScript / Node.js for CLI, thin WebUI, Scripted Mock LLM tests, binary packaging, and Docker startup.
+- Rationale: this stack keeps one language across the harness core, CLI, WebUI, configuration parsing, deterministic tests, and packaging path.
+
+## 2026-08-01 - BRAIN-002 - LLM Provider Boundary
+
+- Triggered skill: `superpowers:brainstorming`.
+- Human decision: V0 deterministic baseline is `ScriptedMockLLM`.
+- Scope decision: all core harness mechanisms, automated tests, and mechanism demos must run without network or a real model.
+- Scope decision: provide an experimental OpenAI-compatible provider only to prove the LLM abstraction can connect to a real supplier.
+- Boundary: the real provider supports only single-turn non-streaming requests, fixed timeout, and basic error normalization.
+- Non-goals for real provider: production-grade retries, rate limiting, streaming output, and multi-provider compatibility.
+- Test decision: the real provider is excluded from CI online tests; protocol conversion is tested deterministically through mock HTTP transport.
+
+## 2026-08-01 - BRAIN-003 - Thin WebUI Boundary
+
+- Triggered skill: `superpowers:brainstorming`.
+- Human decision: accept the recommended thin WebUI scope.
+- Scope decision: V0 WebUI is a local observation and mechanism-demo interface.
+- Included WebUI behavior: start or inspect one mock harness run; display round trace, action, tool result, feedback classification, stop reason, and approval-pending state.
+- WebUI non-goals: accounts, project management, multi-user collaboration, hosted backend, online deployment admin, and complex code editor.
+- Rationale: this satisfies the course WebUI requirement without shifting the main contribution away from deterministic feedback-loop mechanisms.
+
+## 2026-08-01 - BRAIN-004 - V0 Approach Selection
+
+- Triggered skill: `superpowers:brainstorming`.
+- Options presented:
+  - Feedback-loop-first minimal modular harness.
+  - CLI-first harness with WebUI reading trace files.
+  - WebUI-driven harness demo.
+- Human decision: choose the feedback-loop-first minimal modular harness.
+- Human modification: absorb one trait from the CLI-first option: CLI is the primary development and test entry point, while WebUI is a thin visualization shell over the same core API, not merely a trace-file reader.
+- Scope decision: core harness API must be UI-agnostic and reusable by CLI, WebUI, tests, and mechanism demos.
+
+## 2026-08-01 - DESIGN-001 - Architecture Boundary Approval
+
+- Triggered skill: `superpowers:brainstorming`.
+- Design section: architecture and module boundaries.
+- Human decision: approved.
+- Approved boundary: TypeScript / Node.js single repository with UI-agnostic `HarnessCore`; CLI, WebUI, tests, and demos all consume the same core API.
+- Approved modules: `core`, `llm`, `tools`, `governance`, `feedback`, `memory`, `config`, `trace`, `cli`, and `webui`.
+
+## 2026-08-01 - DESIGN-002 - Core Data Flow and Feedback Approval
+
+- Triggered skill: `superpowers:brainstorming`.
+- Design section: core run data flow and feedback loop.
+- Human decision: approved.
+- Approved flow: config -> memory/context -> LLM decision -> governance -> tool execution -> feedback classification -> context reinjection -> trace -> stop condition.
+- Approved feedback focus: deterministic sensors, failure classification, retry policy, no-progress detection, and ScriptedMockLLM-driven evidence.
+
+## 2026-08-01 - DESIGN-003 - Governance Approval and Refinement
+
+- Triggered skill: `superpowers:brainstorming`.
+- Design section: governance, security, and approval state.
+- Human decision: approved with refinement.
+- Human refinement: Governance only performs policy judgment and state transition; it does not execute tools and does not depend on the LLM.
+- Scope decision: all governance outcomes are represented as structured `GovernanceDecision` values and written into trace as the single source for CLI, WebUI, and tests.
+- Approved governance scope: workspace path boundary, dangerous command interception, approval state, max rounds, command timeout, credential safety boundary, and audit trace.
+
+## 2026-08-01 - DESIGN-004 - Configuration, Memory, Interfaces, and Delivery Approval
+
+- Triggered skill: `superpowers:brainstorming`.
+- Design section: configuration, memory, interfaces, WebUI, distribution, CI, and V0 scope boundary.
+- Human decision: approved after rewriting the section into a confirmation version.
+- Human refinement: use `harness.config.json` as the declarative project configuration file.
+- Human refinement: memory is JSON local storage only, with `project_notes` and `checkpoints`, injected into context in a fixed order.
+- Human refinement: CLI is the primary development and testing entry point with `run`, `demo`, `trace`, `config validate`, and `provider check`.
+- Human refinement: WebUI is a local thin shell over `HarnessCore` and has no independent business logic.
+- Human refinement: binary delivery should prioritize runnable build artifacts for the target platform, not a complex single-file build.
+- Human refinement: replace a general out-of-scope appendix framing with a V0 `Scope Boundary` that explicitly excludes MCP, Skill, multi-agent, parallel scheduling, vector memory, complex RAG, cross-project global registry, full Agent OS, and production-grade real provider management.
+
+## 2026-08-01 - DESIGN-005 - Testing and Acceptance Approval
+
+- Triggered skill: `superpowers:brainstorming`.
+- Design section: testing, acceptance, and SPEC writing rules.
+- Human decision: approved with wording refinement.
+- Human refinement: acceptance wording should say "Non-goals 中列出的能力不会作为 V0 验收条件" rather than "V0 scope boundary 中列出的能力没有被偷偷实现为必需功能."
+- Scope decision: all core tests and mechanism demos use `ScriptedMockLLM` and must not access network or real LLM APIs.
+- Next process step: write complete `SPEC.md`, self-review it for ambiguity/open items/scope creep, then ask for human review before invoking `writing-plans`.
