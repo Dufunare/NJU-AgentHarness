@@ -220,3 +220,16 @@ Accepted changes:
 - Add first-run credential onboarding: interactive hidden input through `CredentialStore`, and non-interactive pre-LLM failure with a safe setup command.
 - Harden public mock-only WebUI deployment: predefined scenarios only, isolated disposable workspace, outbound network disabled, command allowlist, and no arbitrary scripts, paths, commands, or uploaded repositories.
 - Change packaging wording so the exact utility is selected in `PLAN.md`, while the SPEC-level requirement remains a tested Windows x64 runnable artifact.
+
+## PLAN Generation
+
+Human decision: revised `SPEC.md` is approved.
+
+Action: generated `PLAN.md` using `superpowers:writing-plans`.
+
+Plan summary:
+
+- 16 TDD tasks.
+- Each task lists files, interfaces, failing tests, verification commands, and commit commands.
+- The plan preserves V0 non-goals and stops before implementation.
+- Cold-start validation remains the next required process gate before any harness implementation.

@@ -154,3 +154,12 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Real-provider first run now offers hidden credential input in interactive CLI mode; non-interactive mode fails before the LLM call and prints the safe setup command without secrets.
   - Public mock-only WebUI deployment now exposes only predefined mock scenarios, uses an isolated disposable workspace, disables outbound network access, restricts commands to an explicit allowlist, and rejects arbitrary mock scripts, project paths, commands, or uploaded repositories.
   - Packaging wording now leaves utility selection to `PLAN.md` while keeping the SPEC-level Windows x64 runnable artifact requirement fixed.
+
+## 2026-08-01 - PLAN-001 - PLAN Generation
+
+- Triggered skill: `superpowers:writing-plans`.
+- Human decision: revised `SPEC.md` is approved.
+- Process action: created root `PLAN.md` as the course-required implementation plan.
+- Plan scope: documentation only; no harness implementation files were created.
+- Plan structure: 16 TDD tasks covering tooling, config, trace, LLM providers, credentials, governance, tools, feedback, memory, core loop, CLI, WebUI, packaging, CI, acceptance tests, delivery docs, and cold-start gate.
+- Next gate: stop after SPEC and PLAN; wait for cold-start validation before implementation.
