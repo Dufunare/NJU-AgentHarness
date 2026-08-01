@@ -106,7 +106,7 @@ flowchart TD
 - Web service: Fastify, used to expose a small local or mock-only deployed API over `HarnessCore`.
 - Web page: Vite + React + TypeScript, used for a small read-only operational UI.
 - WebUI design system: Open Design operational-tool guidance. The UI must be dense, restrained, inspectable, and focused on state, traces, classifications, and actions. No marketing hero, account flows, or decorative product shell.
-- Packaging: Node/TypeScript build plus `pkg` or equivalent Node binary packaging tool chosen during implementation planning. The requirement is a runnable Windows x64 artifact, not a complex perfect single-file bundle.
+- Packaging: the exact packaging utility is an implementation-level choice recorded in `PLAN.md`; the SPEC-level requirement is a tested Windows x64 runnable artifact, not a complex perfect single-file bundle.
 - Native artifact target: Windows x64.
 - Container target: Linux x64.
 - Public WebUI deployment target: Render Docker Web Service running a single-instance mock-only demo for course evaluation.
@@ -127,7 +127,7 @@ Rationale: this stack keeps one language across harness core, CLI, WebUI, config
 9. `feedback` classifies the result and builds the next observation.
 10. `core` injects the observation into context for the next round.
 11. `trace` persists every state-changing step, not only session-end summaries.
-12. `core` stops on explicit `done`, waiting approval, rejected approval, no progress, max rounds, wall-clock budget exceeded, invalid action, or fatal error.
+12. `core` stops on explicit `done`, waiting approval, rejected approval, no progress, max rounds, wall-clock budget exceeded, or fatal error.
 
 `pass` is feedback, not a direct completion signal. A passing `run_tests` result is injected into context; only an explicit subsequent `done` action marks the run as `completed`.
 
@@ -222,10 +222,11 @@ Boundary conditions:
 - Stops when no-progress threshold is reached.
 - Stops on invalid config before any LLM call.
 - Does not mark a run completed merely because tests pass.
+- Does not stop immediately on `invalid_action`; invalid actions are feedback and can be retried until retry/no-progress policy stops the run.
 
 Errors:
 
-- Invalid action becomes `invalid_action` feedback.
+- Invalid action becomes `invalid_action` feedback and is reinjected into context.
 - Fatal internal errors become `fatal_error` run results and trace entries.
 - Fatal error still produces a trace entry.
 
@@ -444,6 +445,11 @@ Boundary conditions:
 - Primarily runs locally.
 - Must also support temporary deployment as a single-instance, mock-only public demonstration service for course evaluation.
 - Public deployment does not accept real provider credentials and does not run real LLM calls.
+- Public deployment exposes only predefined mock scenarios.
+- Public deployment uses an isolated disposable workspace.
+- Public deployment disables outbound network access.
+- Public deployment restricts command execution to an explicit allowlist.
+- Public deployment does not accept arbitrary mock scripts, project paths, commands, or uploaded repositories.
 - No accounts.
 - No project management.
 - No multi-user collaboration.
@@ -516,7 +522,6 @@ Boundary conditions:
 - `no_progress`.
 - `max_rounds`.
 - `wall_clock_budget_exceeded`.
-- `invalid_action`.
 - `fatal_error`.
 
 ## 11. Configuration File
@@ -564,6 +569,11 @@ CLI credential commands:
 - `provider credential status`: reports present/missing source and redacted metadata only.
 - `provider credential clear`: removes the stored credential.
 
+First-run behavior:
+
+- When a real provider is selected but its credential is missing, an interactive CLI run offers hidden credential input through `CredentialStore`.
+- In non-interactive mode, the run fails before the LLM call and prints the secure credential setup command without echoing any secret.
+
 Configuration stores only `credentialRef`, never the raw key.
 
 ### 12.3 Provider Security
@@ -596,6 +606,7 @@ The experimental OpenAI-compatible Provider exists only to prove the LLM abstrac
 - Config validation failures are reported before the agent loop starts.
 - WebUI displays run failure states and fatal errors as structured status, not only HTTP 500.
 - Public WebUI demo runs in mock-only mode and requires no evaluator credential setup.
+- Public WebUI demo cannot execute arbitrary user-provided commands, project paths, mock scripts, or uploaded repositories.
 
 ### 13.4 Observability
 

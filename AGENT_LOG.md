@@ -144,3 +144,13 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Self-review result: revised `SPEC.md` now covers credential storage, mock-only public WebUI deployment, resumable approval flow, timeout responsibility split, explicit completion semantics, input-asserting `ScriptedMockLLM`, non-functional requirements, technology choices, Open Design guidance, and dual CI.
 - Self-review result: no harness implementation files were created.
 - Process state: wait for human review of revised `SPEC.md`; do not invoke `writing-plans` until SPEC is confirmed.
+
+## 2026-08-01 - REVIEW-003 - SPEC Final Small Fixes
+
+- Triggered skill: `superpowers:receiving-code-review`.
+- Human review decision: revise three remaining issues before formal SPEC confirmation.
+- Revisions applied:
+  - `invalid_action` is feedback only and no longer a `RunStopReason`; repeated invalid actions stop through retry/no-progress policy.
+  - Real-provider first run now offers hidden credential input in interactive CLI mode; non-interactive mode fails before the LLM call and prints the safe setup command without secrets.
+  - Public mock-only WebUI deployment now exposes only predefined mock scenarios, uses an isolated disposable workspace, disables outbound network access, restricts commands to an explicit allowlist, and rejects arbitrary mock scripts, project paths, commands, or uploaded repositories.
+  - Packaging wording now leaves utility selection to `PLAN.md` while keeping the SPEC-level Windows x64 runnable artifact requirement fixed.
