@@ -44,7 +44,7 @@ The Windows executable may be unsigned. Final delivery documentation must explai
 
 ## Deployment
 
-Temporary public mock-only WebUI URL: pending final deployment.
+Temporary public mock-only WebUI URL: final delivery must replace this line with the real deployed URL.
 
 The public demo must expose only predefined mock scenarios and must not accept arbitrary project paths, commands, uploaded repositories, real provider credentials, or real LLM calls.
 

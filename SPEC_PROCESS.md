@@ -256,3 +256,26 @@ Accepted PLAN changes:
 - Include task-level checks for `testCommand`, `outputLimits`, `ProcessResultSensor`, stable no-progress fingerprints, protected `.harness/`, symlink escape handling, credential fallback behavior, public-demo restrictions, Windows binary smoke tests, Docker health checks, and delivery evidence.
 
 Process state: after this revision, perform a SPEC/PLAN consistency review. If accepted, proceed to cold-start validation only; do not begin harness implementation yet.
+
+## Contract and Cold-start Readiness Revision
+
+Human review decision: SPEC is conditionally accepted after four narrow fixes; PLAN still requires contract, dependency, build-path, and delivery-gate corrections before cold-start validation.
+
+Accepted SPEC changes:
+
+- Preserve nested `AgentDecision` and define the provider/parser sequence as `LLMProvider.next -> LlmOutput -> parseAgentResponse -> AgentDecision`.
+- Define `RunResult.status` values and the mapping from each status to allowed `RunStopReason` values.
+- Add `PendingRunSnapshot` so `approve <run-id>` can resume a run from a new process.
+- Describe WebUI as primarily observational with minimal approve/reject controls.
+
+Accepted PLAN changes:
+
+- `ScriptedMockLLM` returns raw `LlmOutput`, and both mock and real provider outputs go through the same parser.
+- Parser handles unknown tools, disabled tools, and strict argument schema errors as `invalid_action`.
+- ToolRegistry dispatch accepts only validated `call_tool` actions and returns only `ToolResult`.
+- `run_tests` uses strict empty args and only executes configured `testCommand`.
+- Core interfaces now define LLM, tool registry, governance, feedback, memory, trace, approval, and run snapshot dependencies.
+- Cold-start validation now attempts dependency-ready early tasks in a fresh different-type agent/session without history or extra oral explanation.
+- PLAN now includes dependency mapping, worktree/PR mapping, TypeScript/Vite/Fastify build paths, keytar/pkg verification, persistent approval resume tests, and final deployment/CI evidence gate.
+
+Process state: perform another SPEC/PLAN consistency check. If accepted, proceed to cold-start validation only; implementation remains paused.

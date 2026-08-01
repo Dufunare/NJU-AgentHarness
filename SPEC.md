@@ -104,7 +104,7 @@ flowchart TD
 - Schema validation: Zod, used for config, mock scripts, actions, trace records, and provider responses.
 - CLI framework: Commander, used for stable command structure and exit-code handling.
 - Web service: Fastify, used to expose a small local or mock-only deployed API over `HarnessCore`.
-- Web page: Vite + React + TypeScript, used for a small read-only operational UI.
+- Web page: Vite + React + TypeScript, used for a primarily observational operational UI with minimal approve/reject controls.
 - WebUI design system: Open Design operational-tool guidance. The UI must be dense, restrained, inspectable, and focused on state, traces, classifications, and actions. No marketing hero, account flows, or decorative product shell.
 - Packaging: V0 produces a tested single-file Windows x64 executable. The packaging utility is selected in `PLAN.md`. The artifact may be unsigned; README must document possible Windows first-run warnings and how users can verify and run it safely.
 - Native artifact target: Windows x64.
@@ -119,8 +119,8 @@ Rationale: this stack keeps one language across harness core, CLI, WebUI, config
 1. `config` loads and validates `harness.config.json`.
 2. `memory` reads structured project notes and checkpoints from `.harness/` unless configured otherwise.
 3. `core` assembles context in a fixed order: system rules, config summary, memory, goal, and prior observations.
-4. `core` calls `LLMProvider.next(context, toolMenu)`.
-5. `core` parses the response into a structured `AgentDecision`.
+4. `core` calls `LLMProvider.next(context, toolMenu)` and receives `LlmOutput`.
+5. `core` parses the output through `parseAgentResponse` into a structured `AgentDecision`.
 6. `core` evaluates run guards such as `maxRounds` and wall-clock budget.
 7. `governance` evaluates the action and returns a `GovernanceDecision`.
 8. If governance allows the action, `tools` executes it and returns a normalized `ToolResult`.
@@ -236,15 +236,25 @@ Errors:
 
 Input: context messages and tool menu.
 
-Behavior: `LLMProvider.next` returns a structured response that can be parsed into an `AgentDecision`.
+Behavior: `LLMProvider.next` returns `LlmOutput`, which is then parsed by the same action parser used for real and mock providers.
 
 Output: assistant text plus action.
+
+Flow:
+
+```text
+LLMProvider.next
+-> LlmOutput
+-> parseAgentResponse
+-> AgentDecision
+```
 
 Boundary conditions:
 
 - `ScriptedMockLLM` is the deterministic baseline.
 - Each scripted step may include input assertions such as `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
-- A scripted step returns its response only when its input assertions match the current context; otherwise the mock fails the test.
+- A scripted step returns its raw scripted `respond` output only when its input assertions match the current context; otherwise the mock fails the test.
+- `ScriptedMockLLM` does not bypass the parser; mock and real provider outputs both flow through `parseAgentResponse`.
 - Experimental OpenAI-compatible Provider supports only single-turn non-streaming requests, fixed timeout, and basic error normalization.
 
 Example mock step:
@@ -323,7 +333,7 @@ Errors:
 
 Input: pending action and approval command.
 
-Behavior: when governance returns `requires_approval`, core persists pending approval state in `.harness/approvals/` and stops with `RunStopReason.waiting_for_approval`.
+Behavior: when governance returns `requires_approval`, core persists approval state and a resumable run snapshot, then stops with `RunStopReason.waiting_for_approval`.
 
 CLI commands:
 
@@ -335,9 +345,19 @@ Core API:
 - `approvePendingAction(runId)`.
 - `rejectPendingAction(runId)`.
 
+Persistence:
+
+- Pending approval state is stored under `.harness/approvals/`.
+- Resumable run snapshots are stored under `.harness/runs/<run-id>.json`.
+- A snapshot contains `runId`, `goal`, `round`, `context`, `pendingAction`, `startedAt` or `elapsedMs`, `retryState`, `traceId`, and provider/config identifiers.
+
 Approved behavior:
 
 - Approval resumes the same run from the pending action.
+- Approval does not reset round count.
+- Approval does not reset wall-clock budget accounting.
+- Approval does not reset retry or no-progress state.
+- The pending action executes at most once.
 - The approved action is executed once and then normal feedback/context reinjection continues.
 
 Rejected behavior:
@@ -471,6 +491,27 @@ Boundary conditions:
 - `action`: discriminated union of `done`, `call_tool`, or invalid action.
 - `raw`: redacted provider response for trace-safe debugging.
 
+`AgentDecision` uses the nested shape below:
+
+```ts
+type LlmOutput = {
+  message: string;
+  action: unknown;
+  raw: unknown;
+};
+
+interface LLMProvider {
+  next(input: LlmInput): Promise<LlmOutput>;
+}
+
+type AgentDecision = {
+  round: number;
+  message: string;
+  action: Action;
+  raw: unknown;
+};
+```
+
 ### 10.2 `Action`
 
 - `type`: `done` or `call_tool`.
@@ -532,12 +573,38 @@ Boundary conditions:
 ### 10.9 `RunResult`
 
 - `runId`.
-- `status`.
+- `status`: `RunStatus`.
 - `stopReason`.
 - `rounds`.
 - `traceId`.
 - `finalMessage`.
 - `summary`.
+
+`RunStatus` values:
+
+- `completed`.
+- `stopped`.
+- `waiting_for_approval`.
+- `failed`.
+
+Status mapping:
+
+- `completed` maps to `stopReason = completed`.
+- `waiting_for_approval` maps to `stopReason = waiting_for_approval`.
+- `failed` maps to `stopReason = fatal_error`.
+- `stopped` maps to `stopReason = rejected`, `no_progress`, `max_rounds`, or `wall_clock_budget_exceeded`.
+
+### 10.10 `PendingRunSnapshot`
+
+- `runId`.
+- `goal`.
+- `round`.
+- `context`.
+- `pendingAction`.
+- `startedAt` or `elapsedMs`.
+- `retryState`.
+- `traceId`.
+- `providerConfigRef`.
 
 ## 11. Configuration File
 

@@ -6,7 +6,7 @@
 
 **Architecture:** Implement one UI-agnostic `HarnessCore` and reuse it from CLI, WebUI, demos, and tests. Keep modules small: config, data model, action parsing, LLM providers, tools, governance, approval state, memory, trace, feedback, core loop, CLI, Web API/UI, packaging, and CI. `ScriptedMockLLM` is the deterministic baseline; the OpenAI-compatible provider is experimental and tested only through mock HTTP transport.
 
-**Tech Stack:** Node.js 22 LTS, TypeScript strict mode, Vitest, Zod, Commander, Fastify, Vite + React + TypeScript, Open Design operational-tool guidance, `@yao-pkg/pkg` for the tested single-file Windows x64 executable, Linux x64 Docker, Render Docker Web Service mock-only deployment, GitHub Actions, and NJU GitLab CI.
+**Tech Stack:** Node.js 22 LTS, TypeScript strict mode, ESM with `NodeNext` module/moduleResolution and `.js` relative imports in emitted server code, Vitest, Zod, Commander, Fastify, Vite + React + TypeScript with `react-jsx`, `@types/react`, `@types/react-dom`, Open Design operational-tool guidance, `@yao-pkg/pkg` for the tested single-file Windows x64 executable, Linux x64 Docker, Render Docker Web Service mock-only deployment, GitHub Actions, and NJU GitLab CI.
 
 ## Global Constraints
 
@@ -33,9 +33,12 @@
 
 This gate happens after SPEC/PLAN consistency review and before Task 1. It is not an implementation task.
 
-- [ ] Give a fresh non-primary agent only `SPEC.md`, `PLAN.md`, and the repository tree.
-- [ ] Ask it to attempt one core task and one delivery task without prior conversation history.
+- [ ] Give a fresh different-type non-primary agent only `SPEC.md`, `PLAN.md`, and the repository tree.
+- [ ] Start it in a new session with no imported conversation history, memory, or oral explanation.
+- [ ] Ask it to attempt 1-2 dependency-ready early tasks, recommended Task 1 and Task 2.
+- [ ] Tell it to pause immediately when uncertain rather than guessing.
 - [ ] Record every ambiguity, false start, or missing interface in `SPEC_PROCESS.md`.
+- [ ] Record its code artifacts and whether the cold-start worktree is retained or discarded.
 - [ ] Revise `SPEC.md` or `PLAN.md` if the cold-start result exposes a real ambiguity.
 - [ ] Obtain human confirmation before formal Task 1 begins.
 
@@ -47,6 +50,8 @@ Expected evidence in `SPEC_PROCESS.md`:
 - Agent context provided: SPEC.md, PLAN.md, repository tree.
 - Tasks attempted:
 - Ambiguities found:
+- Code artifacts produced:
+- Worktree retained or discarded:
 - Revisions made:
 - Human confirmation:
 ```
@@ -62,10 +67,35 @@ For each formal task:
 - [ ] Run the narrow test, then the relevant regression command.
 - [ ] Review SPEC compliance and code quality before commit.
 - [ ] Fix critical review findings before moving on.
-- [ ] Commit the task and record the commit hash in `PLAN.md` or `AGENT_LOG.md`.
+- [ ] Check off the task in `PLAN.md` and attach the commit hash.
 - [ ] Record human modifications in `AGENT_LOG.md`.
+- [ ] Maintain one PR per worktree; each PR description names the subagent used and any human modifications.
 
 Do not create one worktree per task. Use the four worktrees above to keep related state together while still using fresh task agents.
+
+## Dependency And Worktree Map
+
+```text
+Tasks 1-4:   feature/core-loop
+Task 5:      feature/governance
+Tasks 6-9:   feature/feedback
+Tasks 10-17: feature/delivery
+```
+
+Task dependencies:
+
+- Task 1 blocks all implementation tasks.
+- Task 2 depends on Task 1.
+- Task 3 depends on Tasks 1-2.
+- Task 4 depends on Tasks 1-3.
+- Task 5 depends on Tasks 1-4.
+- Tasks 6 and 7 depend on Tasks 1-4 and may run in parallel with Task 5.
+- Merge governance and feedback PRs before Task 8.
+- Task 8 depends on Tasks 5-7.
+- Task 9 depends on Task 8.
+- Tasks 10-11 depend on Task 3 and may run before Task 8 if interfaces are stable.
+- Tasks 12-13 depend on Task 8.
+- Tasks 14-17 depend on Tasks 9-13.
 
 ## File Structure
 
@@ -106,7 +136,9 @@ src/core/harnessCore.ts
 src/demos/scenarios.ts
 src/cli/index.ts
 src/web/server.ts
+src/web/start.ts
 src/web/app/
+vite.config.ts
 scripts/build-binary.mjs
 Dockerfile
 render.yaml
@@ -123,10 +155,40 @@ These names are shared across tasks and must not drift:
 ```ts
 export type ToolName = "read_file" | "write_file" | "run_command" | "run_tests";
 
-export type AgentDecision =
-  | { type: "done"; message: string; summary: string; raw: unknown }
-  | { type: "call_tool"; message: string; tool: ToolName; args: Record<string, unknown>; raw: unknown }
-  | { type: "invalid"; message: string; reason: string; raw: unknown };
+export type ToolArgs =
+  | { tool: "read_file"; args: { path: string } }
+  | { tool: "write_file"; args: { path: string; content: string } }
+  | { tool: "run_command"; args: { command: string } }
+  | { tool: "run_tests"; args: Record<string, never> };
+
+export type LlmInput = {
+  context: ContextMessage[];
+  toolMenu: ToolName[];
+};
+
+export type LlmOutput = {
+  message: string;
+  action: unknown;
+  raw: unknown;
+};
+
+export interface LLMProvider {
+  next(input: LlmInput): Promise<LlmOutput>;
+}
+
+export type Action =
+  | { type: "done"; summary: string }
+  | ({ type: "call_tool" } & ToolArgs)
+  | { type: "invalid"; reason: string; raw: unknown };
+
+export type AgentDecision = {
+  round: number;
+  message: string;
+  action: Action;
+  raw: unknown;
+};
+
+export function parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision;
 
 export type GovernanceDecision =
   | { kind: "allow"; reason: string }
@@ -171,6 +233,56 @@ export type RunResult = {
   summary: string;
 };
 
+export type PendingRunSnapshot = {
+  runId: string;
+  goal: string;
+  round: number;
+  context: ContextMessage[];
+  pendingAction: Extract<Action, { type: "call_tool" }>;
+  startedAt?: string;
+  elapsedMs?: number;
+  retryState: RetryState;
+  traceId: string;
+  providerConfigRef: string;
+};
+
+export interface ToolRegistry {
+  dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>;
+}
+
+export interface GovernanceEngine {
+  evaluate(action: Action, state: RunState): Promise<GovernanceDecision>;
+}
+
+export interface FeedbackEngine {
+  classify(input: FeedbackInput): FeedbackResult;
+  recordProgress(fingerprint: string): NoProgressDecision;
+  snapshot(): RetryState;
+  restore(state: RetryState): void;
+}
+
+export interface MemoryStore {
+  loadContext(): Promise<ContextMessage[]>;
+  appendCheckpoint(checkpoint: MemoryCheckpoint): Promise<void>;
+}
+
+export interface TraceStore {
+  append(runId: string, entry: TraceEntry): Promise<void>;
+  read(runId: string): Promise<TraceEntry[]>;
+}
+
+export interface ApprovalStore {
+  saveApproval(request: ApprovalRequest): Promise<void>;
+  markApproved(runId: string): Promise<void>;
+  markRejected(runId: string): Promise<void>;
+}
+
+export interface RunSnapshotStore {
+  save(snapshot: PendingRunSnapshot): Promise<void>;
+  load(runId: string): Promise<PendingRunSnapshot>;
+  delete(runId: string): Promise<void>;
+}
+
 export class HarnessCore {
   constructor(options: {
     config: HarnessConfig;
@@ -181,6 +293,7 @@ export class HarnessCore {
     memory: MemoryStore;
     trace: TraceStore;
     approvals: ApprovalStore;
+    snapshots: RunSnapshotStore;
   });
   run(goal: string): Promise<RunResult>;
   approvePendingAction(runId: string): Promise<RunResult>;
@@ -196,7 +309,26 @@ export class HarnessCore {
 
 - [ ] Write `tests/types/types.test.ts` asserting `RunStopReason` does not include `invalid_action`, `GovernanceDecision.kind` excludes timeout, and `RunResult` contains `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
 - [ ] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
-- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@yao-pkg/pkg`.
+- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@yao-pkg/pkg`.
+- [ ] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
+- [ ] Use this script contract in `package.json`:
+
+```json
+{
+  "scripts": {
+    "build:server": "tsc -p tsconfig.json",
+    "build:web": "vite build",
+    "build": "npm run build:server && npm run build:web",
+    "start:web": "node dist/src/web/start.js",
+    "build:binary": "node scripts/build-binary.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "ci:offline": "npm run typecheck && npm test"
+  }
+}
+```
+
+- [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, and strict mode. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
 - [ ] Implement `src/types.ts` with the shared interfaces above and strict compiler settings.
 - [ ] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
 - [ ] Commit: `chore: scaffold harness project`.
@@ -238,12 +370,15 @@ export class HarnessCore {
 
 **Files:** create `src/llm/provider.ts`, `src/llm/actionParser.ts`, `src/llm/scriptedMock.ts`, `tests/llm/actionParser.test.ts`, `tests/llm/scriptedMock.test.ts`.
 
-**Interfaces:** `parseAgentResponse(raw: unknown, enabledTools: ToolName[]): AgentDecision`; `ScriptedMockLLM.next(input): Promise<AgentDecision>`.
+**Interfaces:** `LLMProvider.next(input): Promise<LlmOutput>`; `parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision`; `ScriptedMockLLM.next(input): Promise<LlmOutput>`.
 
-- [ ] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, and invalid args. Invalid responses must return `AgentDecision.type = "invalid"` rather than throwing.
+- [ ] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
 - [ ] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
+- [ ] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
+- [ ] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
 - [ ] Run `npm test -- tests/llm`; expected failure.
 - [ ] Implement Zod action schemas and redaction-ready raw capture.
+- [ ] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
 - [ ] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
 - [ ] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
 - [ ] Commit: `feat: add deterministic llm contracts`.
@@ -252,10 +387,11 @@ export class HarnessCore {
 
 **Files:** create `src/tools/toolTypes.ts`, `src/tools/toolRegistry.ts`, `src/tools/fileTools.ts`, `src/tools/commandTools.ts`, `tests/tools/tools.test.ts`.
 
-**Interfaces:** `ToolRegistry.dispatch(action, config): Promise<ToolResult>`; registered tools are `read_file`, `write_file`, `run_command`, `run_tests`.
+**Interfaces:** `ToolRegistry.dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>`; registered tools are `read_file`, `write_file`, `run_command`, `run_tests`.
 
-- [ ] Write tests proving disabled and unknown tools become `invalid_action`, `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes only `config.testCommand`.
-- [ ] Include a negative test where the agent passes `{ command: "echo hacked" }` to `run_tests`; expected executed command is still `config.testCommand`.
+- [ ] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
+- [ ] Write registry tests proving only validated `call_tool` actions reach dispatch.
+- [ ] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
 - [ ] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
 - [ ] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
 - [ ] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
@@ -264,9 +400,9 @@ export class HarnessCore {
 
 ## Task 5: Workspace Boundary, Dangerous Commands, and Approval State
 
-**Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `tests/governance/governance.test.ts`.
+**Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.
 
-**Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists pending action by `runId`.
+**Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/delete` persists `PendingRunSnapshot`.
 
 - [ ] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
 - [ ] Run `npm test -- tests/governance/governance.test.ts`; expected failure.
@@ -274,6 +410,7 @@ export class HarnessCore {
 - [ ] Deny agent writes to protected `.harness/` runtime paths.
 - [ ] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
 - [ ] Persist pending approvals under `.harness/approvals/`.
+- [ ] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
 - [ ] Run `npm test -- tests/governance/governance.test.ts`; expected pass.
 - [ ] Commit: `feat: add governance and approval state`.
 
@@ -281,7 +418,7 @@ export class HarnessCore {
 
 **Files:** create `src/memory/memoryStore.ts`, `src/trace/redact.ts`, `src/trace/traceStore.ts`, `tests/memory/memory.test.ts`, `tests/trace/trace.test.ts`.
 
-**Interfaces:** `MemoryStore.loadContext(): Promise<ContextMessage[]>`; `TraceStore.append(entry): Promise<void>`; `redactSecrets(value, secrets): unknown`.
+**Interfaces:** `MemoryStore.loadContext(): Promise<ContextMessage[]>`; `TraceStore.append(runId, entry): Promise<void>`; `TraceStore.read(runId): Promise<TraceEntry[]>`; `redactSecrets(value, secrets): unknown`.
 
 - [ ] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
 - [ ] Run `npm test -- tests/memory tests/trace`; expected failure.
@@ -311,13 +448,16 @@ export class HarnessCore {
 
 **Files:** create `src/core/context.ts`, `src/core/harnessCore.ts`, `tests/core/harnessCore.test.ts`.
 
-**Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals })`; `run`, `approvePendingAction`, `rejectPendingAction`.
+**Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`; `run`, `approvePendingAction`, `rejectPendingAction`.
 
-- [ ] Write integration tests for config -> memory -> context -> LLM -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
+- [ ] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
 - [ ] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
+- [ ] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve, and verify same run id, round count, trace id, and retry state continue.
 - [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
 - [ ] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
 - [ ] Implement run guards for max rounds and wall-clock budget in core, not governance.
+- [ ] On approval pending, save both approval state and `PendingRunSnapshot`.
+- [ ] On approve, load snapshot, execute pending action once, preserve elapsed budget and retry state, and delete snapshot after continuation.
 - [ ] Implement stop reasons exactly from `RunStopReason`.
 - [ ] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
 - [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
@@ -336,23 +476,44 @@ export class HarnessCore {
 - [ ] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
 - [ ] Commit: `test: add deterministic mechanism demos`.
 
-## Task 10: Experimental Provider and Credential Management
+## Task 10: Experimental OpenAI-Compatible Provider
 
-**Files:** create `src/llm/openaiCompatible.ts`, `src/credentials/store.ts`, `src/credentials/osKeychain.ts`, `src/credentials/envStore.ts`, `.env.example`, `tests/provider/openaiCompatible.test.ts`, `tests/credentials/credentials.test.ts`.
+**Files:** create `src/llm/openaiCompatible.ts`, `tests/provider/openaiCompatible.test.ts`.
 
-**Interfaces:** `OpenAICompatibleProvider` with injectable HTTP transport; `CredentialStore.set/status/clear/get`.
+**Interfaces:** `new OpenAICompatibleProvider({ baseUrl, model, credentialRef, timeoutMs, credentials, transport }): LLMProvider`; returns `LlmOutput`, not `AgentDecision`.
 
-- [ ] Write provider tests for success, HTTP non-2xx, transport error, timeout, empty response, and invalid action JSON.
-- [ ] Write credential tests for OS keychain adapter contract with test double, environment fallback, `.env` fallback warning, status present/missing, clear, and missing credential first-run behavior.
-- [ ] Run `npm test -- tests/provider tests/credentials`; expected failure.
-- [ ] Implement provider as single-turn non-streaming only, with fixed timeout and basic error normalization.
-- [ ] Implement credential resolution order: OS keychain, environment or `.env` fallback, missing.
-- [ ] Ensure interactive real-provider CLI run offers hidden credential input when missing; non-interactive mode fails before LLM call and prints setup command without echoing a secret.
+- [ ] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
+- [ ] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
+- [ ] Write transport-error test: transport rejects and provider returns normalized error type.
+- [ ] Write timeout test: fake clock or timeout transport produces fixed timeout error.
+- [ ] Write empty-response test: missing message/action becomes normalized provider error.
+- [ ] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
+- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
+- [ ] Implement single-turn non-streaming request conversion.
+- [ ] Implement response conversion to `LlmOutput`.
+- [ ] Implement fixed timeout and basic error normalization.
+- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
+- [ ] Commit: `feat: add experimental openai provider`.
+
+## Task 11: CredentialStore and First-Run Credential Flow
+
+**Files:** create `src/credentials/store.ts`, `src/credentials/osKeychain.ts`, `src/credentials/envStore.ts`, `.env.example`, modify `.gitignore`, `tests/credentials/credentials.test.ts`.
+
+**Interfaces:** `CredentialStore.set(ref, secret)`, `CredentialStore.get(ref)`, `CredentialStore.status(ref)`, `CredentialStore.clear(ref)`; OS keychain adapter is lazy-loaded.
+
+- [ ] Write OS keychain contract test using a test double for set/status/get/clear.
+- [ ] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
+- [ ] Write environment fallback test for `OPENAI_API_KEY`-style source.
+- [ ] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
+- [ ] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
+- [ ] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
+- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
+- [ ] Implement credential resolution order: OS keychain, environment or `.env`, missing.
 - [ ] Add `.env` to `.gitignore` and `.env.example` with variable names only.
-- [ ] Run `npm test -- tests/provider tests/credentials`; expected pass.
-- [ ] Commit: `feat: add experimental provider credentials`.
+- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
+- [ ] Commit: `feat: add credential store`.
 
-## Task 11: Functional CLI
+## Task 12: Functional CLI
 
 **Files:** create `src/cli/index.ts`, `tests/cli/cli.test.ts`, modify `package.json`.
 
@@ -364,43 +525,96 @@ export class HarnessCore {
 - [ ] Implement Commander commands wired to real modules.
 - [ ] Ensure `provider credential set` uses hidden input and never echoes the secret.
 - [ ] Ensure `trace` reads persisted trace by run id.
-- [ ] Run `npm test -- tests/cli/cli.test.ts` and `npm run build`; expected pass.
+- [ ] Add `--version` command and smoke behavior needed by Windows binary CI.
+- [ ] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
 - [ ] Commit: `feat: add functional cli`.
 
-## Task 12: Thin Web API and Minimal WebUI
+## Task 13: Fastify Web API
 
-**Files:** create `src/web/server.ts`, `src/web/app/*`, `tests/web/server.test.ts`, `tests/web/publicMode.test.ts`.
+**Files:** create `src/web/server.ts`, `src/web/start.ts`, `tests/web/server.test.ts`, `tests/web/publicMode.test.ts`.
 
-**Interfaces:** endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve`, `POST /api/run/:id/reject`, `GET /healthz`.
+**Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve`, `POST /api/run/:id/reject`, `GET /healthz`.
 
-- [ ] Write API tests proving endpoints call the same `HarnessCore` demo API, return run status, trace entries, feedback classifications, stop reason, and approval pending state.
-- [ ] Write public-demo-mode tests proving no real provider is registered, no credential store is read, arbitrary scenario ids are rejected, user-supplied commands are rejected, disposable workspace is used, and command execution is allowlisted.
-- [ ] Run `npm test -- tests/web`; expected failure.
-- [ ] Implement Fastify API as a thin shell over the same core/demo functions used by CLI.
-- [ ] Implement one Vite/React screen with scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
-- [ ] Keep UI operational and restrained per Open Design guidance; do not add account flows, project management, editor, router, or independent business logic.
-- [ ] Run `npm test -- tests/web` and `npm run build`; expected pass.
-- [ ] Commit: `feat: add thin webui`.
+- [ ] Write `/healthz` test expecting status 200 and no credential/provider initialization.
+- [ ] Write scenarios endpoint test expecting only predefined scenario ids.
+- [ ] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
+- [ ] Write run lookup test expecting trace lookup by `runId`.
+- [ ] Write approve/reject endpoint tests expecting calls to `approvePendingAction` and `rejectPendingAction`.
+- [ ] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
+- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
+- [ ] Implement `createServer()` with dependency injection for demo/core services.
+- [ ] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
+- [ ] Serve static WebUI files from `dist/web` when present.
+- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
+- [ ] Commit: `feat: add web api`.
 
-## Task 13: Windows Binary, Docker, Dual CI, and Delivery Documentation
+## Task 14: React WebUI
 
-**Files:** create `scripts/build-binary.mjs`, `Dockerfile`, `render.yaml`, `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, `tests/packaging/packaging.test.ts`, `tests/ci/ci.test.ts`, `tests/docs/readme.test.ts`; modify `README.md`, `AGENT_LOG.md`, `SPEC_PROCESS.md`, `package.json`.
+**Files:** create `vite.config.ts`, `src/web/app/index.html`, `src/web/app/main.tsx`, `src/web/app/App.tsx`, `src/web/app/App.test.tsx` or `tests/web/webui.test.ts`.
 
-**Interfaces:** primary Windows x64 single-file executable, Docker Web service on `$PORT`, GitHub Actions, NJU GitLab CI with `unit-test`, README delivery sections, CI evidence doc, and student reflection skeleton.
+**Interfaces:** WebUI calls the Fastify API only; it has no direct provider, filesystem, or tool logic.
 
-- [ ] Write packaging tests requiring `@yao-pkg/pkg`, output `artifacts/nju-agent-harness-win-x64.exe`, and README warning that the binary may be unsigned with safe verification/run steps.
-- [ ] Write Docker tests requiring the container to start the Web service on `$PORT`, expose `/healthz`, and allow predefined demo API calls. The Docker command must not run a CLI demo and exit.
-- [ ] Write CI file tests requiring GitHub Actions offline tests, deterministic demos, Windows binary smoke test (`--version`, `config validate`, `demo guardrail-block`), artifact upload, Docker build, and GitLab `unit-test`.
-- [ ] Write README tests for project summary, installation, running, WebUI, distribution, directory structure, security boundaries, deployment URL, third-party dependencies/licenses, and CI evidence links.
-- [ ] Run `npm test -- tests/packaging tests/ci tests/docs`; expected failure.
-- [ ] Implement `build:binary` using `@yao-pkg/pkg` for `node22-win-x64`.
-- [ ] Implement Docker as a Linux x64 source build that starts Web service with `PORT` and `MOCK_ONLY=true`.
-- [ ] Add GitHub Actions and `.gitlab-ci.yml` using `npm ci` and `npm run ci:offline`; GitLab must contain a job named `unit-test`.
-- [ ] Add `docs/verification/ci.md` fields for GitHub Actions URL, NJU GitLab pipeline URL or screenshot reference, commit hash, final status, Windows binary artifact name, and Docker build status.
-- [ ] Update README with a public mock-only WebUI URL field pending final deployment, direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and security boundaries.
+- [ ] Write UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
+- [ ] Run `npm test -- tests/web/webui.test.ts`; expected failure.
+- [ ] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
+- [ ] Create `src/web/app/index.html` with a single `root` element.
+- [ ] Create `main.tsx` using React `createRoot`.
+- [ ] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
+- [ ] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
+- [ ] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
+- [ ] Commit: `feat: add webui screen`.
+
+## Task 15: Windows Single-File Binary
+
+**Files:** create `scripts/build-binary.mjs`, modify `package.json`, `tests/packaging/binary.test.ts`.
+
+**Interfaces:** `npm run build:binary` creates `artifacts/nju-agent-harness-win-x64.exe`.
+
+- [ ] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
+- [ ] Write test requiring package config or build script to include keytar `.node` native asset handling.
+- [ ] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
+- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
+- [ ] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
+- [ ] Configure keytar/native addon asset handling for the package tool.
+- [ ] Ensure mock-only commands do not eagerly load keytar.
+- [ ] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
+- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
+- [ ] Commit: `chore: add windows binary packaging`.
+
+## Task 16: Docker and Render Public Demo Path
+
+**Files:** create `Dockerfile`, `render.yaml`, `tests/packaging/docker.test.ts`, modify `README.md`.
+
+**Interfaces:** Docker image builds from source and starts Web service on `$PORT`; Render uses mock-only mode.
+
+- [ ] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
+- [ ] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
+- [ ] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
+- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
+- [ ] Implement Dockerfile using Node 22 Linux x64 image.
+- [ ] Implement `render.yaml` for a single-instance mock-only Web service.
+- [ ] Document Render deployment steps and the final README URL replacement requirement.
+- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
+- [ ] Commit: `chore: add docker render path`.
+
+## Task 17: Dual CI, README, Evidence, and Final Delivery Gate
+
+**Files:** create `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, `tests/ci/ci.test.ts`, `tests/docs/readme.test.ts`; modify `README.md`, `AGENT_LOG.md`, `SPEC_PROCESS.md`, `package.json`.
+
+**Interfaces:** GitHub Actions, NJU GitLab CI with `unit-test`, final delivery evidence doc, README delivery sections, and student reflection skeleton.
+
+- [ ] Write CI tests requiring GitHub Actions to run `npm ci`, `npm run ci:offline`, deterministic demos, Windows binary smoke commands, binary artifact upload, and Docker build.
+- [ ] Write CI tests requiring `.gitlab-ci.yml` to contain job `unit-test` and call the same `npm run ci:offline` script.
+- [ ] Write README tests for project summary, installation, running, WebUI, distribution, directory structure, security boundaries, deployment URL, third-party dependencies/licenses, unsigned binary warning, and CI evidence links.
+- [ ] Write delivery-doc tests requiring `docs/verification/ci.md` fields for GitHub Actions URL, NJU GitLab pipeline URL or screenshot reference, commit hash, final status, Windows binary artifact name, Docker build status, and Render URL.
+- [ ] Run `npm test -- tests/ci tests/docs`; expected failure.
+- [ ] Add GitHub Actions and `.gitlab-ci.yml` using `npm ci` and `npm run ci:offline`.
+- [ ] Add `docs/verification/ci.md` with empty fields that must be filled during final delivery.
+- [ ] Update README with direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and a public mock-only WebUI URL field that cannot remain pending at final delivery.
 - [ ] Create `REFLECTION.md` skeleton only, clearly stating that the 1500-2500 Chinese-character body must be student-authored.
-- [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, and all mechanism demos.
-- [ ] Commit: `chore: add distribution ci and delivery docs`.
+- [ ] Add Final Delivery Gate instructions: push to GitHub and NJU GitLab, wait for final pipelines, record real run URLs and commit hashes, download and run Windows artifact, deploy Render, verify `/healthz`, run predefined public mock demo, write real URL into README, write real CI data into `docs/verification/ci.md`, and confirm student-authored `REFLECTION.md`.
+- [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, all mechanism demos, and final public deployment checks when credentials/services are available.
+- [ ] Commit: `docs: add ci evidence and final delivery gate`.
 
 ## Self-Review Checklist
 

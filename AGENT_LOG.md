@@ -182,3 +182,23 @@ This log records the Superpowers-driven project process. It is process evidence,
   - CLI, demos, WebUI, Docker, and CI must be tested through real shared-core behavior, not fixed dummy strings.
 - Manual/user modifications observed: human reviewer supplied the SPEC corrections and PLAN rewrite constraints in the latest review.
 - Plan scope: documentation only; no harness implementation files were created.
+
+## 2026-08-01 - PLAN-003 - Contract and Cold-start Readiness Revision
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
+- Human review decision: SPEC conditionally passes after four small fixes; PLAN is not yet ready for cold-start until contracts and task granularity are corrected.
+- SPEC decisions:
+  - Keep nested `AgentDecision` and add explicit `LlmOutput -> parseAgentResponse -> AgentDecision` flow.
+  - Define `RunResult.status` values and mapping to `RunStopReason`.
+  - Add `PendingRunSnapshot` for cross-process approval resume.
+  - Change WebUI wording from pure observation to observational with minimal approve/reject controls.
+- PLAN decisions:
+  - `ScriptedMockLLM` returns raw `LlmOutput` and does not bypass parser.
+  - Parser owns unknown tool, disabled tool, and tool argument schema failures as `invalid_action`.
+  - `run_tests` has strict empty args; extra `command` becomes `invalid_action`.
+  - Core dependency interfaces are explicitly defined, including `TraceStore.read` and `RunSnapshotStore`.
+  - Cold-start validation uses dependency-ready early tasks, recommended Task 1 and Task 2.
+  - Worktree/PR mapping and task dependencies are explicit.
+  - Delivery tasks are split into provider, credentials, CLI, Fastify API, React WebUI, binary, Docker/Render, and CI/final delivery gate.
+  - Single-file binary verification includes keytar/native addon risk checks.
+- Plan scope: documentation only; no harness implementation files were created.
