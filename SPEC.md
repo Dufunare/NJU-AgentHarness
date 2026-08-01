@@ -349,7 +349,7 @@ Persistence:
 
 - Pending approval state is stored under `.harness/approvals/`.
 - Resumable run snapshots are stored under `.harness/runs/<run-id>.json`.
-- A snapshot contains `runId`, `goal`, `round`, `context`, `pendingAction`, `startedAt` or `elapsedMs`, `retryState`, `traceId`, and provider/config identifiers.
+- A snapshot contains `runId`, `goal`, `round`, `context`, `pendingAction`, required `elapsedMs`, `retryState`, `traceId`, and provider/config identifiers.
 
 Approved behavior:
 
@@ -601,7 +601,7 @@ Status mapping:
 - `round`.
 - `context`.
 - `pendingAction`.
-- `startedAt` or `elapsedMs`.
+- `elapsedMs`.
 - `retryState`.
 - `traceId`.
 - `providerConfigRef`.

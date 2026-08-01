@@ -60,7 +60,7 @@ Expected evidence in `SPEC_PROCESS.md`:
 
 For each formal task:
 
-- [ ] Use a feature branch or one of these implementation worktrees when execution starts: `feature/core-loop`, `feature/governance`, `feature/feedback`, or `feature/delivery`.
+- [ ] Use a feature branch or one of these implementation worktrees when execution starts: `feature/core-loop`, `feature/governance`, `feature/feedback`, `feature/integration`, or `feature/delivery`.
 - [ ] Use a fresh subagent for the task when using subagent-driven development.
 - [ ] Write failing tests first and run the narrow failing command.
 - [ ] Implement the minimum real behavior needed to pass the test.
@@ -71,14 +71,15 @@ For each formal task:
 - [ ] Record human modifications in `AGENT_LOG.md`.
 - [ ] Maintain one PR per worktree; each PR description names the subagent used and any human modifications.
 
-Do not create one worktree per task. Use the four worktrees above to keep related state together while still using fresh task agents.
+Do not create one worktree per task. Use the five worktrees above to keep related state together while still using fresh task agents.
 
 ## Dependency And Worktree Map
 
 ```text
 Tasks 1-4:   feature/core-loop
 Task 5:      feature/governance
-Tasks 6-9:   feature/feedback
+Tasks 6-7:   feature/feedback
+Tasks 8-9:   feature/integration
 Tasks 10-17: feature/delivery
 ```
 
@@ -91,6 +92,7 @@ Task dependencies:
 - Task 5 depends on Tasks 1-4.
 - Tasks 6 and 7 depend on Tasks 1-4 and may run in parallel with Task 5.
 - Merge governance and feedback PRs before Task 8.
+- After `feature/governance` and `feature/feedback` are merged, create `feature/integration` from latest `main` for Tasks 8-9.
 - Task 8 depends on Tasks 5-7.
 - Task 9 depends on Task 8.
 - Tasks 10-11 depend on Task 3 and may run before Task 8 if interfaces are stable.
@@ -155,6 +157,28 @@ These names are shared across tasks and must not drift:
 ```ts
 export type ToolName = "read_file" | "write_file" | "run_command" | "run_tests";
 
+export type ContextMessage = {
+  role: "system" | "memory" | "user" | "assistant" | "tool" | "feedback";
+  content: string;
+};
+
+export type HarnessConfig = {
+  workspaceRoot: string;
+  enabledTools: ToolName[];
+  testCommand: string;
+  commandTimeoutMs: number;
+  maxRounds: number;
+  wallClockBudgetMs: number;
+  feedbackRetryPolicy: { noProgressThreshold: number };
+  outputLimits: { stdoutChars: number; stderrChars: number; fileContentChars: number };
+  approvalPolicy: { requireApprovalCommands: string[] };
+  llm:
+    | { provider: "scripted_mock"; mockScriptPath: string }
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
+  memory: { path: string };
+  trace: { path: string };
+};
+
 export type ToolArgs =
   | { tool: "read_file"; args: { path: string } }
   | { tool: "write_file"; args: { path: string; content: string } }
@@ -195,6 +219,19 @@ export type GovernanceDecision =
   | { kind: "deny"; classification: "guardrail_blocked"; reason: string }
   | { kind: "requires_approval"; classification: "approval_required"; reason: string; approvalRequest: ApprovalRequest };
 
+export type ApprovalRequest = {
+  runId: string;
+  action: Extract<Action, { type: "call_tool" }>;
+  reason: string;
+};
+
+export type RunState = {
+  runId: string;
+  round: number;
+  elapsedMs: number;
+  traceId: string;
+};
+
 export type ToolResult = {
   tool: ToolName;
   status: "success" | "failure" | "timeout";
@@ -219,6 +256,31 @@ export type FeedbackClassification =
   | "approval_required" | "approval_rejected" | "timeout"
   | "invalid_action" | "no_progress" | "fatal_error";
 
+export type FeedbackResult = {
+  classification: FeedbackClassification;
+  severity: "info" | "warning" | "error";
+  summary: string;
+  retryRecommendation: "continue" | "retry" | "stop" | "wait_for_approval";
+  contextMessage: string;
+  fingerprint: string;
+};
+
+export type FeedbackInput = {
+  action: Action;
+  toolResult?: ToolResult;
+  governanceDecision?: GovernanceDecision;
+  sensorReport?: SensorReport;
+};
+
+export type NoProgressDecision =
+  | { kind: "continue"; repeatCount: number }
+  | { kind: "stop"; classification: "no_progress"; repeatCount: number };
+
+export type RetryState = {
+  lastFingerprint?: string;
+  repeatCount: number;
+};
+
 export type RunStopReason =
   | "completed" | "waiting_for_approval" | "rejected" | "no_progress"
   | "max_rounds" | "wall_clock_budget_exceeded" | "fatal_error";
@@ -239,11 +301,28 @@ export type PendingRunSnapshot = {
   round: number;
   context: ContextMessage[];
   pendingAction: Extract<Action, { type: "call_tool" }>;
-  startedAt?: string;
-  elapsedMs?: number;
+  elapsedMs: number;
   retryState: RetryState;
   traceId: string;
   providerConfigRef: string;
+};
+
+export type MemoryCheckpoint = {
+  runId: string;
+  traceId: string;
+  stopReason: RunStopReason;
+  summary: string;
+};
+
+export type TraceEntry = {
+  round: number;
+  decision?: AgentDecision;
+  governanceDecision?: GovernanceDecision;
+  toolResult?: ToolResult;
+  feedbackResult?: FeedbackResult;
+  approvalState?: "none" | "pending" | "approved" | "rejected";
+  stopReason?: RunStopReason;
+  timestamp: string;
 };
 
 export interface ToolRegistry {
@@ -309,7 +388,7 @@ export class HarnessCore {
 
 - [ ] Write `tests/types/types.test.ts` asserting `RunStopReason` does not include `invalid_action`, `GovernanceDecision.kind` excludes timeout, and `RunResult` contains `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
 - [ ] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
-- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@yao-pkg/pkg`.
+- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
 - [ ] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
 - [ ] Use this script contract in `package.json`:
 
@@ -329,6 +408,7 @@ export class HarnessCore {
 ```
 
 - [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, and strict mode. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
+- [ ] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
 - [ ] Implement `src/types.ts` with the shared interfaces above and strict compiler settings.
 - [ ] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
 - [ ] Commit: `chore: scaffold harness project`.
@@ -405,13 +485,13 @@ export class HarnessCore {
 **Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/delete` persists `PendingRunSnapshot`.
 
 - [ ] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
-- [ ] Run `npm test -- tests/governance/governance.test.ts`; expected failure.
-- [ ] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and join the final segment; require final canonical path inside canonical workspace.
+- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
+- [ ] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
 - [ ] Deny agent writes to protected `.harness/` runtime paths.
 - [ ] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
 - [ ] Persist pending approvals under `.harness/approvals/`.
 - [ ] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
-- [ ] Run `npm test -- tests/governance/governance.test.ts`; expected pass.
+- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
 - [ ] Commit: `feat: add governance and approval state`.
 
 ## Task 6: Memory, Trace, and Redaction
@@ -550,11 +630,11 @@ export class HarnessCore {
 
 ## Task 14: React WebUI
 
-**Files:** create `vite.config.ts`, `src/web/app/index.html`, `src/web/app/main.tsx`, `src/web/app/App.tsx`, `src/web/app/App.test.tsx` or `tests/web/webui.test.ts`.
+**Files:** create `vite.config.ts`, `src/web/app/index.html`, `src/web/app/main.tsx`, `src/web/app/App.tsx`, `tests/web/webui.test.ts`.
 
 **Interfaces:** WebUI calls the Fastify API only; it has no direct provider, filesystem, or tool logic.
 
-- [ ] Write UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
+- [ ] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
 - [ ] Run `npm test -- tests/web/webui.test.ts`; expected failure.
 - [ ] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
 - [ ] Create `src/web/app/index.html` with a single `root` element.
@@ -613,7 +693,15 @@ export class HarnessCore {
 - [ ] Update README with direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and a public mock-only WebUI URL field that cannot remain pending at final delivery.
 - [ ] Create `REFLECTION.md` skeleton only, clearly stating that the 1500-2500 Chinese-character body must be student-authored.
 - [ ] Add Final Delivery Gate instructions: push to GitHub and NJU GitLab, wait for final pipelines, record real run URLs and commit hashes, download and run Windows artifact, deploy Render, verify `/healthz`, run predefined public mock demo, write real URL into README, write real CI data into `docs/verification/ci.md`, and confirm student-authored `REFLECTION.md`.
-- [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, all mechanism demos, and final public deployment checks when credentials/services are available.
+- [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, all mechanism demos, and final public deployment checks. Final public deployment checks must pass before Task 17 is marked complete.
+- [ ] After final delivery evidence is real, commit it:
+
+```bash
+git add README.md docs/verification/ci.md REFLECTION.md PLAN.md AGENT_LOG.md
+git commit -m "docs: record final delivery evidence"
+```
+
+- [ ] Confirm the final GitHub Actions and NJU GitLab pipelines correspond to the final delivery evidence commit and both pass.
 - [ ] Commit: `docs: add ci evidence and final delivery gate`.
 
 ## Self-Review Checklist

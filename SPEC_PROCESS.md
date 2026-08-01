@@ -279,3 +279,19 @@ Accepted PLAN changes:
 - PLAN now includes dependency mapping, worktree/PR mapping, TypeScript/Vite/Fastify build paths, keytar/pkg verification, persistent approval resume tests, and final deployment/CI evidence gate.
 
 Process state: perform another SPEC/PLAN consistency check. If accepted, proceed to cold-start validation only; implementation remains paused.
+
+## Freeze Readiness Fixes
+
+Human review decision: PLAN architecture and task split pass. Three deterministic fixes are required before cold-start validation.
+
+Applied fixes:
+
+- Task/worktree mapping now uses `feature/integration` for Tasks 8-9 after governance and feedback branches are merged.
+- Core Interfaces now define all previously referenced type names.
+- `PendingRunSnapshot` now requires `elapsedMs` so approval resume does not reset wall-clock budget.
+- Task 5 runs both governance and run snapshot tests in red and green verification.
+- New-write path canonicalization appends the entire unresolved suffix from the nearest existing parent.
+- WebUI tests use React Testing Library with `jsdom`.
+- Task 17 requires final public deployment checks before completion and includes a second commit for real final evidence.
+
+Process state: after verification, PLAN can be frozen for cold-start validation. Implementation remains paused until the cold-start gate is performed and reviewed.

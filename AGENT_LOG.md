@@ -202,3 +202,17 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Delivery tasks are split into provider, credentials, CLI, Fastify API, React WebUI, binary, Docker/Render, and CI/final delivery gate.
   - Single-file binary verification includes keytar/native addon risk checks.
 - Plan scope: documentation only; no harness implementation files were created.
+
+## 2026-08-01 - PLAN-004 - Freeze Readiness Fixes
+
+- Triggered skill: `superpowers:receiving-code-review`.
+- Human review decision: PLAN architecture and task split pass; fix three deterministic issues before cold-start validation.
+- Fixes applied:
+  - Moved Tasks 8-9 into `feature/integration`; integration starts from latest `main` after `feature/governance` and `feature/feedback` are merged.
+  - Added minimal definitions for previously referenced Core Interface types, including `ContextMessage`, `HarnessConfig`, `ApprovalRequest`, `RunState`, `FeedbackInput`, `FeedbackResult`, `NoProgressDecision`, `RetryState`, `MemoryCheckpoint`, and `TraceEntry`.
+  - Changed `PendingRunSnapshot` to require `elapsedMs`, removing the ambiguous `startedAt` alternative.
+  - Added `tests/approvals/runSnapshotStore.test.ts` to Task 5 red and green verification commands.
+  - Updated new-path canonicalization wording to append the entire unresolved path suffix.
+  - Chose React Testing Library with `jsdom` for WebUI tests.
+  - Added the final evidence commit and made public deployment checks mandatory before Task 17 completion.
+- Plan scope: documentation only; no harness implementation files were created.
