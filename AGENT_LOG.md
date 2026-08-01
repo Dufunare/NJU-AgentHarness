@@ -20,7 +20,7 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Non-goals for V0: MCP, Skill, multi-agent, parallel scheduling, read/write locks, vector memory, complex RAG, cross-project global registry, and full Agent OS.
 - Scope decision: V0 will be designed as a course-deliverable harness, not an Agent OS.
 - Scope decision: feedback loop is the primary contribution; governance, memory, tools, LLM, config, CLI, WebUI, binary, and Docker remain minimal but complete.
-- Manual/user modifications observed: course materials were already present as untracked files under `Docs/reference/`; README existed as a minimal title placeholder.
+- Manual/user modifications observed: course materials were already present as untracked files under `Docs/reference/`; README existed as a minimal title stub.
 
 ## Pending
 
@@ -103,7 +103,7 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Human refinement: memory is JSON local storage only, with `project_notes` and `checkpoints`, injected into context in a fixed order.
 - Human refinement: CLI is the primary development and testing entry point with `run`, `demo`, `trace`, `config validate`, and `provider check`.
 - Human refinement: WebUI is a local thin shell over `HarnessCore` and has no independent business logic.
-- Human refinement: binary delivery should prioritize runnable build artifacts for the target platform, not a complex single-file build.
+- Human refinement at that time: binary delivery should prioritize runnable build artifacts for the target platform. This was superseded by PLAN-002, which requires a tested single-file Windows x64 executable.
 - Human refinement: replace a general out-of-scope appendix framing with a V0 `Scope Boundary` that explicitly excludes MCP, Skill, multi-agent, parallel scheduling, vector memory, complex RAG, cross-project global registry, full Agent OS, and production-grade real provider management.
 
 ## 2026-08-01 - DESIGN-005 - Testing and Acceptance Approval
@@ -152,7 +152,7 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Revisions applied:
   - `invalid_action` is feedback only and no longer a `RunStopReason`; repeated invalid actions stop through retry/no-progress policy.
   - Real-provider first run now offers hidden credential input in interactive CLI mode; non-interactive mode fails before the LLM call and prints the safe setup command without secrets.
-  - Public mock-only WebUI deployment now exposes only predefined mock scenarios, uses an isolated disposable workspace, disables outbound network access, restricts commands to an explicit allowlist, and rejects arbitrary mock scripts, project paths, commands, or uploaded repositories.
+  - Public mock-only WebUI deployment now exposes only predefined mock scenarios, uses an isolated disposable workspace, registers no real providers or user-reachable outbound-network code paths, restricts commands to an explicit allowlist, and rejects arbitrary mock scripts, project paths, commands, or uploaded repositories.
   - Packaging wording now leaves utility selection to `PLAN.md` while keeping the SPEC-level Windows x64 runnable artifact requirement fixed.
 
 ## 2026-08-01 - PLAN-001 - PLAN Generation
@@ -163,3 +163,22 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Plan scope: documentation only; no harness implementation files were created.
 - Plan structure: 16 TDD tasks covering tooling, config, trace, LLM providers, credentials, governance, tools, feedback, memory, core loop, CLI, WebUI, packaging, CI, acceptance tests, delivery docs, and cold-start gate.
 - Next gate: stop after SPEC and PLAN; wait for cold-start validation before implementation.
+
+## 2026-08-01 - PLAN-002 - SPEC/PLAN Consistency Revision
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
+- Human review decision: revise a small set of SPEC omissions and rewrite PLAN items that encouraged empty-shell implementation.
+- SPEC decisions:
+  - `testCommand` and `outputLimits` are explicit config fields.
+  - `run_tests` is an explicit agent tool action and executes only `config.testCommand`; it cannot be repointed by agent arguments.
+  - V0 primary distribution is a tested single-file Windows x64 executable.
+  - Docker is an additional Linux x64 runtime and Render public mock-only WebUI path built from source, not the primary artifact.
+  - Public-demo network safety is expressed as a code-testable constraint: no registered real providers and no user-reachable outbound-network code paths.
+  - `RunResult` is a formal shared data model for Core, CLI, WebUI, and tests.
+  - `REFLECTION.md`, final CI pass evidence, public WebUI URL, and third-party dependency/license documentation are final delivery acceptance items.
+- PLAN decisions:
+  - Cold-start validation is a pre-implementation gate, not a late implementation task.
+  - PLAN tasks are reorganized into 13 mechanism-focused tasks.
+  - CLI, demos, WebUI, Docker, and CI must be tested through real shared-core behavior, not fixed dummy strings.
+- Manual/user modifications observed: human reviewer supplied the SPEC corrections and PLAN rewrite constraints in the latest review.
+- Plan scope: documentation only; no harness implementation files were created.

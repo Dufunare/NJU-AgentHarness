@@ -38,7 +38,19 @@ Planned as deterministic offline tests with `ScriptedMockLLM`.
 
 ## Distribution
 
-Planned Windows x64 binary, Linux x64 Docker, and mock-only WebUI deployment paths are described in `SPEC.md`.
+Primary distribution is planned as a tested single-file Windows x64 executable. Docker is planned as an additional Linux x64 runtime and Render mock-only WebUI deployment path built from source.
+
+The Windows executable may be unsigned. Final delivery documentation must explain possible first-run warnings and safe verification/run steps.
+
+## Deployment
+
+Temporary public mock-only WebUI URL: pending final deployment.
+
+The public demo must expose only predefined mock scenarios and must not accept arbitrary project paths, commands, uploaded repositories, real provider credentials, or real LLM calls.
+
+## Third-party Dependencies and Licenses
+
+To be completed during implementation. Final README must list each direct dependency, its purpose, and license.
 
 ## Directory Structure
 
@@ -46,8 +58,10 @@ Planned Windows x64 binary, Linux x64 Docker, and mock-only WebUI deployment pat
 docs/reference/        Course reference materials
 AGENT_LOG.md          Process log for Superpowers-driven development
 SPEC_PROCESS.md       Brainstorming and spec/plan process record
-SPEC.md               Design spec, to be created after design approval
-PLAN.md               Implementation plan, to be created after SPEC approval
+SPEC.md               Design spec
+PLAN.md               Implementation plan
+docs/verification/ci.md Final CI/CD run and artifact evidence, pending delivery
+REFLECTION.md         Student-authored 1500-2500 Chinese-character reflection, skeleton only from agent
 ```
 
 ## Non-goals

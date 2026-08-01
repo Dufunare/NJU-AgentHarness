@@ -55,7 +55,7 @@ Human answer: TypeScript / Node.js is acceptable.
 
 Decision: use TypeScript / Node.js as the planned V0 stack.
 
-Reason: one language can cover the harness core, CLI, thin WebUI, Scripted Mock LLM tests, JSON/YAML declarative configuration, binary packaging, and Docker startup without broadening the implementation surface.
+Reason: one language can cover the harness core, CLI, thin WebUI, Scripted Mock LLM tests, JSON declarative configuration, binary packaging, and Docker startup without broadening the implementation surface.
 
 ### Iteration 5 - LLM Provider Boundary
 
@@ -134,7 +134,7 @@ Human refinements:
 - CLI is the primary development and testing entry point: `run`, `demo`, `trace`, `config validate`, and `provider check`.
 - Mechanism demos are CLI-first and cover guardrail blocking, feedback-driven correction, no-progress termination, and the main feedback mechanism.
 - WebUI is a local thin shell over the same `HarnessCore` API and has no independent business logic.
-- Binary delivery prioritizes a runnable target-platform build artifact over a complex single-file package.
+- Binary delivery initially prioritized a runnable target-platform build artifact. This was superseded by the later SPEC/PLAN consistency revision requiring a tested single-file Windows x64 executable.
 - Docker provides a from-zero path to start CLI/WebUI.
 - CI runs only offline tests and build checks with Mock LLM; no real LLM API calls.
 - Replace the previous out-of-scope appendix framing with a V0 `Scope Boundary`: MCP, Skill, multi-agent, parallel scheduling, vector memory, complex RAG, cross-project global registry, full Agent OS, and production-grade real provider management are excluded from V0.
@@ -218,7 +218,7 @@ Accepted changes:
 
 - Treat `invalid_action` as reinjected feedback, not an immediate stop reason; remove it from `RunStopReason`.
 - Add first-run credential onboarding: interactive hidden input through `CredentialStore`, and non-interactive pre-LLM failure with a safe setup command.
-- Harden public mock-only WebUI deployment: predefined scenarios only, isolated disposable workspace, outbound network disabled, command allowlist, and no arbitrary scripts, paths, commands, or uploaded repositories.
+- Harden public mock-only WebUI deployment: predefined scenarios only, isolated disposable workspace, no real-provider registration or user-reachable outbound-network code paths, command allowlist, and no arbitrary scripts, paths, commands, or uploaded repositories.
 - Change packaging wording so the exact utility is selected in `PLAN.md`, while the SPEC-level requirement remains a tested Windows x64 runnable artifact.
 
 ## PLAN Generation
@@ -233,3 +233,26 @@ Plan summary:
 - Each task lists files, interfaces, failing tests, verification commands, and commit commands.
 - The plan preserves V0 non-goals and stops before implementation.
 - Cold-start validation remains the next required process gate before any harness implementation.
+
+## SPEC/PLAN Consistency Revision
+
+Human review decision: most PLAN problems were implementation-plan quality issues, but several SPEC fields and acceptance criteria needed a small revision.
+
+Accepted SPEC changes:
+
+- Add `testCommand` and `outputLimits` to required configuration.
+- Define `run_tests` as an explicit tool action that executes only `config.testCommand`.
+- Require a tested single-file Windows x64 executable as the primary distribution.
+- Define Docker as an additional Linux runtime and Render deployment path built from source.
+- Add final delivery acceptance items for `REFLECTION.md`, passing final CI/CD runs, CI/CD evidence, public WebUI URL, and dependency/license documentation.
+- Replace infrastructure-level outbound-network wording with code-testable public-demo restrictions.
+- Add a formal `RunResult` data model.
+
+Accepted PLAN changes:
+
+- Move cold-start validation before formal Task 1.
+- Reorganize the plan into 13 mechanism-focused implementation tasks.
+- Require real shared-core behavior in CLI, demos, WebUI, Docker, and CI checks rather than declared names or fixed strings.
+- Include task-level checks for `testCommand`, `outputLimits`, `ProcessResultSensor`, stable no-progress fingerprints, protected `.harness/`, symlink escape handling, credential fallback behavior, public-demo restrictions, Windows binary smoke tests, Docker health checks, and delivery evidence.
+
+Process state: after this revision, perform a SPEC/PLAN consistency review. If accepted, proceed to cold-start validation only; do not begin harness implementation yet.

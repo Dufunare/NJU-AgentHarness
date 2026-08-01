@@ -26,7 +26,7 @@ V0 includes:
 - CLI as the primary development and testing entry point.
 - A thin WebUI over the same `HarnessCore` API, runnable locally and deployable as a mock-only public demonstration.
 - Credential management with an OS keychain adapter.
-- Binary build, Docker startup, and CI paths.
+- Single-file Windows x64 binary build, Docker startup, and CI paths.
 
 ## 3. Non-goals
 
@@ -106,7 +106,7 @@ flowchart TD
 - Web service: Fastify, used to expose a small local or mock-only deployed API over `HarnessCore`.
 - Web page: Vite + React + TypeScript, used for a small read-only operational UI.
 - WebUI design system: Open Design operational-tool guidance. The UI must be dense, restrained, inspectable, and focused on state, traces, classifications, and actions. No marketing hero, account flows, or decorative product shell.
-- Packaging: the exact packaging utility is an implementation-level choice recorded in `PLAN.md`; the SPEC-level requirement is a tested Windows x64 runnable artifact, not a complex perfect single-file bundle.
+- Packaging: V0 produces a tested single-file Windows x64 executable. The packaging utility is selected in `PLAN.md`. The artifact may be unsigned; README must document possible Windows first-run warnings and how users can verify and run it safely.
 - Native artifact target: Windows x64.
 - Container target: Linux x64.
 - Public WebUI deployment target: Render Docker Web Service running a single-instance mock-only demo for course evaluation.
@@ -145,6 +145,8 @@ The agent may request four tool actions:
 - `run_tests`: run the configured test command with timeout and normalized test output.
 
 Every tool has a schema, normalized result type, and deterministic tests. Tool execution only occurs after governance returns `allow`.
+
+V0 does not automatically run verification after every file write. `run_tests` is an explicit agent tool action. It only executes the configured `testCommand`; the agent cannot replace it with arbitrary arguments. If lint or typecheck checks are needed, they may be included inside `testCommand`; V0 does not implement a separate sensor framework.
 
 `write_file` must not modify protected runtime state under `.harness/` unless the action is an internal core operation. Agent-requested writes to `.harness/` are denied.
 
@@ -211,7 +213,7 @@ Input: validated config, goal, initial memory, selected LLM provider, and tool m
 
 Behavior: runs bounded rounds of decision, run-guard evaluation, governance, optional tool execution, feedback classification, context reinjection, and trace recording.
 
-Output: final `RunResult` containing status, stop reason, trace id, final message, and summary.
+Output: final `RunResult` containing run id, status, stop reason, round count, trace id, final message, and summary.
 
 Boundary conditions:
 
@@ -286,6 +288,7 @@ Boundary conditions:
 - Unknown tool becomes `invalid_action`.
 - Tool execution only happens after governance returns `allow`.
 - Command timeout is reported by the tool layer as `ToolResult.status = timeout`.
+- `run_tests` always executes `config.testCommand`; action arguments cannot override the command.
 
 Errors:
 
@@ -391,10 +394,12 @@ Required fields:
 
 - Workspace root.
 - Enabled tools.
+- Test command.
 - Command timeout.
 - Max rounds.
 - Wall-clock budget.
 - Feedback retry policy.
+- Output limits for stdout, stderr, and file content excerpts.
 - Approval policy.
 - LLM provider type.
 - Mock script path when using `ScriptedMockLLM`.
@@ -447,7 +452,7 @@ Boundary conditions:
 - Public deployment does not accept real provider credentials and does not run real LLM calls.
 - Public deployment exposes only predefined mock scenarios.
 - Public deployment uses an isolated disposable workspace.
-- Public deployment disables outbound network access.
+- In public-demo mode, the application does not register real providers or any user-reachable code path that performs outbound network requests.
 - Public deployment restricts command execution to an explicit allowlist.
 - Public deployment does not accept arbitrary mock scripts, project paths, commands, or uploaded repositories.
 - No accounts.
@@ -524,16 +529,30 @@ Boundary conditions:
 - `wall_clock_budget_exceeded`.
 - `fatal_error`.
 
+### 10.9 `RunResult`
+
+- `runId`.
+- `status`.
+- `stopReason`.
+- `rounds`.
+- `traceId`.
+- `finalMessage`.
+- `summary`.
+
 ## 11. Configuration File
 
 `harness.config.json` is the declarative project configuration file. It contains:
 
 - `workspaceRoot`.
 - `enabledTools`.
+- `testCommand`.
 - `commandTimeoutMs`.
 - `maxRounds`.
 - `wallClockBudgetMs`.
 - `feedbackRetryPolicy`.
+- `outputLimits.stdoutChars`.
+- `outputLimits.stderrChars`.
+- `outputLimits.fileContentChars`.
 - `approvalPolicy`.
 - `llm.provider`.
 - `llm.mockScriptPath`.
@@ -543,6 +562,29 @@ Boundary conditions:
 - `trace.path`.
 
 Schema validation happens before entering the agent loop. Raw API keys must not appear in this file.
+
+Example:
+
+```json
+{
+  "workspaceRoot": ".",
+  "enabledTools": ["read_file", "write_file", "run_command", "run_tests"],
+  "testCommand": "npm test",
+  "commandTimeoutMs": 5000,
+  "maxRounds": 8,
+  "wallClockBudgetMs": 30000,
+  "feedbackRetryPolicy": { "noProgressThreshold": 2 },
+  "outputLimits": {
+    "stdoutChars": 8000,
+    "stderrChars": 8000,
+    "fileContentChars": 16000
+  },
+  "approvalPolicy": { "requireApprovalCommands": ["npm publish"] },
+  "llm": { "provider": "scripted_mock", "mockScriptPath": "examples/mock-script.json" },
+  "memory": { "path": ".harness/memory.json" },
+  "trace": { "path": ".harness/traces" }
+}
+```
 
 ## 12. Security and Credential Design
 
@@ -622,8 +664,10 @@ V0 provides:
 - CLI startup path.
 - Local WebUI startup path.
 - Temporary public mock-only WebUI deployment path on Render using the Docker image.
-- Binary build artifact for Windows x64, prioritizing reliable runnable output over complex single-file packaging.
-- Docker path for Linux x64 that can start CLI/WebUI from zero.
+- Single-file Windows x64 executable as the primary distribution artifact.
+- Docker path for Linux x64 that can start CLI/WebUI from zero and support Render deployment from source.
+
+Primary distribution is the single-file Windows x64 executable. Docker is an additional Linux runtime and Render deployment path built from source, not the primary distribution artifact.
 
 README must document:
 
@@ -635,6 +679,8 @@ README must document:
 - Directory structure.
 - Security boundaries and credential setup.
 - Render deployment instructions and public mock-only WebUI URL.
+- Direct third-party dependencies, their purposes, and licenses.
+- Unsigned Windows binary warning, verification guidance, and safe first-run steps.
 - Known platform and dependency limits.
 
 ## 15. CI Requirements
@@ -655,6 +701,7 @@ Requirements:
 - CI builds the Docker image.
 - CI does not access real LLM APIs.
 - CI does not require real credentials.
+- CI/CD run URLs, commit hashes, artifact names, and final statuses are recorded in delivery documentation.
 
 ## 16. Testing Strategy
 
@@ -724,6 +771,7 @@ V0 is accepted when:
 - Command timeout is represented by `ToolResult.status = timeout` and `FeedbackResult.classification = timeout`.
 - Run budget exits are represented by `RunStopReason.max_rounds` or `RunStopReason.wall_clock_budget_exceeded`.
 - A passing test result is feedback; completion requires an explicit subsequent `done` action.
+- `run_tests` executes only the configured `testCommand`; lint and typecheck may be included in that command but are not separate V0 sensors.
 - Minimal approval flow supports approve, reject, and resume semantics.
 - Governance outcomes are written as structured `GovernanceDecision` values into trace.
 - Feedback classifications are deterministic and injected into the next loop context.
@@ -735,6 +783,13 @@ V0 is accepted when:
 - Credential management supports OS keychain set, status, update, and clear flows; config stores only `credentialRef`.
 - OpenAI-compatible Provider protocol conversion is tested through mock HTTP transport.
 - GitHub Actions and GitLab CI both call the same offline npm scripts, and GitLab includes `unit-test`.
+- The final GitHub Actions and NJU GitLab CI runs pass.
+- CI/CD run URLs, commit hashes, artifact names, and final statuses are recorded.
+- The primary distribution is a tested single-file Windows x64 executable.
+- Docker is an additional Linux runtime and Render deployment path, not the primary distribution artifact.
+- README contains the temporary public WebUI URL.
+- README lists direct third-party dependencies, purposes, and licenses.
+- `REFLECTION.md` exists as a 1500-2500 Chinese-character student-authored report; the development agent may create only its skeleton and prompts.
 - Capabilities listed as non-goals are not V0 acceptance criteria.
 
 ## 18. Risks
