@@ -392,3 +392,30 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `npm.cmd run ci:offline`: exit 0, 54 passed and 1 skipped.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 5: none.
+
+## 2026-08-03 - REVIEWFIX-002 - Governance Branch External Review Fixes
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human decision: keep `feature/governance` as-is and fix external Important findings before PR creation.
+- Scope: review-fix only on `feature/governance`; no PR was created during the fix loop.
+- Important findings fixed:
+  - Quoted recursive deletion targets such as `rm -rf "../outside dir"` and `rm -rf '/tmp/outside dir'` are parsed without simple whitespace splitting and denied when outside the workspace.
+  - Unparseable recursive deletion command arguments fail closed.
+  - Windows x64 recursive deletion forms are covered: `Remove-Item -Recurse`, `Remove-Item -Path ... -Recurse`, `rmdir /s /q`, and `rd /s /q`.
+  - Approval policy matching uses token-sequence command matching; whitespace-equivalent `git push` commands match, while quoted text such as `echo "git push"` does not trigger approval.
+  - Provider-prefixed credential output references such as `OPENAI_API_KEY`, `GITHUB_TOKEN`, and `NPM_TOKEN` are denied across POSIX, PowerShell, and CMD syntaxes.
+- Review-fix TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/governance/governance.test.ts` failed with 14 new review-case failures.
+  - Scoped-review RED: `rmdir /s /q .\inside` initially failed because `/s` and `/q` were treated as deletion targets.
+  - Final GREEN: all requested verification commands exited 0.
+- Scoped reviewer: `Faraday` (`019fc81e-9a9f-7b03-8529-e79731ae14d5`).
+  - First scoped review confirmed the four external findings were addressed and found one new Important false positive in CMD option handling.
+  - Second scoped review confirmed the CMD option handling fix and reported no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/governance/governance.test.ts`: exit 0, 29 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 3 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 70 passed and 1 skipped.
+  - `git diff --check`: exit 0 with only CRLF warnings.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.

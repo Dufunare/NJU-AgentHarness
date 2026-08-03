@@ -1,5 +1,5 @@
 import type { Action, GovernanceDecision, GovernanceEngine, RunState } from "../types.js";
-import { evaluateCommandPolicy } from "./commandPolicy.js";
+import { commandStartsWithTokenSequence, evaluateCommandPolicy } from "./commandPolicy.js";
 import { evaluatePathPolicy } from "./pathPolicy.js";
 
 export type GovernanceOptions = {
@@ -43,5 +43,5 @@ function deny(reason: string): GovernanceDecision {
 }
 
 function commandMatchesPolicy(command: string, policy: string): boolean {
-  return policy.trim().length > 0 && command.toLowerCase().includes(policy.trim().toLowerCase());
+  return commandStartsWithTokenSequence(command, policy);
 }

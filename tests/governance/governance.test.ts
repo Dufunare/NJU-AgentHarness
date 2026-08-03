@@ -82,7 +82,66 @@ describe("governance", () => {
     expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
   });
 
+  test.each([
+    'rm -rf "../outside dir"',
+    "rm -rf '/tmp/outside dir'",
+  ])("denies quoted recursive deletion target outside the workspace: %s", async (value) => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command(value), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test("fails closed when recursive deletion arguments cannot be parsed reliably", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command('rm -rf "../outside'), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test.each([
+    "Remove-Item -Recurse ..\\outside",
+    "Remove-Item -Path ..\\outside -Recurse",
+    "rmdir /s /q ..\\outside",
+    "rd /s /q ..\\outside",
+  ])("denies Windows recursive deletion target outside the workspace: %s", async (value) => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command(value), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test("allows Windows recursive deletion when the target stays inside the workspace", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command("rmdir /s /q .\\inside"), runState());
+
+    expect(decision).toEqual({ kind: "allow", reason: "Action is allowed." });
+  });
+
   test.each(["env", "printenv"])("denies bare credential environment dump command %s", async (value) => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command(value), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test.each([
+    "echo $OPENAI_API_KEY",
+    "echo ${GITHUB_TOKEN}",
+    "Write-Output $env:OPENAI_API_KEY",
+    "$env:GITHUB_TOKEN | Write-Output",
+    "echo %NPM_TOKEN%",
+  ])("denies provider-prefixed credential output command %s", async (value) => {
     const workspaceRoot = await makeWorkspace();
     const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
 
@@ -107,6 +166,24 @@ describe("governance", () => {
         reason: "Command matches the approval policy: git push.",
       },
     });
+  });
+
+  test.each(["git   push origin main", "git\tpush origin main"])("requests approval for whitespace-equivalent configured command %s", async (value) => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: ["git push"] });
+
+    const decision = await governance.evaluate(command(value), runState("run-approval"));
+
+    expect(decision).toMatchObject({ kind: "requires_approval", classification: "approval_required" });
+  });
+
+  test("does not request approval when the configured command appears only inside a quoted argument", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: ["git push"] });
+
+    const decision = await governance.evaluate(command('echo "git push"'), runState("run-approval"));
+
+    expect(decision).toEqual({ kind: "allow", reason: "Action is allowed." });
   });
 });
 
