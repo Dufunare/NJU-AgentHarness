@@ -1,0 +1,14 @@
+{
+  "workspaceRoot": ".",
+  "enabledTools": ["read_file", "write_file", "run_command", "run_tests"],
+  "testCommand": "npm test",
+  "commandTimeoutMs": 5000,
+  "maxRounds": 8,
+  "wallClockBudgetMs": 30000,
+  "feedbackRetryPolicy": { "noProgressThreshold": 2 },
+  "outputLimits": { "stdoutChars": 8000, "stderrChars": 8000, "fileContentChars": 16000 },
+  "approvalPolicy": { "requireApprovalCommands": ["npm publish"] },
+  "llm": { "provider": "scripted_mock", "mockScriptPath": "examples/mock-script.json" },
+  "memory": { "path": ".harness/memory.json" },
+  "trace": { "path": ".harness/traces" }
+}

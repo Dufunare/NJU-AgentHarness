@@ -407,8 +407,8 @@ export class HarnessCore {
 
 **Interfaces:** produces strict TypeScript project, `npm ci`, `npm run typecheck`, `npm test`, `npm run ci:offline`, and the shared types listed above.
 
-- [ ] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
-- [ ] Include these type-contract checks:
+- [x] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
+- [x] Include these type-contract checks:
 
 ```ts
 import type { GovernanceDecision, RunResult, RunStopReason } from "../../src/types.js";
@@ -432,10 +432,10 @@ const validResult = {
 } satisfies RunResult;
 ```
 
-- [ ] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
-- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
-- [ ] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
-- [ ] Use this script contract in `package.json`:
+- [x] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
+- [x] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
+- [x] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
+- [x] Use this script contract in `package.json`:
 
 ```json
 {
@@ -452,38 +452,40 @@ const validResult = {
 }
 ```
 
-- [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
-- [ ] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
-- [ ] Implement `src/types.ts` with shared types and interfaces only.
-- [ ] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
-- [ ] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
-- [ ] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
-- [ ] Commit: `chore: scaffold harness project`.
+- [x] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
+- [x] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
+- [x] Implement `src/types.ts` with shared types and interfaces only.
+- [x] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
+- [x] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
+- [x] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
+- [x] Commit: `chore: scaffold harness project`.
 
+
+Task 1 completion commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc`.
 ## Task 2: Config Loader, Defaults, and Output Limits
 
 **Files:** create `src/config/schema.ts`, `src/config/loadConfig.ts`, `harness.config.example.json`, `tests/config/config.test.ts`.
 
 **Interfaces:** `loadConfig(configPath: string): Promise<HarnessConfig>` normalizes paths relative to config file directory and rejects raw secrets.
 
-- [ ] Write tests for valid config including `testCommand` and `outputLimits`, relative path normalization, missing `testCommand`, invalid output limit, raw `apiKey`, and memory/trace paths outside workspace.
-- [ ] Write tests proving `memory` and `trace` may be omitted from `HarnessConfigInput` and default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
-- [ ] Write tests proving explicit relative `memory.path` and `trace.path` resolve relative to the config file directory and must still land inside the workspace.
-- [ ] Write tests proving every config object is strict and unknown fields are rejected.
-- [ ] Write tests proving sensitive keys are recursively rejected in nested objects before Zod parsing strips anything.
-- [ ] Sensitive-key tests must normalize each object key by lowercasing and removing `_`, `-`, and `.` characters; reject exact normalized keys `apikey`, `token`, `secret`, and `password`; do not reject substring-only keys such as `tokenLimit`.
-- [ ] Use `os.tmpdir()` and `path.join()` for all test paths, and remove temp directories in `afterEach` or `finally`.
-- [ ] Run `npm test -- tests/config/config.test.ts`; expected failure.
-- [ ] Implement Zod schema with required `testCommand`, `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars`.
-- [ ] Mark every Zod config object `.strict()` so unknown fields are rejected by policy.
-- [ ] Recursively scan the raw parsed JSON for sensitive key names before schema parsing using the exact normalization algorithm above.
-- [ ] Define `HarnessConfigInput` with optional `memory.path` and `trace.path`; define normalized `HarnessConfig` with required absolute `memory.path` and `trace.path`.
-- [ ] Resolve `workspaceRoot` relative to the config file directory.
-- [ ] Resolve explicit `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config file directory.
-- [ ] If `memory` or `trace` is omitted, default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
-- [ ] Ensure explicit and default runtime paths are inside the workspace after normalization.
-- [ ] Use lexical normalization for non-existing config-owned paths in Task 2; full symlink escape and nearest-existing-parent canonicalization for tool paths belongs to Task 5 governance.
-- [ ] Update `harness.config.example.json` with:
+- [x] Write tests for valid config including `testCommand` and `outputLimits`, relative path normalization, missing `testCommand`, invalid output limit, raw `apiKey`, and memory/trace paths outside workspace.
+- [x] Write tests proving `memory` and `trace` may be omitted from `HarnessConfigInput` and default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- [x] Write tests proving explicit relative `memory.path` and `trace.path` resolve relative to the config file directory and must still land inside the workspace.
+- [x] Write tests proving every config object is strict and unknown fields are rejected.
+- [x] Write tests proving sensitive keys are recursively rejected in nested objects before Zod parsing strips anything.
+- [x] Sensitive-key tests must normalize each object key by lowercasing and removing `_`, `-`, and `.` characters; reject exact normalized keys `apikey`, `token`, `secret`, and `password`; do not reject substring-only keys such as `tokenLimit`.
+- [x] Use `os.tmpdir()` and `path.join()` for all test paths, and remove temp directories in `afterEach` or `finally`.
+- [x] Run `npm test -- tests/config/config.test.ts`; expected failure.
+- [x] Implement Zod schema with required `testCommand`, `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars`.
+- [x] Mark every Zod config object `.strict()` so unknown fields are rejected by policy.
+- [x] Recursively scan the raw parsed JSON for sensitive key names before schema parsing using the exact normalization algorithm above.
+- [x] Define `HarnessConfigInput` with optional `memory.path` and `trace.path`; define normalized `HarnessConfig` with required absolute `memory.path` and `trace.path`.
+- [x] Resolve `workspaceRoot` relative to the config file directory.
+- [x] Resolve explicit `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config file directory.
+- [x] If `memory` or `trace` is omitted, default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- [x] Ensure explicit and default runtime paths are inside the workspace after normalization.
+- [x] Use lexical normalization for non-existing config-owned paths in Task 2; full symlink escape and nearest-existing-parent canonicalization for tool paths belongs to Task 5 governance.
+- [x] Update `harness.config.example.json` with:
 
 ```json
 {
@@ -502,41 +504,49 @@ const validResult = {
 }
 ```
 
-- [ ] Run `npm test -- tests/config/config.test.ts` and `npm run typecheck`; expected pass.
-- [ ] Commit: `feat: add validated harness config`.
+- [x] Run `npm test -- tests/config/config.test.ts` and `npm run typecheck`; expected pass.
+- [x] Commit: `feat: add validated harness config`.
 
+
+Task 2 completion commit: `def876b37cee1392ae256390f8588606594aa7cc`.
 ## Task 3: Action Parsing and ScriptedMockLLM
 
 **Files:** create `src/llm/provider.ts`, `src/llm/actionParser.ts`, `src/llm/scriptedMock.ts`, `tests/llm/actionParser.test.ts`, `tests/llm/scriptedMock.test.ts`.
 
 **Interfaces:** `LLMProvider.next(input): Promise<LlmOutput>`; `parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision`; `ScriptedMockLLM.next(input): Promise<LlmOutput>`.
 
-- [ ] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
-- [ ] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
-- [ ] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
-- [ ] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
-- [ ] Run `npm test -- tests/llm`; expected failure.
-- [ ] Implement Zod action schemas and redaction-ready raw capture.
-- [ ] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
-- [ ] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
-- [ ] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
-- [ ] Commit: `feat: add deterministic llm contracts`.
+- [x] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
+- [x] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
+- [x] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
+- [x] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
+- [x] Run `npm test -- tests/llm`; expected failure.
+- [x] Implement Zod action schemas and redaction-ready raw capture.
+- [x] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
+- [x] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
+- [x] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
+- [x] Commit: `feat: add deterministic llm contracts`.
 
+
+Task 3 completion commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`.
 ## Task 4: Tool Registry, File Tools, Command Tools, and run_tests
 
 **Files:** create `src/tools/toolTypes.ts`, `src/tools/toolRegistry.ts`, `src/tools/fileTools.ts`, `src/tools/commandTools.ts`, `tests/tools/tools.test.ts`.
 
 **Interfaces:** `ToolRegistry.dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>`; registered tools are `read_file`, `write_file`, `run_command`, `run_tests`.
 
-- [ ] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
-- [ ] Write registry tests proving only validated `call_tool` actions reach dispatch.
-- [ ] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
-- [ ] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
-- [ ] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
-- [ ] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
-- [ ] Run `npm test -- tests/tools/tools.test.ts`; expected pass.
-- [ ] Commit: `feat: add tool registry and core tools`.
+- [x] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
+- [x] Write registry tests proving only validated `call_tool` actions reach dispatch.
+- [x] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
+- [x] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
+- [x] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
+- [x] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
+- [x] Run `npm test -- tests/tools/tools.test.ts`; expected pass.
+- [x] Commit: `feat: add tool registry and core tools`.
 
+
+Task 4 completion commit: `bee1a72c87986e071a31fb15ddd44161426b69c1`.
+
+Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. Fixes cover total-length truncation, strict registry action validation with shared action schemas, POSIX process-tree timeout handling, and Task 2 symlink workspace/runtime path behavior.
 ## Task 5: Workspace Boundary, Dangerous Commands, and Approval State
 
 **Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.

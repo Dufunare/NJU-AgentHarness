@@ -1,0 +1,39 @@
+{
+  "name": "nju-agent-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:server": "tsc -p tsconfig.json",
+    "build:web": "vite build",
+    "build": "npm run build:server && npm run build:web",
+    "start:web": "node dist/src/web/start.js",
+    "build:binary": "node scripts/build-binary.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "ci:offline": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@fastify/static": "^10.1.2",
+    "commander": "^15.0.0",
+    "dotenv": "^17.4.2",
+    "fastify": "^5.11.2",
+    "keytar": "^7.9.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "@yao-pkg/pkg": "^6.22.0",
+    "jsdom": "^29.1.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10"
+  }
+}

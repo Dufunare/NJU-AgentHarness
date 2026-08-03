@@ -136,6 +136,7 @@ desktop.ini
 # Local agent scratch files
 .agent/
 .agent-cache/
+.worktrees/
 
 
 # =========================

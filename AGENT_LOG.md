@@ -247,3 +247,111 @@ This log records the Superpowers-driven project process. It is process evidence,
 - SPEC/PLAN status: approved for formal implementation.
 - Pre-Implementation Gate: closed.
 - Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
+
+## 2026-08-03 - FORMAL-001 - Task 1 Scaffold and Shared Types
+
+- Triggered skills: `superpowers:using-superpowers`, `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Formal baseline: `main` descendant `ed3990ded6ce7be1bc90433c1e79a2caef2d5d40`.
+- Worktree: `.worktrees/feature-core-loop` on branch `feature/core-loop`.
+- Scope: Task 1 only, covering TypeScript/Node scaffold, lockfile, strict TypeScript config, Vitest config, shared type/interface declarations, and type-contract tests.
+- Fresh implementer subagent: `Lagrange` (`019fc73f-a3f8-7ec3-8a83-14876a63127c`).
+- Implementer pause/blocker: dependency installation timed out; the subagent stopped and reported instead of substituting dependencies.
+- Controller continuation: retried dependency installation with explicit elevated network/sandbox approval; generated `package-lock.json` and completed Task 1.
+- TDD evidence:
+  - Initial RED: `npm test -- tests/types/types.test.ts` failed before scaffold existed.
+  - Type-contract RED: temporarily adding `invalid_action` to `RunStopReason` caused `tsc` to fail with unused `@ts-expect-error`.
+  - Final GREEN: `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd test -- tests/types/types.test.ts`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Copernicus` (`019fc750-89b5-79e1-8645-f34dee3b9aca`) found two Important issues: React dependency placement and Vitest web/server environment routing.
+  - Fixes applied: moved `react` and `react-dom` to `devDependencies`; narrowed jsdom test globs so server tests remain in the Node project.
+  - Re-reviewer: `Helmholtz` (`019fc753-d7f5-73e2-add4-6433187d2164`) reported no Critical, Important, or Minor issues.
+- Task 1 code commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc` (`chore: scaffold harness project`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 1: none.
+
+## 2026-08-03 - FORMAL-002 - Task 2 Config Loader
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` as needed for review-fix work.
+- Formal baseline: `feature/core-loop` descendant `25d4e724e571cc8e5179b4d6b5f9bf3d5e9c9841`.
+- Scope: Task 2 only, covering Zod config schema, `loadConfig`, config-owned path normalization, omitted memory/trace defaults, output limit fields, raw sensitive-key rejection, strict object policy, and example config.
+- Fresh implementer subagent: `Nash` (`019fc757-d485-77b0-b94f-53be7148096a`).
+- Implementer pause/blocker: the subagent completed implementation and verification but stopped after staging before report/commit because its response window was ending.
+- Controller continuation: inspected staged diff, reran verification, strengthened tests for nested strict objects and sensitive-key edge cases, wrote the report, and committed.
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/config/config.test.ts` failed before config loader files existed.
+  - Final GREEN: `npm.cmd test -- tests/config/config.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Tesla` (`019fc75e-2971-7aa1-b038-a755ab5eb3a8`) found one Important issue: tests did not yet cover `openai_compatible` strictness, array recursive sensitive-key scanning, and exact `token`/`secret`/`password` matching.
+  - Fixes applied: added table-driven coverage for `openai_compatible` unknown fields, sensitive keys inside arrays, and all exact normalized sensitive keys while preserving the `tokenLimit` substring non-match assertion.
+  - Re-reviewer: `Herschel` (`019fc760-a65d-7af2-b545-87b27bafa941`) reported no Critical, Important, or Minor issues.
+- Task 2 code commit: `def876b37cee1392ae256390f8588606594aa7cc` (`feat: add validated harness config`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 2: none.
+
+## 2026-08-03 - FORMAL-003 - Task 3 LLM Contracts
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for the review-fix loop.
+- Formal baseline: `feature/core-loop` descendant `8b00fb6ba82b86c4da6d5b2c2dc812f49cbcc74a`.
+- Scope: Task 3 only, covering `LLMProvider` module placement, `parseAgentResponse`, strict action schemas, invalid-action normalization, `ScriptedMockLLM`, and mock input assertions.
+- Fresh implementer subagent: `Fermat` (`019fc763-acd9-7441-8d01-f8fd9faa09a9`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/llm` failed before the LLM parser/mock modules existed.
+  - Final GREEN: `npm.cmd test -- tests/llm`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Leibniz` (`019fc76b-9e9f-7f61-b912-c1b1bdca4f00`) found no Critical or Important issues and one Minor issue: `feedbackClassification` could be satisfied by incidental prose.
+  - Fix applied: added a negative mock test and changed `feedbackClassification` matching to require JSON `classification` or explicit `classification=<value>`.
+  - Re-reviewer: `Hilbert` (`019fc76e-cd70-71a0-8e3e-6d0bdf955ae3`) reported no Critical, Important, or Minor issues.
+- Task 3 code commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190` (`feat: add deterministic llm contracts`).
+- Contract boundary: `ScriptedMockLLM.next()` returns raw `LlmOutput` and does not call or bypass `parseAgentResponse`.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 3: none.
+
+## 2026-08-03 - FORMAL-004 - Task 4 Tool Registry and Core Tools
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for review-fix root-cause work.
+- Formal baseline: `feature/core-loop` descendant `6512447e54f798df25bd4562aa0e6cb77e998454`.
+- Scope: Task 4 only, covering `ToolRegistry`, `read_file`, `write_file`, `run_command`, `run_tests`, parser-level tool validation tests, output truncation, command timeout normalization, and tool result normalization.
+- Fresh implementer subagent: `Maxwell` (`019fc771-5a96-7200-a46c-5055dc41776e`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/tools/tools.test.ts` failed before tool modules existed.
+  - Review-fix RED: maxBuffer/nonnumeric exec error test initially failed because the result was incorrectly reported as success.
+  - Review-fix RED: lexical workspace escape test initially failed because `write_file` could write `../outside`.
+  - Review-fix RED: self-SIGTERM test initially exposed timeout classification coupling to child signal state.
+  - Final GREEN: `npm.cmd test -- tests/tools/tools.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Volta` (`019fc778-9dff-7f01-9d44-0391acd42210`) found one Important issue: nonnumeric `exec` errors were reported as success.
+  - Second reviewer: `Mill` (`019fc77c-34b3-7810-8457-cb2da8f6b4c3`) confirmed that fix and found one Important issue: file tools lacked lexical workspace containment.
+  - Third reviewer: `Laplace` (`019fc7b5-5337-7d03-864a-35e14d86b0b4`) confirmed that fix and found one Important issue: external/self SIGTERM could be misclassified as harness timeout.
+  - Final reviewer: `Mencius` (`019fc7b9-8186-7c81-a0cb-2ab7877a21b0`) reported no Critical, Important, or Minor issues.
+- Fixes applied:
+  - Nonnumeric process errors now return `status: failure` and `exitCode: null`.
+  - File tools now perform minimal lexical workspace containment for `read_file` and `write_file` without implementing Task 5 symlink governance.
+  - Timeout classification now depends on the harness-owned `timedOut` flag, not child `SIGTERM`/`killed` state alone.
+  - Windows temp cleanup retries were added for bounded test cleanup after child-process errors.
+- Task 4 code commit: `bee1a72c87986e071a31fb15ddd44161426b69c1` (`feat: add tool registry and core tools`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 4: none.
+
+## 2026-08-03 - REVIEWFIX-001 - Core Loop Branch External Review Fixes
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human decision: keep `feature/core-loop` as-is after the first finishing prompt, then fix three external Important findings before push/PR.
+- Scope: review-fix only on `feature/core-loop`; no merge and no PR creation during the fix loop.
+- Important findings fixed:
+  - `truncateText` now keeps `[TRUNCATED]` inside the configured total length for stdout, stderr, and file content excerpts.
+  - `ToolRegistry` now validates strict `call_tool` action structure before invoking handlers; parser and registry reuse shared strict action schemas.
+  - POSIX command timeouts now run commands in a detached process group and terminate the group on harness timeout; Windows keeps `taskkill /t /f`.
+- Additional requested assessment: Task 2 symlink workspace behavior is now tested and fixed. Config loading resolves explicit runtime paths from the real config file directory so canonical workspace and explicit paths share one coordinate system.
+- TDD evidence:
+  - New Task 4 tests initially failed for malformed `call_tool` dispatch and total-length truncation.
+  - New config symlink regression initially failed because explicit runtime paths were resolved from the symlinked config path while `workspaceRoot` was canonicalized.
+  - Fixes were applied after the failures were observed.
+- Verification:
+  - `npm.cmd test -- tests/tools/tools.test.ts`: exit 0, 15 passed and 1 POSIX-only test skipped on Windows.
+  - `npm.cmd test -- tests/config/config.test.ts`: exit 0, 10 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 38 passed and 1 POSIX-only test skipped on Windows.
+- Scoped reviewer: `Anscombe` (`019fc7d2-f143-7973-a7e7-450ff32206e1`) reported no Critical or Important issues and assessed the patch as ready to commit/push.
+- Minor reviewer note retained: symlink tests return early if symlink creation is unavailable, which is accepted for portability.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
