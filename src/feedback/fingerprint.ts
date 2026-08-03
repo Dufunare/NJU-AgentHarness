@@ -61,6 +61,9 @@ function normalizeText(value: string): string {
     .replace(/[A-Za-z]:\\Users\\[^\\\s]+\\AppData\\Local\\Temp\\[^\\\s]+/gi, "<TEMP>")
     .replace(/[A-Za-z]:\\Temp\\[^\\\s]+/gi, "<TEMP>")
     .replace(/\/tmp\/[^/\s]+/g, "<TEMP>")
+    .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b/g, "<TIMESTAMP>")
+    .replace(/\b\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?\b/g, "<TIMESTAMP>")
+    .replace(/\b\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\b/g, "<TIMESTAMP>")
     .replace(/\s+/g, " ")
     .trim();
 }

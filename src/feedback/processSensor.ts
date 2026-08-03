@@ -20,7 +20,9 @@ export function buildSensorReport(toolResult: ToolResult, outputLimits: OutputLi
 }
 
 function extractFailedTests(stdout: string, stderr: string): string[] {
-  const matches = `${stdout}\n${stderr}`.matchAll(/^\s*(?:FAIL|\u25cf)\s+(.+?)(?:\r?$)/gim);
+  const output = `${stdout}\n${stderr}`;
+  const bulletMatches = [...output.matchAll(/^\s*\u25cf\s+(.+?)(?:\r?$)/gim)];
+  const matches = bulletMatches.length > 0 ? bulletMatches : output.matchAll(/^\s*FAIL\s+(.+?)(?:\r?$)/gim);
   const failedTests = new Set<string>();
 
   for (const match of matches) {
@@ -44,7 +46,7 @@ function summarize(toolResult: ToolResult, failedTests: string[]): string {
     const noun = failedTests.length === 1 ? "test" : "tests";
     return `${failedTests.length} ${noun} failed: ${failedTests.join(", ")}.`;
   }
-  if (toolResult.exitCode !== null) {
+  if (toolResult.exitCode !== null && toolResult.exitCode !== undefined) {
     return `Command failed with exit code ${toolResult.exitCode}.`;
   }
   return "Command failed.";

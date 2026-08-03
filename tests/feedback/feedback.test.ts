@@ -40,6 +40,40 @@ describe("process sensor", () => {
     });
   });
 
+  test("counts Jest bullet failures instead of suite headers", () => {
+    expect(
+      buildSensorReport(
+        result({
+          tool: "run_tests",
+          status: "failure",
+          exitCode: 1,
+          stdout: [
+            "FAIL  tests/unit/math.test.ts",
+            "  ● math helpers › sums values",
+            "",
+            "    Expected: 4",
+            "    Received: 3",
+          ].join("\n"),
+        }),
+        outputLimits,
+      ),
+    ).toMatchObject({
+      failedTests: ["math helpers › sums values"],
+      errorSummary: "1 test failed: math helpers › sums values.",
+    });
+  });
+
+  test("uses stable failure summary when exit code is omitted", () => {
+    const failedWithoutExitCode = result({
+      tool: "run_command",
+      status: "failure",
+      stderr: "failed without exit code",
+    });
+    delete failedWithoutExitCode.exitCode;
+
+    expect(buildSensorReport(failedWithoutExitCode, outputLimits).errorSummary).toBe("Command failed.");
+  });
+
   test("bounds output excerpts with the shared stable truncation marker", () => {
     const report = buildSensorReport(
       result({ tool: "run_command", stdout: "abcdefghijklmnopqrstuvwxyz", stderr: "0123456789abcdefghijklmnopqrstuvwxyz" }),
@@ -89,6 +123,57 @@ describe("fingerprints and retry policy", () => {
       runId: "run-b",
       timestamp: "2026-08-03T01:00:00.000Z",
       traceId: "trace-b",
+    });
+
+    expect(first).toBe(second);
+  });
+
+  test("excludes timestamp-like text from fingerprint text fields", () => {
+    const first = buildFingerprint({
+      action: {
+        type: "call_tool",
+        tool: "run_command",
+        args: { command: "echo built at 2026-08-03T10:11:12.123Z" },
+      },
+      toolResult: result({
+        tool: "run_command",
+        status: "failure",
+        stdout: "Started at 2026-08-03 10:11:12 and failed",
+        stderr: "logged 2026/08/03 10:11:12",
+        content: "trace timestamp 2026-08-03T10:11:12.123Z",
+        exitCode: 1,
+      }),
+      sensorReport: {
+        status: "failure",
+        exitCode: 1,
+        failedTests: [],
+        errorSummary: "Failure at 2026-08-03T10:11:12.123Z",
+        stdoutExcerpt: "Started at 2026-08-03 10:11:12 and failed",
+        stderrExcerpt: "logged 2026/08/03 10:11:12",
+      },
+    });
+    const second = buildFingerprint({
+      action: {
+        type: "call_tool",
+        tool: "run_command",
+        args: { command: "echo built at 2026-08-03T10:12:13.456Z" },
+      },
+      toolResult: result({
+        tool: "run_command",
+        status: "failure",
+        stdout: "Started at 2026-08-03 10:12:13 and failed",
+        stderr: "logged 2026/08/03 10:12:13",
+        content: "trace timestamp 2026-08-03T10:12:13.456Z",
+        exitCode: 1,
+      }),
+      sensorReport: {
+        status: "failure",
+        exitCode: 1,
+        failedTests: [],
+        errorSummary: "Failure at 2026-08-03T10:12:13.456Z",
+        stdoutExcerpt: "Started at 2026-08-03 10:12:13 and failed",
+        stderrExcerpt: "logged 2026/08/03 10:12:13",
+      },
     });
 
     expect(first).toBe(second);
