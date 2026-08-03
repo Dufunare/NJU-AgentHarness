@@ -515,17 +515,19 @@ Task 2 completion commit: `def876b37cee1392ae256390f8588606594aa7cc`.
 
 **Interfaces:** `LLMProvider.next(input): Promise<LlmOutput>`; `parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision`; `ScriptedMockLLM.next(input): Promise<LlmOutput>`.
 
-- [ ] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
-- [ ] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
-- [ ] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
-- [ ] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
-- [ ] Run `npm test -- tests/llm`; expected failure.
-- [ ] Implement Zod action schemas and redaction-ready raw capture.
-- [ ] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
-- [ ] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
-- [ ] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
-- [ ] Commit: `feat: add deterministic llm contracts`.
+- [x] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
+- [x] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
+- [x] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
+- [x] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
+- [x] Run `npm test -- tests/llm`; expected failure.
+- [x] Implement Zod action schemas and redaction-ready raw capture.
+- [x] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
+- [x] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
+- [x] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
+- [x] Commit: `feat: add deterministic llm contracts`.
 
+
+Task 3 completion commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`.
 ## Task 4: Tool Registry, File Tools, Command Tools, and run_tests
 
 **Files:** create `src/tools/toolTypes.ts`, `src/tools/toolRegistry.ts`, `src/tools/fileTools.ts`, `src/tools/commandTools.ts`, `tests/tools/tools.test.ts`.

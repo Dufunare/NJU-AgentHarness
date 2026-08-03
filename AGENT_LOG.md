@@ -287,3 +287,21 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Task 2 code commit: `def876b37cee1392ae256390f8588606594aa7cc` (`feat: add validated harness config`).
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 2: none.
+
+## 2026-08-03 - FORMAL-003 - Task 3 LLM Contracts
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for the review-fix loop.
+- Formal baseline: `feature/core-loop` descendant `8b00fb6ba82b86c4da6d5b2c2dc812f49cbcc74a`.
+- Scope: Task 3 only, covering `LLMProvider` module placement, `parseAgentResponse`, strict action schemas, invalid-action normalization, `ScriptedMockLLM`, and mock input assertions.
+- Fresh implementer subagent: `Fermat` (`019fc763-acd9-7441-8d01-f8fd9faa09a9`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/llm` failed before the LLM parser/mock modules existed.
+  - Final GREEN: `npm.cmd test -- tests/llm`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Leibniz` (`019fc76b-9e9f-7f61-b912-c1b1bdca4f00`) found no Critical or Important issues and one Minor issue: `feedbackClassification` could be satisfied by incidental prose.
+  - Fix applied: added a negative mock test and changed `feedbackClassification` matching to require JSON `classification` or explicit `classification=<value>`.
+  - Re-reviewer: `Hilbert` (`019fc76e-cd70-71a0-8e3e-6d0bdf955ae3`) reported no Critical, Important, or Minor issues.
+- Task 3 code commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190` (`feat: add deterministic llm contracts`).
+- Contract boundary: `ScriptedMockLLM.next()` returns raw `LlmOutput` and does not call or bypass `parseAgentResponse`.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 3: none.
