@@ -179,6 +179,23 @@ export type HarnessConfig = {
   trace: { path: string };
 };
 
+export type HarnessConfigInput = {
+  workspaceRoot: string;
+  enabledTools: ToolName[];
+  testCommand: string;
+  commandTimeoutMs: number;
+  maxRounds: number;
+  wallClockBudgetMs: number;
+  feedbackRetryPolicy: { noProgressThreshold: number };
+  outputLimits: { stdoutChars: number; stderrChars: number; fileContentChars: number };
+  approvalPolicy: { requireApprovalCommands: string[] };
+  llm:
+    | { provider: "scripted_mock"; mockScriptPath: string }
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
+  memory?: { path?: string };
+  trace?: { path?: string };
+};
+
 export type ToolArgs =
   | { tool: "read_file"; args: { path: string } }
   | { tool: "write_file"; args: { path: string; content: string } }
@@ -386,7 +403,31 @@ export class HarnessCore {
 
 **Interfaces:** produces strict TypeScript project, `npm ci`, `npm run typecheck`, `npm test`, `npm run ci:offline`, and the shared types listed above.
 
-- [ ] Write `tests/types/types.test.ts` asserting `RunStopReason` does not include `invalid_action`, `GovernanceDecision.kind` excludes timeout, and `RunResult` contains `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
+- [ ] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
+- [ ] Include these type-contract checks:
+
+```ts
+import type { GovernanceDecision, RunResult, RunStopReason } from "../../src/types.js";
+
+type GovernanceKind = GovernanceDecision["kind"];
+
+// @ts-expect-error invalid_action is feedback, not a stop reason.
+const invalidStop: RunStopReason = "invalid_action";
+
+// @ts-expect-error timeout is a tool result, not a governance decision kind.
+const invalidGovernance: GovernanceKind = "timeout";
+
+const validResult = {
+  runId: "run-1",
+  status: "completed",
+  stopReason: "completed",
+  rounds: 1,
+  traceId: "trace-1",
+  finalMessage: "done",
+  summary: "done"
+} satisfies RunResult;
+```
+
 - [ ] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
 - [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
 - [ ] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
@@ -407,9 +448,11 @@ export class HarnessCore {
 }
 ```
 
-- [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, and strict mode. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
+- [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
 - [ ] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
-- [ ] Implement `src/types.ts` with the shared interfaces above and strict compiler settings.
+- [ ] Implement `src/types.ts` with shared types and interfaces only.
+- [ ] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
+- [ ] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
 - [ ] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
 - [ ] Commit: `chore: scaffold harness project`.
 
@@ -420,10 +463,21 @@ export class HarnessCore {
 **Interfaces:** `loadConfig(configPath: string): Promise<HarnessConfig>` normalizes paths relative to config file directory and rejects raw secrets.
 
 - [ ] Write tests for valid config including `testCommand` and `outputLimits`, relative path normalization, missing `testCommand`, invalid output limit, raw `apiKey`, and memory/trace paths outside workspace.
+- [ ] Write tests proving `memory` and `trace` may be omitted from `HarnessConfigInput` and default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- [ ] Write tests proving explicit relative `memory.path` and `trace.path` resolve relative to the config file directory and must still land inside the workspace.
+- [ ] Write tests proving every config object is strict and unknown fields are rejected.
+- [ ] Write tests proving sensitive keys `apiKey`, `token`, `secret`, and `password` are recursively rejected in nested objects before Zod parsing strips anything.
+- [ ] Use `os.tmpdir()` and `path.join()` for all test paths, and remove temp directories in `afterEach` or `finally`.
 - [ ] Run `npm test -- tests/config/config.test.ts`; expected failure.
 - [ ] Implement Zod schema with required `testCommand`, `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars`.
-- [ ] Normalize `workspaceRoot`, `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config directory.
-- [ ] Ensure `.harness/` defaults are inside the canonical workspace.
+- [ ] Mark every Zod config object `.strict()` so unknown fields are rejected by policy.
+- [ ] Recursively scan the raw parsed JSON for sensitive key names before schema parsing.
+- [ ] Define `HarnessConfigInput` with optional `memory.path` and `trace.path`; define normalized `HarnessConfig` with required absolute `memory.path` and `trace.path`.
+- [ ] Resolve `workspaceRoot` relative to the config file directory.
+- [ ] Resolve explicit `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config file directory.
+- [ ] If `memory` or `trace` is omitted, default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- [ ] Ensure explicit and default runtime paths are inside the workspace after normalization.
+- [ ] Use lexical normalization for non-existing config-owned paths in Task 2; full symlink escape and nearest-existing-parent canonicalization for tool paths belongs to Task 5 governance.
 - [ ] Update `harness.config.example.json` with:
 
 ```json

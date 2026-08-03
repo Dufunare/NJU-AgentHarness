@@ -216,3 +216,21 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Chose React Testing Library with `jsdom` for WebUI tests.
   - Added the final evidence commit and made public deployment checks mandatory before Task 17 completion.
 - Plan scope: documentation only; no harness implementation files were created.
+
+## 2026-08-03 - COLDSTART-001 - Task 1/2 Cold-start Review
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
+- Human review decision: cold-start validation completed, but the implementation commits are process evidence only and are not accepted for merge.
+- Evidence branch: `cold-start/claude-task1-2`.
+- Evidence commits: Task 1 `c92792d`; Task 2 `fd20b29`; base `41cc012`.
+- Branch disposition: retain as cold-start evidence; do not merge or cherry-pick into formal implementation.
+- Findings recorded:
+  - Task 1 type tests did not reliably test production types and tests were outside `tsc` typecheck.
+  - Task 1 produced runtime stubs for later tasks.
+  - Task 2 missed `memory`/`trace` defaults and exposed `.harness` path ambiguity.
+  - Raw-secret and unknown-field config policy needed explicit definition.
+  - Task 2 path normalization language needed to distinguish lexical config normalization from governance canonicalization.
+- Documentation action:
+  - Revised `SPEC.md` and `PLAN.md` to close the discovered ambiguity.
+  - Recorded detailed findings and before/after diff in `SPEC_PROCESS.md`.
+- Process state: wait for human confirmation before formal implementation starts from revised `main`.

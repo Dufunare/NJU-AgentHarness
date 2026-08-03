@@ -410,6 +410,11 @@ Behavior: validates schema and normalizes defaults before run.
 
 Output: validated config object.
 
+Input and output config types are distinct:
+
+- `HarnessConfigInput`: raw parsed JSON where `memory.path` and `trace.path` may be omitted.
+- `HarnessConfig`: normalized runtime config where paths are absolute and defaults are materialized.
+
 Required fields:
 
 - Workspace root.
@@ -429,6 +434,20 @@ Required fields:
 Errors:
 
 - Invalid config fails before entering agent loop.
+
+Path rules:
+
+- `workspaceRoot` is resolved relative to the config file directory.
+- Explicit relative paths, including `llm.mockScriptPath`, `memory.path`, and `trace.path`, are resolved relative to the config file directory.
+- If `memory` or `trace` is omitted, defaults are `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- Explicit `memory.path` and `trace.path` values must resolve inside the workspace.
+- Config loading performs runtime path normalization and containment checks for config-owned paths. Full tool path symlink escape checks remain part of governance.
+
+Schema policy:
+
+- All config objects are strict schemas. Unknown fields are rejected.
+- Before schema parsing, the loader recursively rejects sensitive key names such as `apiKey`, `token`, `secret`, and `password` at any nesting level.
+- Config extension requires an explicit schema update.
 
 ### 9.9 CLI
 
@@ -629,6 +648,8 @@ Status mapping:
 - `trace.path`.
 
 Schema validation happens before entering the agent loop. Raw API keys must not appear in this file.
+
+`memory` and `trace` may be omitted in raw input. After loading, normalized `HarnessConfig` always contains absolute `memory.path` and `trace.path` values.
 
 Example:
 

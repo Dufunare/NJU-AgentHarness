@@ -295,3 +295,66 @@ Applied fixes:
 - Task 17 requires final public deployment checks before completion and includes a second commit for real final evidence.
 
 Process state: after verification, PLAN can be frozen for cold-start validation. Implementation remains paused until the cold-start gate is performed and reviewed.
+
+## Cold-start Validation Result
+
+Human review decision: cold-start validation was successful as a SPEC/PLAN clarity experiment, but the Task 1 and Task 2 implementation commits are not accepted as formal implementation quality evidence.
+
+Cold-start branch evidence:
+
+- Branch: `cold-start/claude-task1-2`.
+- Base commit: `41cc012`.
+- Task 1 commit: `c92792d`.
+- Task 2 commit: `fd20b29`.
+- Worktree/branch disposition: retained as cold-start evidence; implementation commits are not merged into `main` and should not be cherry-picked into formal implementation.
+
+Observed strengths:
+
+- The run used an isolated worktree and branch.
+- It attempted only Task 1 and Task 2.
+- It did not modify `SPEC.md`, `PLAN.md`, `AGENT_LOG.md`, or `SPEC_PROCESS.md`.
+- Task 2 formed a real module-level RED when `src/config/loadConfig.ts` was missing.
+
+Blocking findings:
+
+- Task 1 type tests copied union values into runtime arrays and did not reliably test production type drift.
+- Test files were not included in TypeScript typecheck, so type-level failures could be missed.
+- Task 1 did not demonstrate a genuine type-contract RED after scaffold creation.
+- Task 1 created throwing runtime stubs for `parseAgentResponse` and `HarnessCore`, which belong to Tasks 3 and 8.
+- Task 2 did not implement `memory`/`trace` defaults despite the task title and SPEC default behavior.
+- `.harness` defaults were ambiguous when `workspaceRoot` was a subdirectory.
+- Raw-secret rejection and unknown-field policy were not fully specified.
+- Task 2 used lexical path checks while the plan language said canonical workspace.
+- The run did not execute the PLAN-required `npm ci`.
+- Some tests used platform-specific absolute paths and did not clearly clean up temp directories.
+
+Documentation revisions made from this result:
+
+- Task 1 now requires tests to be included in `tsc` typecheck.
+- Task 1 now requires production type imports with `@ts-expect-error` and `satisfies`, and forbids self-proving hand-written union arrays.
+- Task 1 now states that it defines shared types/interfaces only and must not create executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`.
+- Task 1 now requires a genuine type-contract RED after scaffold bootstrap before completion.
+- SPEC and PLAN now distinguish `HarnessConfigInput` from normalized `HarnessConfig`.
+- SPEC and PLAN now define omitted `memory`/`trace` defaults as workspace-relative: `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
+- SPEC and PLAN now define explicit relative config-owned paths as config-file-relative and still required to land inside the workspace.
+- SPEC and PLAN now define strict config schemas plus recursive sensitive-key rejection before parsing.
+- PLAN now says Task 2 uses lexical normalization for non-existing config-owned paths, while full symlink/nearest-parent canonicalization remains Task 5 governance.
+- PLAN now requires portable temp paths and cleanup in Task 2 tests.
+
+Key before/after diff:
+
+```text
+Before: Task 1 could be read as implementing all symbols in Core Interfaces.
+After: Task 1 defines types/interfaces only; Task 3 and Task 8 own runtime implementations.
+
+Before: tests could sit outside tsc typecheck.
+After: tests are included in tsconfig typecheck and type assertions must use production imports.
+
+Before: memory.path and trace.path behavior was ambiguous for omitted defaults.
+After: omitted defaults are workspace-relative; explicit paths are config-file-relative.
+
+Before: raw-secret policy did not define unknown-field behavior.
+After: all config objects are strict and sensitive keys are recursively rejected before parsing.
+```
+
+Process state: Pre-Implementation Gate remains open until the human confirms these revisions. Formal implementation must start from revised `main`, not from the cold-start implementation branch.
