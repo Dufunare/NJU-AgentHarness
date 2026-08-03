@@ -247,3 +247,24 @@ This log records the Superpowers-driven project process. It is process evidence,
 - SPEC/PLAN status: approved for formal implementation.
 - Pre-Implementation Gate: closed.
 - Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
+
+## 2026-08-03 - FORMAL-001 - Task 1 Scaffold and Shared Types
+
+- Triggered skills: `superpowers:using-superpowers`, `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Formal baseline: `main` descendant `ed3990ded6ce7be1bc90433c1e79a2caef2d5d40`.
+- Worktree: `.worktrees/feature-core-loop` on branch `feature/core-loop`.
+- Scope: Task 1 only, covering TypeScript/Node scaffold, lockfile, strict TypeScript config, Vitest config, shared type/interface declarations, and type-contract tests.
+- Fresh implementer subagent: `Lagrange` (`019fc73f-a3f8-7ec3-8a83-14876a63127c`).
+- Implementer pause/blocker: dependency installation timed out; the subagent stopped and reported instead of substituting dependencies.
+- Controller continuation: retried dependency installation with explicit elevated network/sandbox approval; generated `package-lock.json` and completed Task 1.
+- TDD evidence:
+  - Initial RED: `npm test -- tests/types/types.test.ts` failed before scaffold existed.
+  - Type-contract RED: temporarily adding `invalid_action` to `RunStopReason` caused `tsc` to fail with unused `@ts-expect-error`.
+  - Final GREEN: `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd test -- tests/types/types.test.ts`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Copernicus` (`019fc750-89b5-79e1-8645-f34dee3b9aca`) found two Important issues: React dependency placement and Vitest web/server environment routing.
+  - Fixes applied: moved `react` and `react-dom` to `devDependencies`; narrowed jsdom test globs so server tests remain in the Node project.
+  - Re-reviewer: `Helmholtz` (`019fc753-d7f5-73e2-add4-6433187d2164`) reported no Critical, Important, or Minor issues.
+- Task 1 code commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc` (`chore: scaffold harness project`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 1: none.

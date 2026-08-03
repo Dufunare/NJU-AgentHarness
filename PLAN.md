@@ -407,8 +407,8 @@ export class HarnessCore {
 
 **Interfaces:** produces strict TypeScript project, `npm ci`, `npm run typecheck`, `npm test`, `npm run ci:offline`, and the shared types listed above.
 
-- [ ] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
-- [ ] Include these type-contract checks:
+- [x] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
+- [x] Include these type-contract checks:
 
 ```ts
 import type { GovernanceDecision, RunResult, RunStopReason } from "../../src/types.js";
@@ -432,10 +432,10 @@ const validResult = {
 } satisfies RunResult;
 ```
 
-- [ ] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
-- [ ] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
-- [ ] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
-- [ ] Use this script contract in `package.json`:
+- [x] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
+- [x] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
+- [x] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
+- [x] Use this script contract in `package.json`:
 
 ```json
 {
@@ -452,14 +452,16 @@ const validResult = {
 }
 ```
 
-- [ ] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
-- [ ] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
-- [ ] Implement `src/types.ts` with shared types and interfaces only.
-- [ ] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
-- [ ] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
-- [ ] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
-- [ ] Commit: `chore: scaffold harness project`.
+- [x] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
+- [x] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
+- [x] Implement `src/types.ts` with shared types and interfaces only.
+- [x] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
+- [x] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
+- [x] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
+- [x] Commit: `chore: scaffold harness project`.
 
+
+Task 1 completion commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc`.
 ## Task 2: Config Loader, Defaults, and Output Limits
 
 **Files:** create `src/config/schema.ts`, `src/config/loadConfig.ts`, `harness.config.example.json`, `tests/config/config.test.ts`.
