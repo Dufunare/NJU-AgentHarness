@@ -553,15 +553,19 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 
 **Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/delete` persists `PendingRunSnapshot`.
 
-- [ ] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
-- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
-- [ ] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
-- [ ] Deny agent writes to protected `.harness/` runtime paths.
-- [ ] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
-- [ ] Persist pending approvals under `.harness/approvals/`.
-- [ ] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
-- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
-- [ ] Commit: `feat: add governance and approval state`.
+- [x] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
+- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
+- [x] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
+- [x] Deny agent writes to protected `.harness/` runtime paths.
+- [x] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
+- [x] Persist pending approvals under `.harness/approvals/`.
+- [x] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
+- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
+- [x] Commit: `feat: add governance and approval state`.
+
+Task 5 completion commit: `98ed65de44b0e4f34a17f6c676f01d5e6a2ce137`.
+
+Task 5 review fix commit: `563cc1c77f3d6b856f229bcf88e7885ee52fc99e`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
 
 ## Task 6: Memory, Trace, and Redaction
 

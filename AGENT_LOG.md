@@ -355,3 +355,40 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Minor reviewer note retained: symlink tests return early if symlink creation is unavailable, which is accepted for portability.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-03 - INTEGRATION-001 - PR #1 Merge and Governance Worktree Start
+
+- Triggered skills: `superpowers:finishing-a-development-branch`, `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, and `superpowers:verification-before-completion`.
+- Human instruction: merge PR #1 before starting Task 5; do not continue on `feature/core-loop`.
+- PR #1 transition: marked ready for review, then merged with GitHub merge method `merge` to preserve task commit SHAs.
+- PR #1 merge commit: `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
+- Local `main` update: fast-forwarded to `origin/main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
+- Post-merge verification on local `main`: `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped after installing dependencies with `npm.cmd ci`.
+- Cleanup: removed local `.worktrees/feature-core-loop`, pruned worktree metadata, and deleted local branch `feature/core-loop`.
+- Remote branch note: remote `origin/feature/core-loop` was left intact; deleting remote branches remains a separate explicit remote operation.
+- New formal worktree: `.worktrees/feature-governance` on branch `feature/governance`, created from merged `main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
+- Governance baseline verification: `npm.cmd ci` and `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped before Task 5 implementation.
+
+## 2026-08-03 - FORMAL-005 - Task 5 Governance and Approval State
+
+- Formal baseline: merged `main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
+- Worktree: `.worktrees/feature-governance` on branch `feature/governance`.
+- Scope: Task 5 only, covering workspace boundary governance, protected `.harness/` write denial, dangerous command classification, approval persistence, and pending run snapshot persistence.
+- Fresh implementer subagent: `Harvey` (`019fc7fa-16f6-7062-bcdb-d1d28f8f2d7d`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts` failed before governance and approval modules existed.
+  - Review-fix RED: new regression tests for `rm -rf ../outside`, `rm -rf ./inside /tmp/outside`, bare `env`, and bare `printenv` initially failed because those commands were allowed.
+  - Final GREEN: `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - Task reviewer: `Sartre` (`019fc7ff-6834-75f2-8b4b-d4e9f6079fdf`) found two Important issues in command governance: relative workspace-external recursive deletion and multi-target external recursive deletion could bypass the classifier.
+  - Safety-adjacent Minor also fixed: bare `env` and `printenv` were denied because they can expose credential-bearing process environments.
+  - Scoped re-review by `Sartre` reported all findings addressed and no new Critical or Important breakage.
+- Task 5 code commit: `98ed65de44b0e4f34a17f6c676f01d5e6a2ce137` (`feat: add governance and approval state`).
+- Task 5 review fix commit: `563cc1c77f3d6b856f229bcf88e7885ee52fc99e` (`fix: tighten dangerous command governance`).
+- Verification:
+  - `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 16 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 54 passed and 1 skipped.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 5: none.
