@@ -546,7 +546,7 @@ Task 3 completion commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`.
 
 Task 4 completion commit: `bee1a72c87986e071a31fb15ddd44161426b69c1`.
 
-Task 4 external review fix commit: `ba1200e9582f45b0427512452449e7154907af45`. Fixes cover total-length truncation, strict registry action validation with shared action schemas, POSIX process-tree timeout handling, and Task 2 symlink workspace/runtime path behavior.
+Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. Fixes cover total-length truncation, strict registry action validation with shared action schemas, POSIX process-tree timeout handling, and Task 2 symlink workspace/runtime path behavior.
 ## Task 5: Workspace Boundary, Dangerous Commands, and Approval State
 
 **Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.
