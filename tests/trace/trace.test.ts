@@ -37,6 +37,25 @@ describe("JsonTraceStore", () => {
     await expect(store.read("run-1")).resolves.toEqual([first, second]);
   });
 
+  test("preserves all concurrently appended entries for a run", async () => {
+    const dir = await makeTempDir();
+    const store = new JsonTraceStore(path.join(dir, ".harness", "traces"));
+    const first: TraceEntry = { round: 1, timestamp: "2026-08-03T00:00:00.000Z" };
+    const second: TraceEntry = { round: 2, timestamp: "2026-08-03T00:01:00.000Z" };
+
+    await Promise.all([store.append("run-concurrent", first), store.append("run-concurrent", second)]);
+
+    await expect(store.read("run-concurrent")).resolves.toEqual([first, second]);
+  });
+
+  test("rejects run IDs that traverse outside the configured trace directory", async () => {
+    const dir = await makeTempDir();
+    const store = new JsonTraceStore(path.join(dir, ".harness", "traces"));
+    const entry: TraceEntry = { round: 1, timestamp: "2026-08-03T00:00:00.000Z" };
+
+    await expect(store.append("../outside", entry)).rejects.toThrow(/runId/);
+  });
+
   test("persists a fatal trace entry for a failed run", async () => {
     const dir = await makeTempDir();
     const store = new JsonTraceStore(path.join(dir, "traces"));
