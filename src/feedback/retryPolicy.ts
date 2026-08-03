@@ -9,11 +9,10 @@ export class NoProgressTracker {
   }
 
   record(fingerprint: string): boolean {
-    const normalizedFingerprint = fingerprint.trim().replace(/\s+/g, " ");
-    if (normalizedFingerprint === this.lastFingerprint) {
+    if (fingerprint === this.lastFingerprint) {
       this.repeatCount += 1;
     } else {
-      this.lastFingerprint = normalizedFingerprint;
+      this.lastFingerprint = fingerprint;
       this.repeatCount = 1;
     }
     return this.repeatCount >= this.threshold;

@@ -94,7 +94,7 @@ describe("feedback classification", () => {
     ["guardrail blocked", { action: command, governanceDecision: { kind: "deny", classification: "guardrail_blocked", reason: "disallowed" } }, "guardrail_blocked", "error", "stop", "GUARDRAIL_BLOCKED"],
     ["approval required", { action: command, governanceDecision: { kind: "requires_approval", classification: "approval_required", reason: "review", approvalRequest: { runId: "run-1", action: command, reason: "review" } } }, "approval_required", "info", "wait_for_approval", "APPROVAL_REQUIRED"],
     ["approval rejected", { action: command, approvalRejected: true }, "approval_rejected", "error", "stop", "APPROVAL_REJECTED"],
-    ["invalid action", { action: { type: "invalid", reason: "schema invalid", raw: null } }, "invalid_action", "warning", "stop", "INVALID_ACTION"],
+    ["invalid action", { action: { type: "invalid", reason: "schema invalid", raw: null } }, "invalid_action", "warning", "retry", "INVALID_ACTION"],
     ["no progress", { action: command, noProgress: true }, "no_progress", "warning", "stop", "NO_PROGRESS"],
   ] as const)("classifies %s with fixed severity and stable context token", (_name, input, classification, severity, retryRecommendation, token) => {
     const feedback = classifyFeedback(input);
@@ -177,6 +177,36 @@ describe("fingerprints and retry policy", () => {
     });
 
     expect(first).toBe(second);
+  });
+
+  test("keeps stable invalid-action reasons while excluding transient reason details", () => {
+    const first = buildFingerprint({
+      action: { type: "invalid", reason: "Unknown tool at 2026-08-03T10:11:12.123Z in C:\\Users\\agent\\AppData\\Local\\Temp\\run-a\\request.json", raw: null },
+    });
+    const sameStableReason = buildFingerprint({
+      action: { type: "invalid", reason: "Unknown tool at 2026-08-03T10:12:13.456Z in C:\\Users\\agent\\AppData\\Local\\Temp\\run-b\\request.json", raw: { traceId: "trace-b" } },
+    });
+    const differentReason = buildFingerprint({
+      action: { type: "invalid", reason: "Missing required path", raw: null },
+    });
+
+    expect(first).toBe(sameStableReason);
+    expect(first).not.toBe(differentReason);
+  });
+
+  test("preserves whitespace-significant action payloads for no-progress detection", () => {
+    const tracker = new NoProgressTracker(2);
+    const first = buildFingerprint({
+      action: { type: "call_tool", tool: "write_file", args: { path: "config.yml", content: "items:\n  - first" } },
+    });
+    const differentlyIndented = buildFingerprint({
+      action: { type: "call_tool", tool: "write_file", args: { path: "config.yml", content: "items:\n    - first" } },
+    });
+
+    expect(first).not.toBe(differentlyIndented);
+    expect(tracker.record(first)).toBe(false);
+    expect(tracker.record(differentlyIndented)).toBe(false);
+    expect(tracker.record(differentlyIndented)).toBe(true);
   });
 
   test("stops after the configured count of repeated normalized fingerprints", () => {

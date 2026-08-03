@@ -14,7 +14,7 @@ const behavior: Record<FeedbackClassification, Pick<FeedbackResult, "severity" |
   guardrail_blocked: { severity: "error", retryRecommendation: "stop" },
   approval_required: { severity: "info", retryRecommendation: "wait_for_approval" },
   approval_rejected: { severity: "error", retryRecommendation: "stop" },
-  invalid_action: { severity: "warning", retryRecommendation: "stop" },
+  invalid_action: { severity: "warning", retryRecommendation: "retry" },
   no_progress: { severity: "warning", retryRecommendation: "stop" },
   fatal_error: { severity: "error", retryRecommendation: "stop" },
 };

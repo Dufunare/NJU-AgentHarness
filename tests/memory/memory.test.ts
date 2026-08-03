@@ -79,4 +79,20 @@ describe("JsonMemoryStore", () => {
       '{"project_notes":[],"checkpoints":[{"runId":"run-2","traceId":"trace-2","stopReason":"fatal_error","summary":"Storage failed."}]}\n',
     );
   });
+
+  test("preserves every checkpoint when appends are concurrent", async () => {
+    const dir = await makeTempDir();
+    const memoryPath = path.join(dir, "memory.json");
+    const store = new JsonMemoryStore(memoryPath);
+    const checkpoints: MemoryCheckpoint[] = [
+      { runId: "run-1", traceId: "trace-1", stopReason: "completed", summary: "First checkpoint." },
+      { runId: "run-2", traceId: "trace-2", stopReason: "max_rounds", summary: "Second checkpoint." },
+      { runId: "run-3", traceId: "trace-3", stopReason: "fatal_error", summary: "Third checkpoint." },
+    ];
+
+    await Promise.all(checkpoints.map((checkpoint) => store.appendCheckpoint(checkpoint)));
+
+    const persisted = JSON.parse(await readFile(memoryPath, "utf8")) as { checkpoints: MemoryCheckpoint[] };
+    expect(persisted.checkpoints).toEqual(checkpoints);
+  });
 });

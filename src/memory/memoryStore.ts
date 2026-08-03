@@ -11,6 +11,8 @@ type MemoryDocument = {
 const emptyMemory = (): MemoryDocument => ({ project_notes: [], checkpoints: [] });
 
 export class JsonMemoryStore implements MemoryStoreContract {
+  private appendChain: Promise<void> = Promise.resolve();
+
   constructor(private readonly memoryPath: string) {}
 
   async loadContext(): Promise<ContextMessage[]> {
@@ -28,9 +30,13 @@ export class JsonMemoryStore implements MemoryStoreContract {
   }
 
   async appendCheckpoint(checkpoint: MemoryCheckpoint): Promise<void> {
-    const memory = await this.readMemory();
-    memory.checkpoints.push(checkpoint);
-    await this.writeMemory(memory);
+    const append = this.appendChain.then(async () => {
+      const memory = await this.readMemory();
+      memory.checkpoints.push(checkpoint);
+      await this.writeMemory(memory);
+    });
+    this.appendChain = append.catch(() => undefined);
+    return append;
   }
 
   private async readMemory(): Promise<MemoryDocument> {

@@ -15,6 +15,9 @@ export function buildFingerprint(input: FingerprintInput): string {
 }
 
 function normalizeAction(action: Action): unknown {
+  if (action.type === "invalid") {
+    return { type: action.type, reason: normalizeText(action.reason) };
+  }
   if (action.type !== "call_tool") {
     return { type: action.type };
   }
@@ -63,7 +66,5 @@ function normalizeText(value: string): string {
     .replace(/\/tmp\/[^/\s]+/g, "<TEMP>")
     .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b/g, "<TIMESTAMP>")
     .replace(/\b\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s*(?:Z|[+-]\d{2}:?\d{2}))?\b/g, "<TIMESTAMP>")
-    .replace(/\b\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\b/g, "<TIMESTAMP>")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\b\d{4}\/\d{2}\/\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?\b/g, "<TIMESTAMP>");
 }
