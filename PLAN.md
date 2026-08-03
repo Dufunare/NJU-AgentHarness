@@ -569,13 +569,17 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 
 **Interfaces:** `MemoryStore.loadContext(): Promise<ContextMessage[]>`; `TraceStore.append(runId, entry): Promise<void>`; `TraceStore.read(runId): Promise<TraceEntry[]>`; `redactSecrets(value, secrets): unknown`.
 
-- [ ] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
-- [ ] Run `npm test -- tests/memory tests/trace`; expected failure.
-- [ ] Implement JSON memory with `project_notes` before `checkpoints` in context.
-- [ ] Implement append-only trace entries persisted on each state change, not only at run end.
-- [ ] Ensure trace and memory paths default to protected `.harness/` paths.
-- [ ] Run `npm test -- tests/memory tests/trace`; expected pass.
-- [ ] Commit: `feat: add memory and trace stores`.
+- [x] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
+- [x] Run `npm test -- tests/memory tests/trace`; expected failure.
+- [x] Implement JSON memory with `project_notes` before `checkpoints` in context.
+- [x] Implement append-only trace entries persisted on each state change, not only at run end.
+- [x] Ensure trace and memory paths default to protected `.harness/` paths.
+- [x] Run `npm test -- tests/memory tests/trace`; expected pass.
+- [x] Commit: `feat: add memory and trace stores`.
+
+Task 6 completion commit: `eb8bf03e152a6b9a5b2975ab231a3a7de36d3636`.
+
+Task 6 review fix commit: `c2f0615e170211408c19bb03eb4f744474baf520`. Fixes cover serialized trace appends and safe trace run id handling.
 
 ## Task 7: Deterministic Feedback, Sensor Report, Retry, and No-Progress
 
@@ -583,15 +587,21 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 
 **Interfaces:** `buildSensorReport(toolResult, outputLimits): SensorReport`; `classifyFeedback(input): FeedbackResult`; `NoProgressTracker.record(fingerprint): boolean`.
 
-- [ ] Write tests for pass, test failure, command error, timeout, guardrail blocked, approval required, approval rejected, invalid action, stable failure summary, stable truncation, and no-progress after threshold.
-- [ ] Write a fingerprint test proving timestamp, run id, duration, trace id, and temp absolute paths do not change the fingerprint.
-- [ ] Run `npm test -- tests/feedback/feedback.test.ts`; expected failure.
-- [ ] Implement `ProcessResultSensor` for `run_tests` and command results with failed-test extraction from common output patterns and bounded excerpts.
-- [ ] Implement fixed severity mapping and feedback context messages containing stable classification tokens such as `TEST_FAILURE`, `TIMEOUT`, and `NO_PROGRESS`.
-- [ ] Implement no-progress using normalized action + normalized tool result + stable failure summary.
-- [ ] Ensure no-progress writes a final `FeedbackResult` classification and trace entry when used by core.
-- [ ] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
-- [ ] Commit: `feat: add deterministic feedback loop`.
+- [x] Write tests for pass, test failure, command error, timeout, guardrail blocked, approval required, approval rejected, invalid action, stable failure summary, stable truncation, and no-progress after threshold.
+- [x] Write a fingerprint test proving timestamp, run id, duration, trace id, and temp absolute paths do not change the fingerprint.
+- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected failure.
+- [x] Implement `ProcessResultSensor` for `run_tests` and command results with failed-test extraction from common output patterns and bounded excerpts.
+- [x] Implement fixed severity mapping and feedback context messages containing stable classification tokens such as `TEST_FAILURE`, `TIMEOUT`, and `NO_PROGRESS`.
+- [x] Implement no-progress using normalized action + normalized tool result + stable failure summary.
+- [x] Ensure no-progress writes a final `FeedbackResult` classification and trace entry when used by core.
+- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
+- [x] Commit: `feat: add deterministic feedback loop`.
+
+Task 7 completion commit: `d7dfed0c65ca59307f78433897377a8f19dd0cc5`.
+
+Task 7 review fix commit: `e1b286c3e64b4de58708cdbf93edc7d8f61c5583`. Fixes cover timestamp text normalization, Jest failed-test extraction, and omitted exit-code summaries.
+
+Feedback branch final review fix commit: `c68d4ec806163276683841a17902456d9d11f1de`. Fixes cover invalid-action retry recommendation, fingerprint over-normalization, and memory checkpoint append serialization.
 
 ## Task 8: HarnessCore Complete Loop
 
