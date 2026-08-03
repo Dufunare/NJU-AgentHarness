@@ -154,6 +154,8 @@ REFLECTION.md
 
 These names are shared across tasks and must not drift:
 
+The block below is the final cross-task contract, not a list of symbols that Task 1 must place in `src/types.ts`. Task 1 owns shared type/interface declarations only. Each runtime symbol is implemented only in its owning task and module.
+
 ```ts
 export type ToolName = "read_file" | "write_file" | "run_command" | "run_tests";
 
@@ -229,6 +231,7 @@ export type AgentDecision = {
   raw: unknown;
 };
 
+// Task 3: src/llm/actionParser.ts
 export function parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision;
 
 export type GovernanceDecision =
@@ -379,6 +382,7 @@ export interface RunSnapshotStore {
   delete(runId: string): Promise<void>;
 }
 
+// Task 8: src/core/harnessCore.ts
 export class HarnessCore {
   constructor(options: {
     config: HarnessConfig;
@@ -466,12 +470,13 @@ const validResult = {
 - [ ] Write tests proving `memory` and `trace` may be omitted from `HarnessConfigInput` and default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
 - [ ] Write tests proving explicit relative `memory.path` and `trace.path` resolve relative to the config file directory and must still land inside the workspace.
 - [ ] Write tests proving every config object is strict and unknown fields are rejected.
-- [ ] Write tests proving sensitive keys `apiKey`, `token`, `secret`, and `password` are recursively rejected in nested objects before Zod parsing strips anything.
+- [ ] Write tests proving sensitive keys are recursively rejected in nested objects before Zod parsing strips anything.
+- [ ] Sensitive-key tests must normalize each object key by lowercasing and removing `_`, `-`, and `.` characters; reject exact normalized keys `apikey`, `token`, `secret`, and `password`; do not reject substring-only keys such as `tokenLimit`.
 - [ ] Use `os.tmpdir()` and `path.join()` for all test paths, and remove temp directories in `afterEach` or `finally`.
 - [ ] Run `npm test -- tests/config/config.test.ts`; expected failure.
 - [ ] Implement Zod schema with required `testCommand`, `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars`.
 - [ ] Mark every Zod config object `.strict()` so unknown fields are rejected by policy.
-- [ ] Recursively scan the raw parsed JSON for sensitive key names before schema parsing.
+- [ ] Recursively scan the raw parsed JSON for sensitive key names before schema parsing using the exact normalization algorithm above.
 - [ ] Define `HarnessConfigInput` with optional `memory.path` and `trace.path`; define normalized `HarnessConfig` with required absolute `memory.path` and `trace.path`.
 - [ ] Resolve `workspaceRoot` relative to the config file directory.
 - [ ] Resolve explicit `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config file directory.

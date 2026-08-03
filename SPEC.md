@@ -446,7 +446,10 @@ Path rules:
 Schema policy:
 
 - All config objects are strict schemas. Unknown fields are rejected.
-- Before schema parsing, the loader recursively rejects sensitive key names such as `apiKey`, `token`, `secret`, and `password` at any nesting level.
+- Before schema parsing, the loader recursively rejects sensitive key names at any nesting level.
+- Sensitive-key matching normalizes each object key by lowercasing and removing `_`, `-`, and `.` characters.
+- Reject when the normalized key is exactly one of `apikey`, `token`, `secret`, or `password`.
+- Do not reject keys merely because they contain one of those words as a substring; for example, `tokenLimit` is not rejected by this rule.
 - Config extension requires an explicit schema update.
 
 ### 9.9 CLI

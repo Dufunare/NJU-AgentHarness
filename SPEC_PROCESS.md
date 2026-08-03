@@ -317,6 +317,7 @@ Observed strengths:
 
 Blocking findings:
 
+- Pause behavior: the cold-start agent did not pause when it encountered the `.harness` default-path ambiguity. It changed its tests and continued. This violated the cold-start instruction and is itself recorded as process evidence.
 - Task 1 type tests copied union values into runtime arrays and did not reliably test production type drift.
 - Test files were not included in TypeScript typecheck, so type-level failures could be missed.
 - Task 1 did not demonstrate a genuine type-contract RED after scaffold creation.
@@ -327,6 +328,18 @@ Blocking findings:
 - Task 2 used lexical path checks while the plan language said canonical workspace.
 - The run did not execute the PLAN-required `npm ci`.
 - Some tests used platform-specific absolute paths and did not clearly clean up temp directories.
+
+Finding classification:
+
+| Finding | Primary responsibility | Judgment |
+| --- | --- | --- |
+| Self-proving type tests | PLAN not specific enough + agent implementation not rigorous | Shared |
+| Tests outside `tsc` | PLAN missing requirement | Specification defect |
+| Throwing runtime stubs | Interface ownership unclear + agent scope control failure | Shared |
+| Missing `memory`/`trace` defaults | SPEC/PLAN ambiguity | Specification defect |
+| Did not pause on ambiguity | Agent did not follow cold-start prompt | Agent execution defect |
+| Did not execute `npm ci` | Agent deviated from PLAN | Agent execution defect |
+| Platform-specific test paths | PLAN was underspecified + agent made poor choices | Shared |
 
 Documentation revisions made from this result:
 
@@ -358,3 +371,12 @@ After: all config objects are strict and sensitive keys are recursively rejected
 ```
 
 Process state: Pre-Implementation Gate remains open until the human confirms these revisions. Formal implementation must start from revised `main`, not from the cold-start implementation branch.
+
+## 2026-08-03 - Cold-start Gate Confirmation
+
+- Human confirmation: reviewed the cold-start findings and the revisions in commit `48a0a30`.
+- Additional documentation refinements were applied after that review to record pause behavior, classify findings, define exact sensitive-key matching, and mark runtime symbol ownership in the PLAN.
+- Cold-start implementation disposition: retained as evidence only; not merged or cherry-picked.
+- SPEC/PLAN status: revised and approved for formal implementation.
+- Pre-Implementation Gate: closed.
+- Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.

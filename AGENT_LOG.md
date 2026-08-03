@@ -234,3 +234,16 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Revised `SPEC.md` and `PLAN.md` to close the discovered ambiguity.
   - Recorded detailed findings and before/after diff in `SPEC_PROCESS.md`.
 - Process state: wait for human confirmation before formal implementation starts from revised `main`.
+
+## 2026-08-03 - COLDSTART-002 - Gate Confirmation
+
+- Human confirmation: cold-start findings and the `48a0a30` revisions were reviewed.
+- Additional refinements:
+  - Recorded that the cold-start agent should have paused on the `.harness` ambiguity but instead changed tests and continued.
+  - Classified findings by likely responsibility: specification defect, agent execution defect, or shared.
+  - Defined exact sensitive-key matching by normalized exact key names.
+  - Marked `parseAgentResponse` and `HarnessCore` ownership in `PLAN.md`.
+- Cold-start branch disposition: `cold-start/claude-task1-2` remains evidence only; do not merge or cherry-pick.
+- SPEC/PLAN status: approved for formal implementation.
+- Pre-Implementation Gate: closed.
+- Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
