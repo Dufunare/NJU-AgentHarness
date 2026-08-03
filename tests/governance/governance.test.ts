@@ -64,6 +64,33 @@ describe("governance", () => {
     expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
   });
 
+  test("denies recursive deletion of a relative path outside the workspace", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command("rm -rf ../outside"), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test("denies recursive deletion when any target is outside the workspace", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command("rm -rf ./inside /tmp/outside"), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
+  test.each(["env", "printenv"])("denies bare credential environment dump command %s", async (value) => {
+    const workspaceRoot = await makeWorkspace();
+    const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: [] });
+
+    const decision = await governance.evaluate(command(value), runState());
+
+    expect(decision).toMatchObject({ kind: "deny", classification: "guardrail_blocked" });
+  });
+
   test("requests approval for configured command matches", async () => {
     const workspaceRoot = await makeWorkspace();
     const governance = createGovernanceEngine({ workspaceRoot, requireApprovalCommands: ["git push"] });

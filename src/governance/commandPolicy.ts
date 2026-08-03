@@ -27,19 +27,57 @@ function hasPrivilegeEscalation(command: string): boolean {
 
 function hasCredentialExposure(command: string): boolean {
   const sensitiveName = "(?:api[_-]?key|token|secret|password|credential)";
-  return new RegExp(`(?:printenv|env|set|export)\\s+[^\\n]*${sensitiveName}|(?:echo|write-output)\\s+[^\\n]*(?:\\$env:|\\$)${sensitiveName}`, "i").test(command);
+  return (
+    command.split(/[;&|]+/).some((segment) => /^(?:printenv|env)\s*$/i.test(segment.trim())) ||
+    new RegExp(`(?:printenv|env|set|export)\\s+[^\\n]*${sensitiveName}|(?:echo|write-output)\\s+[^\\n]*(?:\\$env:|\\$)${sensitiveName}`, "i").test(command)
+  );
 }
 
 function hasExternalRecursiveDeletion(command: string, workspaceRoot: string): boolean {
-  const rm = /(?:^|[;&|]\s*)rm\s+(?:-[a-z]*r[a-z]*|--recursive)(?:\s+--force|\s+-[a-z]*f[a-z]*)*\s+([^\s;&|]+)/i.exec(command);
-  const removeItem = /(?:^|[;&|]\s*)remove-item\s+([^\s;&|]+)[^;&|]*-(?:recurse|r)\b/i.exec(command);
-  const target = rm?.[1] ?? removeItem?.[1];
-  if (target === undefined || !path.isAbsolute(target)) {
-    return false;
+  const resolvedWorkspace = path.resolve(workspaceRoot);
+  return recursiveDeletionTargets(command).some((target) => isOutsideWorkspace(target, resolvedWorkspace));
+}
+
+function recursiveDeletionTargets(command: string): string[] {
+  return command.split(/[;&|]+/).flatMap((segment) => {
+    const rm = /^\s*rm\s+(.+)$/i.exec(segment);
+    const rmArguments = rm?.[1];
+    if (rmArguments !== undefined && hasRecursiveFlag(rmArguments)) {
+      return rmTargets(rmArguments);
+    }
+
+    const removeItem = /^\s*remove-item\s+([^\s;&|]+)[^;&|]*-(?:recurse|r)\b/i.exec(segment);
+    const removeItemTarget = removeItem?.[1];
+    return removeItemTarget === undefined ? [] : [removeItemTarget];
+  });
+}
+
+function hasRecursiveFlag(argumentsText: string): boolean {
+  return /(?:^|\s)(?:-[a-z]*r[a-z]*|--recursive)(?:\s|$)/i.test(argumentsText);
+}
+
+function rmTargets(argumentsText: string): string[] {
+  const targets: string[] = [];
+  let optionsEnded = false;
+  for (const token of argumentsText.trim().split(/\s+/)) {
+    if (!optionsEnded && token === "--") {
+      optionsEnded = true;
+      continue;
+    }
+    if (!optionsEnded && token.startsWith("-")) {
+      continue;
+    }
+    targets.push(token);
+  }
+  return targets;
+}
+
+function isOutsideWorkspace(target: string, resolvedWorkspace: string): boolean {
+  if (target.startsWith("~")) {
+    return true;
   }
 
-  const resolvedWorkspace = path.resolve(workspaceRoot);
-  const resolvedTarget = path.resolve(target);
+  const resolvedTarget = path.resolve(resolvedWorkspace, target);
   const relative = path.relative(resolvedWorkspace, resolvedTarget);
   return relative.startsWith("..") || path.isAbsolute(relative);
 }
