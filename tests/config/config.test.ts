@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, mkdir, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -96,6 +96,55 @@ describe("loadConfig", () => {
 
     expect(config.memory.path).toBe(path.join(configDir, "project", "state", "memory.json"));
     expect(config.trace.path).toBe(path.join(configDir, "project", "state", "traces"));
+  });
+
+  test("resolves explicit runtime paths through a symlinked config directory to the canonical workspace", async () => {
+    const tempRoot = await makeTempDir();
+    const realProject = path.join(tempRoot, "real-project");
+    const linkedProject = path.join(tempRoot, "linked-project");
+    await mkdir(realProject, { recursive: true });
+    try {
+      await symlink(realProject, linkedProject, "junction");
+    } catch {
+      return;
+    }
+    const configPath = await writeConfig(
+      linkedProject,
+      validInput({
+        workspaceRoot: ".",
+        memory: { path: ".harness/memory.json" },
+        trace: { path: ".harness/traces" },
+      }),
+    );
+
+    const config = await loadConfig(configPath);
+
+    expect(config.workspaceRoot).toBe(realProject);
+    expect(config.memory.path).toBe(path.join(realProject, ".harness", "memory.json"));
+    expect(config.trace.path).toBe(path.join(realProject, ".harness", "traces"));
+  });
+
+  test("rejects explicit runtime paths that point through a symlinked config directory outside the canonical workspace", async () => {
+    const tempRoot = await makeTempDir();
+    const realProject = path.join(tempRoot, "real-project");
+    const linkedProject = path.join(tempRoot, "linked-project");
+    const outside = path.join(tempRoot, "outside");
+    await mkdir(realProject, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    try {
+      await symlink(realProject, linkedProject, "junction");
+    } catch {
+      return;
+    }
+    const configPath = await writeConfig(
+      linkedProject,
+      validInput({
+        workspaceRoot: ".",
+        memory: { path: "../outside/memory.json" },
+      }),
+    );
+
+    await expect(loadConfig(configPath)).rejects.toThrow(/memory\.path/);
   });
 
   test("rejects required-field and numeric-boundary violations", async () => {

@@ -14,5 +14,9 @@ export function truncateText(value: string, maxChars: number): string {
     return value;
   }
 
-  return `${value.slice(0, Math.max(0, maxChars))}${truncatedMarker}`;
+  if (maxChars <= truncatedMarker.length) {
+    return truncatedMarker.slice(0, maxChars);
+  }
+
+  return `${value.slice(0, maxChars - truncatedMarker.length)}${truncatedMarker}`;
 }

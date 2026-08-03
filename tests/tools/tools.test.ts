@@ -2,10 +2,11 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { parseAgentResponse } from "../../src/llm/actionParser.js";
 import { createToolRegistry } from "../../src/tools/toolRegistry.js";
+import type { ToolHandler } from "../../src/tools/toolTypes.js";
 import type { Action, HarnessConfig, LlmOutput, ToolName } from "../../src/types.js";
 
 const allTools: ToolName[] = ["read_file", "write_file", "run_command", "run_tests"];
@@ -54,6 +55,24 @@ describe("tool registry dispatch", () => {
       registry.dispatch({ type: "call_tool", tool: "run_command", args: { command: "node --version" } }, config),
     ).rejects.toThrow(/not enabled/);
   });
+
+  test("rejects malformed call_tool actions before a handler is invoked", async () => {
+    const handler = vi.fn<ToolHandler>(async () => ({
+      tool: "read_file",
+      status: "success",
+      content: "should not run",
+      exitCode: null,
+      durationMs: 0,
+    }));
+    const registry = createToolRegistry(new Map([["read_file", handler]]));
+    const config = await testConfig({ enabledTools: ["read_file"] });
+
+    await expect(
+      registry.dispatch({ type: "call_tool", tool: "read_file", args: { path: "a.txt", extra: true } } as never, config),
+    ).rejects.toThrow(/validated call_tool/);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
 });
 
 describe("file tools", () => {
@@ -67,9 +86,10 @@ describe("file tools", () => {
     expect(result).toMatchObject({
       tool: "read_file",
       status: "success",
-      content: "abcde[TRUNCATED]",
       exitCode: null,
     });
+    expect(result.content).toHaveLength(5);
+    expect(result.content).toBe("[TRUN");
   });
 
   test("write_file writes full content but returns a bounded excerpt", async () => {
@@ -83,9 +103,10 @@ describe("file tools", () => {
     expect(result).toMatchObject({
       tool: "write_file",
       status: "success",
-      content: "cont[TRUNCATED]",
       exitCode: null,
     });
+    expect(result.content).toHaveLength(4);
+    expect(result.content).toBe("[TRU");
   });
 
   test("file tools reject lexical workspace escapes", async () => {
@@ -129,10 +150,12 @@ describe("command tools", () => {
     expect(result).toMatchObject({
       tool: "run_command",
       status: "success",
-      stdout: "stdo[TRUNCATED]",
-      stderr: "std[TRUNCATED]",
       exitCode: 0,
     });
+    expect(result.stdout).toHaveLength(4);
+    expect(result.stderr).toHaveLength(3);
+    expect(result.stdout).toBe("[TRU");
+    expect(result.stderr).toBe("[TR");
   });
 
   test("run_command returns failures as data", async () => {
@@ -151,9 +174,9 @@ describe("command tools", () => {
     });
   });
 
-  test("run_command treats nonnumeric exec errors as failures", async () => {
+  test("run_command treats nonnumeric spawn errors as failures", async () => {
     const registry = createToolRegistry();
-    const config = await testConfig({ outputLimits: { stdoutChars: 10, stderrChars: 10, fileContentChars: 1000 } });
+    const config = await testConfig({ commandTimeoutMs: 5000, outputLimits: { stdoutChars: 10, stderrChars: 10, fileContentChars: 1000 } });
 
     const result = await registry.dispatch(
       { type: "call_tool", tool: "run_command", args: { command: `node -e "process.stdout.write('x'.repeat(11 * 1024 * 1024))"` } },
@@ -164,8 +187,9 @@ describe("command tools", () => {
       tool: "run_command",
       status: "failure",
       exitCode: null,
-      stdout: "xxxxxxxxxx[TRUNCATED]",
     });
+    expect(result.stdout).toHaveLength(10);
+    expect(result.stdout).toBe("[TRUNCATED");
   });
 
   test("run_command does not classify external SIGTERM as a harness timeout", async () => {
@@ -202,14 +226,29 @@ describe("command tools", () => {
     expect(result.durationMs).toBeGreaterThanOrEqual(0);
   });
 
+  test.skipIf(process.platform === "win32")("run_command timeout terminates a POSIX process tree", async () => {
+    const registry = createToolRegistry();
+    const config = await testConfig({ commandTimeoutMs: 50 });
+    const markerPath = join(config.workspaceRoot, "grandchild-survived.txt");
+    const script = [
+      "const { spawn } = require('node:child_process');",
+      "const child = spawn(process.execPath, ['-e', `setTimeout(() => require('node:fs').writeFileSync(process.argv[1], 'alive'), 300)`, process.argv[1]], { stdio: 'ignore' });",
+      "child.unref();",
+      "setTimeout(() => {}, 2000);",
+    ].join("");
+
+    const result = await registry.dispatch({ type: "call_tool", tool: "run_command", args: { command: `node -e ${JSON.stringify(script)} ${JSON.stringify(markerPath)}` } }, config);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(result.status).toBe("timeout");
+    await expect(stat(markerPath)).rejects.toThrow();
+  });
+
   test("run_tests executes config.testCommand and ignores any agent-supplied command", async () => {
     const registry = createToolRegistry();
     const config = await testConfig({ testCommand: `node -e "console.log('configured-tests')"` });
 
-    const result = await registry.dispatch(
-      { type: "call_tool", tool: "run_tests", args: { command: `node -e "console.log('agent-command')"` } as never },
-      config,
-    );
+    const result = await registry.dispatch({ type: "call_tool", tool: "run_tests", args: {} }, config);
 
     expect(result).toMatchObject({
       tool: "run_tests",

@@ -1,14 +1,10 @@
-import { exec, execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 
 import type { HarnessConfig, ToolResult } from "../types.js";
 import type { CallToolAction } from "./toolTypes.js";
 import { truncateText } from "./toolTypes.js";
 
-type ExecError = Error & {
-  code?: number | string | null;
-  killed?: boolean;
-  signal?: NodeJS.Signals | null;
-};
+const maxProcessBufferBytes = 10 * 1024 * 1024;
 
 export async function runCommandTool(action: Extract<CallToolAction, { tool: "run_command" }>, config: HarnessConfig): Promise<ToolResult> {
   return executeProcess("run_command", action.args.command, config);
@@ -23,51 +19,117 @@ async function executeProcess(tool: "run_command" | "run_tests", command: string
 
   return new Promise((resolve) => {
     let timedOut = false;
-    const child = exec(
-      command,
-      {
-        cwd: config.workspaceRoot,
-        windowsHide: true,
-        maxBuffer: 10 * 1024 * 1024,
-      },
-      (error: ExecError | null, stdout, stderr) => {
-        const durationMs = Date.now() - started;
-        const stdoutExcerpt = truncateText(stdout, config.outputLimits.stdoutChars);
-        const stderrExcerpt = truncateText(stderr, config.outputLimits.stderrChars);
+    let exceededBuffer = false;
+    let stdout = "";
+    let stderr = "";
+    const child = spawn(command, {
+      cwd: config.workspaceRoot,
+      detached: process.platform !== "win32",
+      shell: true,
+      windowsHide: true,
+    });
 
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk: string) => {
+      stdout += chunk;
+      if (Buffer.byteLength(stdout) > maxProcessBufferBytes) {
+        exceededBuffer = true;
         clearTimeout(timeout);
-
-        if (timedOut) {
-          resolve({
-            tool,
-            status: "timeout",
-            content: `Command timed out after ${config.commandTimeoutMs}ms.`,
-            stdout: stdoutExcerpt,
-            stderr: stderrExcerpt,
-            exitCode: null,
-            durationMs,
-          });
-          return;
-        }
-
-        const exitCode = error === null ? 0 : typeof error.code === "number" ? error.code : null;
-
-        resolve({
-          tool,
-          status: error === null ? "success" : "failure",
-          stdout: stdoutExcerpt,
-          stderr: stderrExcerpt,
-          exitCode,
-          durationMs,
-        });
-      },
-    );
+        terminateProcess(child.pid);
+      }
+    });
+    child.stderr?.on("data", (chunk: string) => {
+      stderr += chunk;
+      if (Buffer.byteLength(stderr) > maxProcessBufferBytes) {
+        exceededBuffer = true;
+        clearTimeout(timeout);
+        terminateProcess(child.pid);
+      }
+    });
 
     const timeout = setTimeout(() => {
       timedOut = true;
       terminateProcess(child.pid);
     }, config.commandTimeoutMs);
+
+    child.on("error", (error) => {
+      clearTimeout(timeout);
+      resolve(
+        buildProcessResult({
+          config,
+          durationMs: Date.now() - started,
+          exitCode: null,
+          stderr: stderr || error.message,
+          stdout,
+          status: "failure",
+          tool,
+        }),
+      );
+    });
+
+    child.on("close", (code, signal) => {
+      clearTimeout(timeout);
+      const durationMs = Date.now() - started;
+
+      if (timedOut) {
+        resolve(
+          buildProcessResult({
+            config,
+            content: `Command timed out after ${config.commandTimeoutMs}ms.`,
+            durationMs,
+            exitCode: null,
+            stderr,
+            stdout,
+            status: "timeout",
+            tool,
+          }),
+        );
+        return;
+      }
+
+      if (exceededBuffer || signal !== null) {
+        resolve(buildProcessResult({ config, durationMs, exitCode: null, stderr, stdout, status: "failure", tool }));
+        return;
+      }
+
+      resolve(
+        buildProcessResult({
+          config,
+          durationMs,
+          exitCode: code,
+          stderr,
+          stdout,
+          status: code === 0 ? "success" : "failure",
+          tool,
+        }),
+      );
+    });
   });
+}
+
+function buildProcessResult(result: {
+  config: HarnessConfig;
+  durationMs: number;
+  exitCode: number | null;
+  status: ToolResult["status"];
+  stderr: string;
+  stdout: string;
+  tool: "run_command" | "run_tests";
+  content?: string;
+}): ToolResult {
+  const toolResult: ToolResult = {
+    tool: result.tool,
+    status: result.status,
+    stdout: truncateText(result.stdout, result.config.outputLimits.stdoutChars),
+    stderr: truncateText(result.stderr, result.config.outputLimits.stderrChars),
+    exitCode: result.exitCode,
+    durationMs: result.durationMs,
+  };
+  if (result.content !== undefined) {
+    toolResult.content = result.content;
+  }
+  return toolResult;
 }
 
 function terminateProcess(pid: number | undefined): void {

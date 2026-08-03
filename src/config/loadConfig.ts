@@ -9,7 +9,7 @@ const sensitiveKeys = new Set(["apikey", "token", "secret", "password"]);
 
 export async function loadConfig(configPath: string): Promise<HarnessConfig> {
   const absoluteConfigPath = path.resolve(configPath);
-  const configDir = path.dirname(absoluteConfigPath);
+  const configDir = path.dirname(await canonicalizeExistingPath(absoluteConfigPath));
   const rawConfig = JSON.parse(await readFile(absoluteConfigPath, "utf8")) as unknown;
 
   rejectSensitiveKeys(rawConfig);
@@ -99,10 +99,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 async function canonicalizeWorkspace(workspaceRoot: string): Promise<string> {
   try {
-    return await realpath(workspaceRoot);
+    return await canonicalizeExistingPath(workspaceRoot);
   } catch {
     return path.resolve(workspaceRoot);
   }
+}
+
+async function canonicalizeExistingPath(existingPath: string): Promise<string> {
+  return realpath(existingPath);
 }
 
 function resolveRuntimePath(options: {

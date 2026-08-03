@@ -331,3 +331,27 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Task 4 code commit: `bee1a72c87986e071a31fb15ddd44161426b69c1` (`feat: add tool registry and core tools`).
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 4: none.
+
+## 2026-08-03 - REVIEWFIX-001 - Core Loop Branch External Review Fixes
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human decision: keep `feature/core-loop` as-is after the first finishing prompt, then fix three external Important findings before push/PR.
+- Scope: review-fix only on `feature/core-loop`; no merge and no PR creation during the fix loop.
+- Important findings fixed:
+  - `truncateText` now keeps `[TRUNCATED]` inside the configured total length for stdout, stderr, and file content excerpts.
+  - `ToolRegistry` now validates strict `call_tool` action structure before invoking handlers; parser and registry reuse shared strict action schemas.
+  - POSIX command timeouts now run commands in a detached process group and terminate the group on harness timeout; Windows keeps `taskkill /t /f`.
+- Additional requested assessment: Task 2 symlink workspace behavior is now tested and fixed. Config loading resolves explicit runtime paths from the real config file directory so canonical workspace and explicit paths share one coordinate system.
+- TDD evidence:
+  - New Task 4 tests initially failed for malformed `call_tool` dispatch and total-length truncation.
+  - New config symlink regression initially failed because explicit runtime paths were resolved from the symlinked config path while `workspaceRoot` was canonicalized.
+  - Fixes were applied after the failures were observed.
+- Verification:
+  - `npm.cmd test -- tests/tools/tools.test.ts`: exit 0, 15 passed and 1 POSIX-only test skipped on Windows.
+  - `npm.cmd test -- tests/config/config.test.ts`: exit 0, 10 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 38 passed and 1 POSIX-only test skipped on Windows.
+- Scoped reviewer: `Anscombe` (`019fc7d2-f143-7973-a7e7-450ff32206e1`) reported no Critical or Important issues and assessed the patch as ready to commit/push.
+- Minor reviewer note retained: symlink tests return early if symlink creation is unavailable, which is accepted for portability.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.

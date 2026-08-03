@@ -1,4 +1,5 @@
 import type { HarnessConfig, ToolName, ToolRegistry, ToolResult } from "../types.js";
+import { callToolActionSchema } from "../llm/actionSchemas.js";
 import { runCommandTool, runTestsTool } from "./commandTools.js";
 import { readFileTool, writeFileTool } from "./fileTools.js";
 import type { CallToolAction, ToolHandler } from "./toolTypes.js";
@@ -29,5 +30,5 @@ export function createToolRegistry(handlers: Map<ToolName, ToolHandler> = defaul
 }
 
 function isCallToolAction(action: unknown): action is CallToolAction {
-  return typeof action === "object" && action !== null && "type" in action && action.type === "call_tool";
+  return callToolActionSchema.safeParse(action).success;
 }
