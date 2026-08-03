@@ -305,3 +305,29 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Contract boundary: `ScriptedMockLLM.next()` returns raw `LlmOutput` and does not call or bypass `parseAgentResponse`.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 3: none.
+
+## 2026-08-03 - FORMAL-004 - Task 4 Tool Registry and Core Tools
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for review-fix root-cause work.
+- Formal baseline: `feature/core-loop` descendant `6512447e54f798df25bd4562aa0e6cb77e998454`.
+- Scope: Task 4 only, covering `ToolRegistry`, `read_file`, `write_file`, `run_command`, `run_tests`, parser-level tool validation tests, output truncation, command timeout normalization, and tool result normalization.
+- Fresh implementer subagent: `Maxwell` (`019fc771-5a96-7200-a46c-5055dc41776e`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/tools/tools.test.ts` failed before tool modules existed.
+  - Review-fix RED: maxBuffer/nonnumeric exec error test initially failed because the result was incorrectly reported as success.
+  - Review-fix RED: lexical workspace escape test initially failed because `write_file` could write `../outside`.
+  - Review-fix RED: self-SIGTERM test initially exposed timeout classification coupling to child signal state.
+  - Final GREEN: `npm.cmd test -- tests/tools/tools.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Volta` (`019fc778-9dff-7f01-9d44-0391acd42210`) found one Important issue: nonnumeric `exec` errors were reported as success.
+  - Second reviewer: `Mill` (`019fc77c-34b3-7810-8457-cb2da8f6b4c3`) confirmed that fix and found one Important issue: file tools lacked lexical workspace containment.
+  - Third reviewer: `Laplace` (`019fc7b5-5337-7d03-864a-35e14d86b0b4`) confirmed that fix and found one Important issue: external/self SIGTERM could be misclassified as harness timeout.
+  - Final reviewer: `Mencius` (`019fc7b9-8186-7c81-a0cb-2ab7877a21b0`) reported no Critical, Important, or Minor issues.
+- Fixes applied:
+  - Nonnumeric process errors now return `status: failure` and `exitCode: null`.
+  - File tools now perform minimal lexical workspace containment for `read_file` and `write_file` without implementing Task 5 symlink governance.
+  - Timeout classification now depends on the harness-owned `timedOut` flag, not child `SIGTERM`/`killed` state alone.
+  - Windows temp cleanup retries were added for bounded test cleanup after child-process errors.
+- Task 4 code commit: `bee1a72c87986e071a31fb15ddd44161426b69c1` (`feat: add tool registry and core tools`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 4: none.

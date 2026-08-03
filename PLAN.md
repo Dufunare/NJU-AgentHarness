@@ -534,15 +534,17 @@ Task 3 completion commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`.
 
 **Interfaces:** `ToolRegistry.dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>`; registered tools are `read_file`, `write_file`, `run_command`, `run_tests`.
 
-- [ ] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
-- [ ] Write registry tests proving only validated `call_tool` actions reach dispatch.
-- [ ] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
-- [ ] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
-- [ ] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
-- [ ] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
-- [ ] Run `npm test -- tests/tools/tools.test.ts`; expected pass.
-- [ ] Commit: `feat: add tool registry and core tools`.
+- [x] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
+- [x] Write registry tests proving only validated `call_tool` actions reach dispatch.
+- [x] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
+- [x] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
+- [x] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
+- [x] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
+- [x] Run `npm test -- tests/tools/tools.test.ts`; expected pass.
+- [x] Commit: `feat: add tool registry and core tools`.
 
+
+Task 4 completion commit: `bee1a72c87986e071a31fb15ddd44161426b69c1`.
 ## Task 5: Workspace Boundary, Dangerous Commands, and Approval State
 
 **Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.
