@@ -268,3 +268,22 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Task 1 code commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc` (`chore: scaffold harness project`).
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 1: none.
+
+## 2026-08-03 - FORMAL-002 - Task 2 Config Loader
+
+- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` as needed for review-fix work.
+- Formal baseline: `feature/core-loop` descendant `25d4e724e571cc8e5179b4d6b5f9bf3d5e9c9841`.
+- Scope: Task 2 only, covering Zod config schema, `loadConfig`, config-owned path normalization, omitted memory/trace defaults, output limit fields, raw sensitive-key rejection, strict object policy, and example config.
+- Fresh implementer subagent: `Nash` (`019fc757-d485-77b0-b94f-53be7148096a`).
+- Implementer pause/blocker: the subagent completed implementation and verification but stopped after staging before report/commit because its response window was ending.
+- Controller continuation: inspected staged diff, reran verification, strengthened tests for nested strict objects and sensitive-key edge cases, wrote the report, and committed.
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/config/config.test.ts` failed before config loader files existed.
+  - Final GREEN: `npm.cmd test -- tests/config/config.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - First reviewer: `Tesla` (`019fc75e-2971-7aa1-b038-a755ab5eb3a8`) found one Important issue: tests did not yet cover `openai_compatible` strictness, array recursive sensitive-key scanning, and exact `token`/`secret`/`password` matching.
+  - Fixes applied: added table-driven coverage for `openai_compatible` unknown fields, sensitive keys inside arrays, and all exact normalized sensitive keys while preserving the `tokenLimit` substring non-match assertion.
+  - Re-reviewer: `Herschel` (`019fc760-a65d-7af2-b545-87b27bafa941`) reported no Critical, Important, or Minor issues.
+- Task 2 code commit: `def876b37cee1392ae256390f8588606594aa7cc` (`feat: add validated harness config`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 2: none.
