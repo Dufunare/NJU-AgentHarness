@@ -567,7 +567,7 @@ Task 5 completion commit: `98ed65de44b0e4f34a17f6c676f01d5e6a2ce137`.
 
 Task 5 review fix commit: `563cc1c77f3d6b856f229bcf88e7885ee52fc99e`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
 
-Task 5 external branch review fix: pending commit. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
+Task 5 external branch review fix commit: `1a999e6af662ddcd7ba0c06feea9547ba42f434f`. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
 
 ## Task 6: Memory, Trace, and Redaction
 
