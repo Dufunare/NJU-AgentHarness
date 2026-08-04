@@ -1,4 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+
+vi.mock("../../src/credentials/osKeychain.js", () => {
+  throw new Error("native keychain adapter must stay unloaded for mock-only flows");
+});
+
+vi.mock("keytar", () => {
+  throw new Error("native keychain package must stay unloaded for mock-only flows");
+});
 
 import {
   CredentialStore,
@@ -27,20 +35,14 @@ describe("CredentialStore", () => {
 
     await store.set("OPENAI_API_KEY", testSecret);
 
-    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true, source: "keychain" });
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true });
     await expect(store.get("OPENAI_API_KEY")).resolves.toBe(testSecret);
     await store.clear("OPENAI_API_KEY");
-    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: false, source: "missing" });
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: false });
   });
 
-  test("does not load the native keychain adapter for mock-only provider flow", async () => {
-    let loadCount = 0;
-    const store = new CredentialStore({
-      loadKeychain: async () => {
-        loadCount += 1;
-        return createKeychainDouble();
-      },
-    });
+  test("does not import or initialize native keychain modules for default mock-only provider flow", async () => {
+    const store = new CredentialStore();
 
     await expect(
       ensureProviderCredential({
@@ -53,7 +55,6 @@ describe("CredentialStore", () => {
       }),
     ).resolves.toEqual({ required: false });
 
-    expect(loadCount).toBe(0);
   });
 
   test("falls back to a matching environment variable without exposing its value in status", async () => {
@@ -63,7 +64,7 @@ describe("CredentialStore", () => {
     });
 
     await expect(store.get("OPENAI_API_KEY")).resolves.toBe(testSecret);
-    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true, source: "environment" });
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true });
   });
 
   test("uses a .env fallback with a plaintext-risk warning and present-only status", async () => {
@@ -76,9 +77,33 @@ describe("CredentialStore", () => {
     });
 
     await expect(store.get("OPENAI_API_KEY")).resolves.toBe(testSecret);
-    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true, source: "dotenv" });
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true });
     expect(warnings).toEqual([expect.stringMatching(/\.env.*plaintext/i)]);
     expect(JSON.stringify(warnings)).not.toContain(testSecret);
+  });
+
+  test("falls back to the environment when the keychain loader fails", async () => {
+    const store = new CredentialStore({
+      environment: { OPENAI_API_KEY: testSecret },
+      loadKeychain: async () => Promise.reject(new Error("keychain unavailable")),
+    });
+
+    await expect(store.get("OPENAI_API_KEY")).resolves.toBe(testSecret);
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true });
+  });
+
+  test("falls back to .env when a keychain read fails", async () => {
+    const store = new CredentialStore({
+      environment: {},
+      dotenvLoader: async () => "OPENAI_API_KEY=test-credential-value\n",
+      loadKeychain: async () => ({
+        ...createKeychainDouble(),
+        get: async () => Promise.reject(new Error("keychain unavailable")),
+      }),
+    });
+
+    await expect(store.get("OPENAI_API_KEY")).resolves.toBe(testSecret);
+    await expect(store.status("OPENAI_API_KEY")).resolves.toEqual({ present: true });
   });
 });
 
@@ -102,7 +127,7 @@ describe("ensureProviderCredential", () => {
           },
         },
       }),
-    ).resolves.toEqual({ required: true, source: "keychain" });
+    ).resolves.toEqual({ required: true });
 
     expect(prompts).toHaveLength(1);
     await expect(keychain.get("OPENAI_API_KEY")).resolves.toBe(testSecret);

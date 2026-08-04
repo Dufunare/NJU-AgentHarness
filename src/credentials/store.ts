@@ -4,7 +4,6 @@ export type CredentialSource = "keychain" | "environment" | "dotenv" | "missing"
 
 export type CredentialStatus = {
   present: boolean;
-  source: CredentialSource;
 };
 
 export interface KeychainAdapter {
@@ -36,7 +35,7 @@ export class CredentialStore {
   }
 
   async get(ref: string): Promise<string | undefined> {
-    const keychainSecret = await (await this.getKeychain()).get(ref);
+    const keychainSecret = await this.readKeychain(ref);
     if (keychainSecret) {
       return keychainSecret;
     }
@@ -47,16 +46,14 @@ export class CredentialStore {
   }
 
   async status(ref: string): Promise<CredentialStatus> {
-    const keychainSecret = await (await this.getKeychain()).get(ref);
+    const keychainSecret = await this.readKeychain(ref);
     if (keychainSecret) {
-      return { present: true, source: "keychain" };
+      return { present: true };
     }
 
     const fallback = await this.environmentStore.get(ref);
     this.warnForDotenv(fallback.source);
-    return fallback.source === "missing"
-      ? { present: false, source: "missing" }
-      : { present: true, source: fallback.source };
+    return { present: fallback.source !== "missing" };
   }
 
   async clear(ref: string): Promise<void> {
@@ -66,6 +63,14 @@ export class CredentialStore {
   private getKeychain(): Promise<KeychainAdapter> {
     this.keychain ??= this.loadKeychain();
     return this.keychain;
+  }
+
+  private async readKeychain(ref: string): Promise<string | null | undefined> {
+    try {
+      return await (await this.getKeychain()).get(ref);
+    } catch {
+      return undefined;
+    }
   }
 
   private warnForDotenv(source: CredentialSource): void {
@@ -96,14 +101,14 @@ export type EnsureProviderCredentialOptions = {
 
 export async function ensureProviderCredential(
   options: EnsureProviderCredentialOptions,
-): Promise<{ required: boolean; source?: Exclude<CredentialSource, "missing"> }> {
+): Promise<{ required: boolean }> {
   if (options.provider === "scripted_mock") {
     return { required: false };
   }
 
   const current = await options.store.status(options.credentialRef);
-  if (current.source !== "missing") {
-    return { required: true, source: current.source };
+  if (current.present) {
+    return { required: true };
   }
 
   if (!options.interactive) {
@@ -117,7 +122,7 @@ export async function ensureProviderCredential(
   }
 
   await options.store.set(options.credentialRef, secret);
-  return { required: true, source: "keychain" };
+  return { required: true };
 }
 
 async function loadDefaultKeychain(): Promise<KeychainAdapter> {
