@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: nju-agent-harness-demo
+    env: docker
+    plan: free
+    numInstances: 1
+    healthCheckPath: /healthz
+    envVars:
+      - key: MOCK_ONLY
+        value: "true"

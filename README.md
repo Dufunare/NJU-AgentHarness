@@ -48,6 +48,31 @@ Temporary public mock-only WebUI URL: final delivery must replace this line with
 
 The public demo must expose only predefined mock scenarios and must not accept arbitrary project paths, commands, uploaded repositories, real provider credentials, or real LLM calls.
 
+### Docker WebUI
+
+Build and run the mock-only WebUI service locally:
+
+```sh
+docker build -t nju-agent-harness-demo:local .
+docker run --rm -e PORT=3000 -p 3000:3000 nju-agent-harness-demo:local
+```
+
+The service listens on `$PORT` (default `3000`). Verify the container with the deterministic smoke script:
+
+```sh
+sh scripts/docker-smoke.sh
+```
+
+The smoke script builds the image, starts the WebUI with `PORT`, checks `/healthz`, and invokes the predefined `guardrail-block` demo scenario.
+
+### Render Public Demo
+
+1. Create a new Render Web Service from this repository and select the included `render.yaml` Blueprint configuration.
+2. Keep the service as a Docker web service with one instance and retain `MOCK_ONLY=true`.
+3. Deploy and confirm the Render health check at `/healthz` succeeds.
+4. Exercise only the predefined demo scenarios in the WebUI or the `/api/run-demo` API.
+5. Replace the temporary public WebUI URL line above with the real Render URL during final Task 17 delivery; do not invent or publish a placeholder URL.
+
 ## Third-party Dependencies and Licenses
 
 To be completed during implementation. Final README must list each direct dependency, its purpose, and license.
