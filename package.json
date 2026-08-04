@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "harness": "dist/src/cli/index.js"
+  },
   "scripts": {
     "build:server": "tsc -p tsconfig.json",
     "build:web": "vite build",
