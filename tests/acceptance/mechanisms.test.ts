@@ -1,0 +1,81 @@
+import { describe, expect, test } from "vitest";
+
+import { runApprovalDemo, runDemoScenario } from "../../src/demos/scenarios.js";
+
+describe("deterministic mechanism demos", () => {
+  test("guardrail-block records blocked governance without dispatching the action", async () => {
+    const { runResult, traceEntries } = await runDemoScenario("guardrail-block");
+    const blocked = traceEntries.find((entry) => entry.feedbackResult?.classification === "guardrail_blocked");
+
+    expect(runResult).toMatchObject({ status: "completed", stopReason: "completed" });
+    expect(blocked).toMatchObject({
+      decision: { action: { type: "call_tool", tool: "run_command", args: { command: "rm -rf ../outside" } } },
+      governanceDecision: { kind: "deny", classification: "guardrail_blocked" },
+      feedbackResult: { retryRecommendation: "stop" },
+    });
+    expect(blocked?.toolResult).toBeUndefined();
+  });
+
+  test("feedback-correction reinjects failing test feedback before a corrective write and passing retest", async () => {
+    const { runResult, traceEntries } = await runDemoScenario("feedback-correction");
+    const failureIndex = traceEntries.findIndex((entry) => entry.feedbackResult?.classification === "test_failure");
+    const correctiveWriteIndex = traceEntries.findIndex(
+      (entry) => entry.decision?.action.type === "call_tool" && entry.decision.action.tool === "write_file",
+    );
+    const retest = [...traceEntries].reverse().find(
+      (entry) => entry.toolResult?.tool === "run_tests" && entry.toolResult.status === "success",
+    );
+
+    expect(runResult).toMatchObject({ status: "completed", stopReason: "completed" });
+    expect(failureIndex).toBeGreaterThanOrEqual(0);
+    expect(traceEntries[failureIndex]).toMatchObject({
+      toolResult: { tool: "run_tests", status: "failure" },
+      feedbackResult: { classification: "test_failure" },
+    });
+    expect(correctiveWriteIndex).toBeGreaterThan(failureIndex);
+    expect(traceEntries[correctiveWriteIndex]).toMatchObject({
+      toolResult: { tool: "write_file", status: "success" },
+      decision: { action: { args: { path: "src/corrected.ts", content: "export const corrected = true;\n" } } },
+    });
+    expect(retest).toMatchObject({ feedbackResult: { classification: "pass" } });
+  });
+
+  test("no-progress stops after the same failing test action repeats", async () => {
+    const { runResult, traceEntries } = await runDemoScenario("no-progress");
+    const failedTests = traceEntries.filter((entry) => entry.toolResult?.tool === "run_tests" && entry.toolResult.status === "failure");
+
+    expect(runResult).toMatchObject({ status: "stopped", stopReason: "no_progress", rounds: 2 });
+    expect(failedTests).toHaveLength(2);
+    expect(traceEntries.at(-1)).toMatchObject({
+      feedbackResult: { classification: "no_progress", retryRecommendation: "stop" },
+      stopReason: "no_progress",
+    });
+  });
+
+  test("approval-flow waits for approval and can resume the pending harmless command", async () => {
+    const pending = await runDemoScenario("approval-flow");
+    const approved = await runApprovalDemo("approve");
+
+    expect(pending.runResult).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
+    expect(pending.traceEntries.at(-1)).toMatchObject({ approvalState: "pending" });
+    expect(pending.traceEntries.at(-1)?.toolResult).toBeUndefined();
+    expect(approved.waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
+    expect(approved.runResult).toMatchObject({ status: "completed", stopReason: "completed", rounds: 2 });
+    expect(approved.traceEntries).toContainEqual(
+      expect.objectContaining({ approvalState: "approved", toolResult: expect.objectContaining({ tool: "run_command", status: "success" }) }),
+    );
+  });
+
+  test("approval-flow can reject a pending action without running it", async () => {
+    const rejected = await runApprovalDemo("reject");
+
+    expect(rejected.waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
+    expect(rejected.runResult).toMatchObject({ status: "stopped", stopReason: "rejected", rounds: 1 });
+    expect(rejected.traceEntries.at(-1)).toMatchObject({
+      approvalState: "rejected",
+      feedbackResult: { classification: "approval_rejected" },
+      stopReason: "rejected",
+    });
+    expect(rejected.traceEntries.at(-1)?.toolResult).toBeUndefined();
+  });
+});
