@@ -871,8 +871,14 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Final branch reviewer: `Avicenna` (`019fcc79-658b-77a1-92ff-58313408adb0`) found one Important issue: CLI composition resolved the OpenAI-compatible credential only for the provider, not for `JsonTraceStore`, allowing parsed LLM message/action strings containing the secret to be persisted without configured-secret redaction.
 - Final review fix round 1:
   - Added RED CLI regression proving a real-provider credential echoed by the model leaked into persisted traces before the fix.
-  - Default CLI composition now resolves the provider secret through `CredentialStore` and passes the same secret list to `JsonTraceStore`; raw provider payload, parsed decision message, and parsed action summaries are redacted consistently.
+  - Default CLI composition now resolves the provider secret through `CredentialStore` and passes the same secret list to `JsonTraceStore`; raw provider payload, parsed decision message, and parsed action summaries are redacted consistently in trace persistence.
   - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts` passed with 26 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Scoped re-reviewer: `Newton` (`019fcc82-d4ae-7261-8130-920dd765005a`) found one follow-up Important issue: the same parsed real-provider secret could still persist in memory checkpoints and approval snapshots.
+- Final review fix round 2:
+  - Extended configured-secret redaction to `JsonMemoryStore` and `FileRunSnapshotStore`.
+  - Added RED coverage proving credentials are redacted from `.harness/memory.json` and `.harness/runs/<runId>.json` pending approval snapshots.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
 - Final review fix commit:
   - `f7dea6e31e6ff7ec92284518119d856d85eab996` (`fix: redact real provider secrets in cli traces`).
+  - `52c2433206a65cf2aac768ad5d12e81950226c0e` (`fix: redact provider secrets from runtime stores`).
 - Manual/user modifications observed: none.
