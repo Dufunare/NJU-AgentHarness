@@ -11,6 +11,7 @@ import { classifyFeedback } from "../../src/feedback/classifier.js";
 import { ScriptedMockLLM } from "../../src/llm/scriptedMock.js";
 import type {
   Action,
+  ApprovalRequest,
   ApprovalStore,
   ContextMessage,
   FeedbackEngine,
@@ -190,10 +191,10 @@ describe("HarnessCore", () => {
       governance: approvalGovernance,
     });
 
-    const result = await resumed.approvePendingAction(waiting.runId);
+    const result = await resumed.approvePendingAction(waiting.runId, waiting.approvalId!);
 
-    expect(waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 1 });
-    expect(persisted).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, round: 1, elapsedMs: expect.any(Number) });
+    expect(waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 1, approvalId: expect.any(String) });
+    expect(persisted).toMatchObject({ runId: waiting.runId, approvalId: waiting.approvalId, traceId: waiting.traceId, round: 1, elapsedMs: expect.any(Number) });
     expect(result).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, status: "completed", rounds: 2 });
     expect(tools.actions).toHaveLength(1);
     await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
@@ -212,10 +213,11 @@ describe("HarnessCore", () => {
       governance: approvalGovernance,
     });
     const waiting = await core.run("Publish once.");
+    const approvalId = waiting.approvalId!;
 
-    const firstApproval = core.approvePendingAction(waiting.runId);
+    const firstApproval = core.approvePendingAction(waiting.runId, approvalId);
     await tools.dispatchStarted;
-    const duplicateApproval = core.approvePendingAction(waiting.runId);
+    const duplicateApproval = core.approvePendingAction(waiting.runId, approvalId);
     await Promise.resolve();
     await Promise.resolve();
     tools.releaseDispatch();
@@ -243,16 +245,52 @@ describe("HarnessCore", () => {
     });
     const firstWaiting = await core.run("Publish two branches.");
 
-    const secondWaiting = await core.approvePendingAction(firstWaiting.runId);
+    const secondWaiting = await core.approvePendingAction(firstWaiting.runId, firstWaiting.approvalId!);
     const replacement = await snapshots.load(firstWaiting.runId);
 
-    expect(secondWaiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 2 });
+    expect(secondWaiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 2, approvalId: expect.any(String) });
+    expect(secondWaiting.approvalId).not.toBe(firstWaiting.approvalId);
+    expect(replacement.approvalId).toBe(secondWaiting.approvalId);
     expect(replacement.pendingAction).toEqual({
       type: "call_tool",
       tool: "run_command",
       args: { command: "git push second" },
     });
     expect(tools.actions).toHaveLength(1);
+  });
+
+  test("does not let a stale approval generation execute a later pending action", async () => {
+    const runId = "stale-approval-retry";
+    const approvalId = "approval-b";
+    const snapshots = new InMemorySnapshotStore();
+    const approvals = new InMemoryApprovalStore();
+    const tools = new RecordingTools();
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push second" } };
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Second approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Publish two branches.",
+      round: 2,
+      context: [{ role: "user", content: "Publish two branches." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "trace-stale-approval-retry",
+      providerConfigRef: "scripted_mock",
+    });
+    const core = createCore({
+      llm: new ScriptedMockLLM([{ respond: doneOutput("Should remain pending.") }]),
+      approvals,
+      snapshots,
+      tools,
+    });
+
+    const result = await core.approvePendingAction(runId, "approval-a");
+
+    expect(result).toMatchObject({ status: "failed", stopReason: "fatal_error" });
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
   });
 
   test("records rejected approval feedback, deletes the snapshot, and stops as rejected", async () => {
@@ -271,7 +309,7 @@ describe("HarnessCore", () => {
     });
     const waiting = await core.run("Publish the branch.");
 
-    const result = await core.rejectPendingAction(waiting.runId);
+    const result = await core.rejectPendingAction(waiting.runId, waiting.approvalId!);
 
     expect(result).toMatchObject({ runId: waiting.runId, status: "stopped", stopReason: "rejected", rounds: 1 });
     expect(feedback.inputs).toContainEqual(expect.objectContaining({ terminal: { kind: "approval_rejected" } }));
@@ -324,13 +362,18 @@ describe("HarnessCore", () => {
     const feedback = new TestFeedbackEngine(2);
     const tools = new RecordingTools();
     const runId = "resume-budget";
+    const approvalId = "approval-resume-budget";
+    const approvals = new InMemoryApprovalStore();
     const retryState: RetryState = { lastFingerprint: "saved-fingerprint", repeatCount: 7 };
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Resume approval." });
     await snapshots.save({
       runId,
+      approvalId,
       goal: "Resume within the original budget.",
       round: 1,
       context: [{ role: "user", content: "Resume within the original budget." }],
-      pendingAction: { type: "call_tool", tool: "run_command", args: { command: "git push" } },
+      pendingAction,
       elapsedMs: 100,
       retryState,
       traceId: "trace-resume-budget",
@@ -339,11 +382,12 @@ describe("HarnessCore", () => {
     const core = createCore({
       config: config({ wallClockBudgetMs: 100 }),
       feedback,
+      approvals,
       snapshots,
       tools,
     });
 
-    const result = await core.approvePendingAction(runId);
+    const result = await core.approvePendingAction(runId, approvalId);
 
     expect(feedback.restoredStates).toEqual([retryState]);
     expect(tools.actions).toHaveLength(1);
@@ -536,9 +580,25 @@ class InMemoryTraceStore implements TraceStore {
 }
 
 class InMemoryApprovalStore implements ApprovalStore {
-  async saveApproval(): Promise<void> {}
-  async markApproved(): Promise<void> {}
-  async markRejected(): Promise<void> {}
+  private readonly requests = new Map<string, ApprovalRequest>();
+
+  async saveApproval(request: ApprovalRequest): Promise<void> {
+    this.requests.set(request.runId, request);
+  }
+
+  async markApproved(runId: string, approvalId: string): Promise<void> {
+    this.assertGeneration(runId, approvalId);
+  }
+
+  async markRejected(runId: string, approvalId: string): Promise<void> {
+    this.assertGeneration(runId, approvalId);
+  }
+
+  private assertGeneration(runId: string, approvalId: string): void {
+    if (this.requests.get(runId)?.approvalId !== approvalId) {
+      throw new Error(`Approval generation mismatch for run ${runId}.`);
+    }
+  }
 }
 
 class InMemorySnapshotStore implements RunSnapshotStore {
@@ -557,13 +617,16 @@ class InMemorySnapshotStore implements RunSnapshotStore {
     return snapshot;
   }
 
-  async claim(runId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
+  async claim(runId: string, approvalId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
     if (this.claims.has(runId)) {
       throw new Error(`Run snapshot already claimed: ${runId}`);
     }
     this.claims.add(runId);
     try {
       const snapshot = await this.load(runId);
+      if (snapshot.approvalId !== approvalId) {
+        throw new Error(`Run snapshot approval generation mismatch: ${runId}`);
+      }
       this.snapshots.delete(runId);
       return snapshot;
     } catch (error) {

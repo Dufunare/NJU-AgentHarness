@@ -101,10 +101,13 @@ export async function runApprovalDemo(resolution: "approve" | "reject"): Promise
     if (waiting.stopReason !== "waiting_for_approval") {
       throw new Error("Approval demo did not reach the pending state.");
     }
+    if (waiting.approvalId === undefined) {
+      throw new Error("Approval demo did not return an approval generation.");
+    }
 
     const runResult = resolution === "approve"
-      ? await core.approvePendingAction(waiting.runId)
-      : await core.rejectPendingAction(waiting.runId);
+      ? await core.approvePendingAction(waiting.runId, waiting.approvalId)
+      : await core.rejectPendingAction(waiting.runId, waiting.approvalId);
     return { waiting, runResult, traceEntries: await trace.read(waiting.runId) };
   });
 }

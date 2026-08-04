@@ -17,12 +17,12 @@ export class FileApprovalStore implements ApprovalStore {
     await this.write(request.runId, { status: "pending", request });
   }
 
-  async markApproved(runId: string): Promise<void> {
-    await this.updateStatus(runId, "approved");
+  async markApproved(runId: string, approvalId: string): Promise<void> {
+    await this.updateStatus(runId, approvalId, "approved");
   }
 
-  async markRejected(runId: string): Promise<void> {
-    await this.updateStatus(runId, "rejected");
+  async markRejected(runId: string, approvalId: string): Promise<void> {
+    await this.updateStatus(runId, approvalId, "rejected");
   }
 
   async loadApproval(runId: string): Promise<StoredApproval> {
@@ -30,8 +30,11 @@ export class FileApprovalStore implements ApprovalStore {
     return JSON.parse(contents) as StoredApproval;
   }
 
-  private async updateStatus(runId: string, status: ApprovalStatus): Promise<void> {
+  private async updateStatus(runId: string, approvalId: string, status: ApprovalStatus): Promise<void> {
     const stored = await this.loadApproval(runId);
+    if (stored.request.approvalId !== approvalId) {
+      throw new Error(`Approval generation mismatch for run ${runId}.`);
+    }
     await this.write(runId, { ...stored, status });
   }
 

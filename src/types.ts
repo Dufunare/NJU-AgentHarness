@@ -93,13 +93,17 @@ export type GovernanceDecision =
       kind: "requires_approval";
       classification: "approval_required";
       reason: string;
-      approvalRequest: ApprovalRequest;
+      approvalRequest: ApprovalRequestInput;
     };
 
-export type ApprovalRequest = {
+export type ApprovalRequestInput = {
   runId: string;
   action: Extract<Action, { type: "call_tool" }>;
   reason: string;
+};
+
+export type ApprovalRequest = ApprovalRequestInput & {
+  approvalId: string;
 };
 
 export type RunState = {
@@ -188,10 +192,12 @@ export type RunResult = {
   traceId: string;
   finalMessage: string | undefined;
   summary: string;
+  approvalId?: string;
 };
 
 export type PendingRunSnapshot = {
   runId: string;
+  approvalId: string;
   goal: string;
   round: number;
   context: ContextMessage[];
@@ -248,14 +254,14 @@ export interface TraceStore {
 
 export interface ApprovalStore {
   saveApproval(request: ApprovalRequest): Promise<void>;
-  markApproved(runId: string): Promise<void>;
-  markRejected(runId: string): Promise<void>;
+  markApproved(runId: string, approvalId: string): Promise<void>;
+  markRejected(runId: string, approvalId: string): Promise<void>;
 }
 
 export interface RunSnapshotStore {
   save(snapshot: PendingRunSnapshot): Promise<void>;
   load(runId: string): Promise<PendingRunSnapshot>;
-  claim(runId: string): Promise<PendingRunSnapshot>;
+  claim(runId: string, approvalId: string): Promise<PendingRunSnapshot>;
   releaseClaim(runId: string): Promise<void>;
   delete(runId: string): Promise<void>;
 }

@@ -20,7 +20,7 @@ describe("FileApprovalStore", () => {
     const request = approvalRequest("run-approved");
 
     await store.saveApproval(request);
-    await store.markApproved(request.runId);
+    await store.markApproved(request.runId, request.approvalId);
 
     await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "approved", request });
     await expect(readFile(path.join(workspaceRoot, ".harness", "approvals", "run-approved.json"), "utf8")).resolves.toContain('"status": "approved"');
@@ -32,9 +32,20 @@ describe("FileApprovalStore", () => {
     const request = approvalRequest("run-rejected");
 
     await store.saveApproval(request);
-    await store.markRejected(request.runId);
+    await store.markRejected(request.runId, request.approvalId);
 
     await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "rejected", request });
+  });
+
+  test("rejects a stale generation without changing the later approval", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileApprovalStore(workspaceRoot);
+    const request = approvalRequest("run-later");
+    await store.saveApproval(request);
+
+    await expect(store.markApproved(request.runId, "approval-stale")).rejects.toThrow(/generation mismatch/i);
+
+    await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "pending", request });
   });
 });
 
@@ -60,17 +71,31 @@ describe("FileRunSnapshotStore", () => {
     const original = pendingSnapshot();
     const replacement = {
       ...original,
+      approvalId: "approval-next",
       round: original.round + 1,
       pendingAction: { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push second" } },
     };
     await store.save(original);
 
-    await expect(store.claim(original.runId)).resolves.toEqual(original);
-    await expect(store.claim(original.runId)).rejects.toThrow(/claimed/i);
+    await expect(store.claim(original.runId, original.approvalId)).resolves.toEqual(original);
+    await expect(store.claim(original.runId, original.approvalId)).rejects.toThrow(/claimed/i);
     await store.save(replacement);
     await store.releaseClaim(original.runId);
 
     await expect(store.load(original.runId)).resolves.toEqual(replacement);
+  });
+
+  test("rejects a stale generation without consuming the current snapshot", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileRunSnapshotStore(workspaceRoot);
+    const snapshot = pendingSnapshot();
+    await store.save(snapshot);
+
+    await expect(store.claim(snapshot.runId, "approval-stale")).rejects.toThrow(/generation mismatch/i);
+
+    await expect(store.load(snapshot.runId)).resolves.toEqual(snapshot);
+    await expect(store.claim(snapshot.runId, snapshot.approvalId)).resolves.toEqual(snapshot);
+    await store.releaseClaim(snapshot.runId);
   });
 });
 
@@ -83,6 +108,7 @@ async function makeWorkspace(): Promise<string> {
 function approvalRequest(runId: string): ApprovalRequest {
   return {
     runId,
+    approvalId: `${runId}-approval`,
     action: { type: "call_tool", tool: "run_command", args: { command: "git push" } },
     reason: "Command matches the approval policy: git push.",
   };
@@ -91,6 +117,7 @@ function approvalRequest(runId: string): ApprovalRequest {
 function pendingSnapshot(): PendingRunSnapshot {
   return {
     runId: "run-snapshot",
+    approvalId: "approval-snapshot",
     goal: "Update the project.",
     round: 2,
     context: [{ role: "user", content: "Update the project." }],

@@ -72,13 +72,13 @@ export class HarnessCore {
     }
   }
 
-  async approvePendingAction(runId: string): Promise<RunResult> {
+  async approvePendingAction(runId: string, approvalId: string): Promise<RunResult> {
     let active: ActiveRun | undefined;
     let claimHeld = false;
     try {
-      const snapshot = await this.dependencies.snapshots.claim(runId);
+      const snapshot = await this.dependencies.snapshots.claim(runId, approvalId);
       claimHeld = true;
-      await this.dependencies.approvals.markApproved(runId);
+      await this.dependencies.approvals.markApproved(runId, approvalId);
       this.dependencies.feedback.restore(snapshot.retryState);
       this.restoreProviderState(snapshot);
       active = activeFromSnapshot(snapshot);
@@ -114,11 +114,13 @@ export class HarnessCore {
     }
   }
 
-  async rejectPendingAction(runId: string): Promise<RunResult> {
+  async rejectPendingAction(runId: string, approvalId: string): Promise<RunResult> {
     let active: ActiveRun | undefined;
+    let claimHeld = false;
     try {
-      await this.dependencies.approvals.markRejected(runId);
-      const snapshot = await this.dependencies.snapshots.load(runId);
+      const snapshot = await this.dependencies.snapshots.claim(runId, approvalId);
+      claimHeld = true;
+      await this.dependencies.approvals.markRejected(runId, approvalId);
       active = activeFromSnapshot(snapshot);
       const feedback = this.classifyTerminalFeedback(snapshot.pendingAction, { kind: "approval_rejected" });
       active.context.push(feedbackMessage(feedback));
@@ -128,9 +130,17 @@ export class HarnessCore {
         approvalState: "rejected",
         stopReason: "rejected",
       });
-      await this.dependencies.snapshots.delete(runId);
+      await this.dependencies.snapshots.releaseClaim(runId);
+      claimHeld = false;
       return this.result(active, "stopped", "rejected", "Approval was rejected.");
     } catch (error) {
+      if (claimHeld) {
+        try {
+          await this.dependencies.snapshots.releaseClaim(runId);
+        } catch {
+          // Preserve the original rejection failure.
+        }
+      }
       return this.fatal(active ?? inactiveRun(runId), error);
     }
   }
@@ -217,11 +227,14 @@ export class HarnessCore {
     pendingAction: Extract<Action, { type: "call_tool" }>,
     governance: Extract<GovernanceDecision, { kind: "requires_approval" }>,
   ): Promise<RunResult> {
+    const approvalId = randomUUID();
+    const approvalRequest = { ...governance.approvalRequest, approvalId };
     const feedback = this.dependencies.feedback.classify({ action: pendingAction, governanceDecision: governance });
     active.context.push(feedbackMessage(feedback));
     this.dependencies.feedback.recordProgress(feedback.fingerprint);
     const snapshot: PendingRunSnapshot = {
       runId: active.runId,
+      approvalId,
       goal: active.goal,
       round: active.round,
       context: active.context,
@@ -232,7 +245,7 @@ export class HarnessCore {
       providerConfigRef: this.providerConfigRef(),
       providerState: this.providerState(),
     };
-    await this.dependencies.approvals.saveApproval(governance.approvalRequest);
+    await this.dependencies.approvals.saveApproval(approvalRequest);
     await this.dependencies.snapshots.save(snapshot);
     await this.appendTrace(active, {
       round: active.round,
@@ -242,7 +255,7 @@ export class HarnessCore {
       approvalState: "pending",
       stopReason: "waiting_for_approval",
     });
-    return this.result(active, "waiting_for_approval", "waiting_for_approval", feedback.summary);
+    return this.result(active, "waiting_for_approval", "waiting_for_approval", feedback.summary, undefined, approvalId);
   }
 
   private classifyToolFeedback(action: Extract<Action, { type: "call_tool" }>, toolResult: ToolResult): FeedbackResult {
@@ -307,6 +320,7 @@ export class HarnessCore {
     stopReason: RunStopReason,
     summary: string,
     finalMessage?: string,
+    approvalId?: string,
   ): RunResult {
     return {
       runId: active.runId,
@@ -316,6 +330,7 @@ export class HarnessCore {
       traceId: active.traceId,
       finalMessage,
       summary,
+      ...(approvalId === undefined ? {} : { approvalId }),
     };
   }
 

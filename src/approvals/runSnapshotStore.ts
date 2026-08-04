@@ -22,7 +22,7 @@ export class FileRunSnapshotStore implements RunSnapshotStore {
     }
   }
 
-  async claim(runId: string): Promise<PendingRunSnapshot> {
+  async claim(runId: string, approvalId: string): Promise<PendingRunSnapshot> {
     await mkdir(this.runsDirectory(), { recursive: true });
     try {
       const claim = await open(this.claimPath(runId), "wx");
@@ -36,6 +36,9 @@ export class FileRunSnapshotStore implements RunSnapshotStore {
 
     try {
       const snapshot = await this.load(runId);
+      if (snapshot.approvalId !== approvalId) {
+        throw new Error(`Run snapshot approval generation mismatch: ${runId}`);
+      }
       await rm(this.snapshotPath(runId));
       return snapshot;
     } catch (error) {
