@@ -638,12 +638,16 @@ Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`. Fixes cove
 
 **Interfaces:** `runDemoScenario(name): Promise<{ runResult: RunResult; traceEntries: TraceEntry[] }>` for `guardrail-block`, `feedback-correction`, `no-progress`, and `approval-flow`.
 
-- [ ] Write acceptance tests that inspect behavior, not demo-name strings: guardrail action has no tool result, feedback correction contains failing test feedback before corrective write, no-progress stops with `no_progress`, and approval flow reaches `waiting_for_approval` then resumes or rejects.
-- [ ] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected failure.
-- [ ] Implement predefined demo scenarios using `ScriptedMockLLM` and disposable workspaces.
-- [ ] Ensure all demos run offline and make no real provider calls.
-- [ ] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
-- [ ] Commit: `test: add deterministic mechanism demos`.
+- [x] Write acceptance tests that inspect behavior, not demo-name strings: guardrail action has no tool result, feedback correction contains failing test feedback before corrective write, no-progress stops with `no_progress`, and approval flow reaches `waiting_for_approval` then resumes or rejects.
+- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected failure.
+- [x] Implement predefined demo scenarios using `ScriptedMockLLM` and disposable workspaces.
+- [x] Ensure all demos run offline and make no real provider calls.
+- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
+- [x] Commit: `test: add deterministic mechanism demos`.
+
+Task 9 completion commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81`.
+
+Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40`. Fixes cover module-anchored mock script resolution with an external-CWD regression test.
 
 ## Task 10: Experimental OpenAI-Compatible Provider
 

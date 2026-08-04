@@ -520,3 +520,25 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check HEAD~1..HEAD`: exit 0.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed: the human authorized ordinary merge-from-main conflict resolution for PR #3 and instructed that PR #3 use the new head SHA; no direct file edits by the human were observed.
+
+## 2026-08-04 - INTEGRATION-004 - Task 9 Deterministic Mechanism Demos
+
+- Scope: Task 9 only, covering offline mechanism demos for guardrail blocking, feedback-driven correction, no-progress termination, and approval resume/reject flow.
+- Fresh implementer subagent: `Meitner` (`019fca81-2810-7e31-a972-28c066180825`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/acceptance/mechanisms.test.ts` failed before `src/demos/scenarios.ts` existed.
+  - Review-fix RED: an external-CWD regression failed because mock scripts were resolved from `process.cwd()`.
+  - Final GREEN: focused acceptance tests, full test suite, typecheck, and diff check all exited 0.
+- Code review:
+  - Task reviewer: `Planck` (`019fca8e-70c6-7db0-b65c-54b6791d7c06`) found one Important issue: `runDemoScenario(name)` failed when called outside the repository root because script assets were located from caller CWD.
+  - Fix applied: locate predefined scripts from `import.meta.url` by walking from the module directory, and add an external-CWD acceptance regression.
+  - Scoped re-review by `Planck` reported the finding addressed and no new Critical or Important breakage.
+- Task 9 code commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81` (`test: add deterministic mechanism demos`).
+- Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40` (`fix: resolve demo scripts independent of cwd`).
+- Verification:
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 116 passed and 1 skipped.
+  - `git diff --check e53ca8e4dd894d41c2baac50a2ff95defef5de81..HEAD`: exit 0.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 9: none.
