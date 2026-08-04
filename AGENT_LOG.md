@@ -605,5 +605,5 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `npm.cmd run ci:offline`: exit 0, 139 passed and 1 skipped.
   - `npm.cmd run typecheck`: exit 0.
   - `git diff --check`: exit 0 with CRLF warnings only.
-- PR #4 external review fix commit: pending.
+- PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e` (`fix: address integration review findings`).
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
