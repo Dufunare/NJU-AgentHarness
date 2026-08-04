@@ -11,7 +11,7 @@
     "build:web": "vite build",
     "build": "npm run build:server && npm run build:web",
     "start:web": "node dist/src/web/start.js",
-    "build:binary": "node scripts/build-binary.mjs",
+    "build:binary": "npm run build:server && node scripts/build-binary.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "ci:offline": "npm run typecheck && npm test"
@@ -38,5 +38,11 @@
     "typescript": "^7.0.2",
     "vite": "^8.2.0",
     "vitest": "^4.1.10"
+  },
+  "pkg": {
+    "assets": [
+      "node_modules/keytar/build/Release/keytar.node",
+      "examples/mock-scripts/*.json"
+    ]
   }
 }
