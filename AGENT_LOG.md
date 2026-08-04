@@ -383,8 +383,8 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Task reviewer: `Sartre` (`019fc7ff-6834-75f2-8b4b-d4e9f6079fdf`) found two Important issues in command governance: relative workspace-external recursive deletion and multi-target external recursive deletion could bypass the classifier.
   - Safety-adjacent Minor also fixed: bare `env` and `printenv` were denied because they can expose credential-bearing process environments.
   - Scoped re-review by `Sartre` reported all findings addressed and no new Critical or Important breakage.
-- Task 5 code commit: `98ed65de44b0e4f34a17f6c676f01d5e6a2ce137` (`feat: add governance and approval state`).
-- Task 5 review fix commit: `563cc1c77f3d6b856f229bcf88e7885ee52fc99e` (`fix: tighten dangerous command governance`).
+- Task 5 code commit: `98ed65dc52827fa75fc0e26d00d459e22990dfc7` (`feat: add governance and approval state`).
+- Task 5 review fix commit: `563cc1c316f6a2cfcd109686376fb4590f5b6a55` (`fix: tighten dangerous command governance`).
 - Verification:
   - `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 16 passed.
   - `npm.cmd run typecheck`: exit 0.
@@ -411,6 +411,7 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Scoped reviewer: `Faraday` (`019fc81e-9a9f-7b03-8529-e79731ae14d5`).
   - First scoped review confirmed the four external findings were addressed and found one new Important false positive in CMD option handling.
   - Second scoped review confirmed the CMD option handling fix and reported no new Critical or Important breakage.
+- Task 5 external branch review fix commit: `1a999e67dbc0f859f53472b4c6af3d75c69215d5` (`fix: address governance branch review findings`).
 - Verification:
   - `npm.cmd test -- tests/governance/governance.test.ts`: exit 0, 29 passed.
   - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 3 passed.
@@ -419,3 +420,67 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check`: exit 0 with only CRLF warnings.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-03 - FORMAL-006 - Feedback Worktree Start and Task 6 Memory/Trace
+
+- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human instruction: do not merge PR #2 yet; create `feature/feedback` independently from current formal `main` baseline `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
+- Worktree: `.worktrees/feature-feedback` on branch `feature/feedback`.
+- Branch baseline: `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`; no `feature/governance` code was copied, cherry-picked, or referenced.
+- Baseline verification: `npm.cmd ci` and `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped.
+- Scope: Task 6 only, covering JSON memory store, incremental trace persistence, and trace redaction.
+- Fresh implementer subagent: `Noether` (`019fc836-c0ac-7e10-bca8-6cf4d59fe83d`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/memory tests/trace` failed before memory and trace modules existed.
+  - Review-fix RED: concurrent trace appends dropped an entry, and traversal-shaped trace run ids were accepted.
+  - Final GREEN: `npm.cmd test -- tests/memory tests/trace`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - Task reviewer: `Galileo` (`019fc83b-fe07-7973-8b92-2070446f8a1a`) found two Important issues: unsynchronized trace append read-modify-write and unsafe trace `runId` path construction.
+  - Fix applied: serialized trace appends per run and rejected invalid trace run ids before read/write.
+  - Scoped re-review by `Galileo` reported both findings addressed and no new Critical or Important breakage.
+- Task 6 code commit: `eb8bf033db9ffb993c137818e196c14c74e193f0` (`feat: add memory and trace stores`).
+- Task 6 review fix commit: `c2f0615569371b260b6907430e658dc07c0af300` (`fix: harden trace persistence`).
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 6: none.
+
+## 2026-08-03 - FORMAL-007 - Task 7 Deterministic Feedback
+
+- Scope: Task 7 only, covering process sensor reports, feedback classification, fingerprinting, retry policy, and no-progress detection.
+- Fresh implementer subagent: `Popper` (`019fc842-6799-7881-a23e-17f0e365cf68`).
+- Implementer pause/blocker: `Popper` paused with `NEEDS_CONTEXT` because the Task 7 brief referenced the fixed severity mapping from SPEC section 9.6. The controller supplied the mapping and resumed the task.
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/feedback/feedback.test.ts` failed before feedback modules existed.
+  - Review-fix RED: timestamp-like text remained in fingerprints, Jest failed-test extraction double-counted suite headers and bullet failures, and omitted `exitCode` produced `undefined` in summaries.
+  - Final branch-review RED: `invalid_action` returned `stop`, invalid-action reasons were dropped from fingerprints, meaningful whitespace was collapsed, and concurrent memory checkpoint appends lost data.
+  - Final GREEN: focused feedback tests, focused memory/trace tests, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
+- Code review:
+  - Task reviewer: `Feynman` (`019fc849-c53f-7c10-9048-1daa2d96cd3b`) found two Important issues and one Minor issue in fingerprint stability, Jest failed-test extraction, and omitted exit-code summaries.
+  - Scoped re-review by `Feynman` reported all Task 7 findings addressed and no new Critical or Important breakage.
+  - Final branch reviewer: `Carver` (`019fc852-f761-76d1-84ac-de5ac6a2e506`) found three Important branch-level issues: `invalid_action` stopped immediately, fingerprints over-normalized meaningful differences, and memory checkpoint appends were unsynchronized.
+  - Final fix subagent: `Mendel` (`019fc85a-a4c2-7822-baef-03592fd1055a`) fixed all final review findings in one wave.
+  - Final scoped re-reviewer: `Kierkegaard` (`019fc85e-ff3e-7030-a625-2a5b3cb09612`) reported all final findings addressed and no new Critical or Important breakage.
+- Task 7 code commit: `d7dfed052032dc183b06205f413f96d567c8bedd` (`feat: add deterministic feedback loop`).
+- Task 7 review fix commit: `e1b286c934915e601c2b87fa75222d90ff54e913` (`fix: stabilize feedback fingerprints`).
+- Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f55f` (`fix: address feedback branch review findings`).
+- Verification:
+  - `npm.cmd test -- tests/memory tests/trace`: exit 0.
+  - `npm.cmd test -- tests/feedback/feedback.test.ts`: exit 0.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0 after final fix, 67 passed and 1 skipped.
+- Residual note: memory checkpoint serialization is per `JsonMemoryStore` instance. Cross-process locking is out of V0 scope because parallel scheduling and read/write locking are non-goals.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 7: none.
+
+## 2026-08-04 - INTEGRATION-002 - PR #2 Merge and Feedback Branch Sync
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human instruction: merge PR #2 with GitHub merge method `merge`, then sync `feature/feedback` with the updated `main` by ordinary merge only.
+- PR #2 expected head: `a90bf68f4408925f7dc2c34528994d92062593a3`.
+- PR #2 merge commit on `main`: `813278fd2334d71e9458d518f0656996981849d7`.
+- Local `main` update: fast-forwarded to `origin/main` at `813278fd2334d71e9458d518f0656996981849d7`.
+- Post-PR #2 verification on local `main`: `npm.cmd run ci:offline` exited 0 with 70 passed and 1 skipped; `git status --short` was empty.
+- Feedback sync: `feature/feedback` was merged with `origin/main` using `git merge --no-ff origin/main`.
+- Conflict scope: semantic documentation merge for `PLAN.md` and `AGENT_LOG.md`; no rebase, cherry-pick, copied governance files, or whole-file conflict checkout was used.
+- Process ordering note: Task 5 governance and Tasks 6-7 feedback were developed on independent branches from the same PR #1 baseline; this sync preserves both evidence streams before PR #3 integration.
+- Manual/user modifications observed: the human explicitly authorized this merge-from-main conflict resolution and required PR #3's later merge to use the new feedback head SHA.

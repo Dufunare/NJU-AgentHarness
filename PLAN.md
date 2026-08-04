@@ -563,11 +563,11 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 - [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
 - [x] Commit: `feat: add governance and approval state`.
 
-Task 5 completion commit: `98ed65de44b0e4f34a17f6c676f01d5e6a2ce137`.
+Task 5 completion commit: `98ed65dc52827fa75fc0e26d00d459e22990dfc7`.
 
-Task 5 review fix commit: `563cc1c77f3d6b856f229bcf88e7885ee52fc99e`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
+Task 5 review fix commit: `563cc1c316f6a2cfcd109686376fb4590f5b6a55`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
 
-Task 5 external branch review fix commit: `1a999e6af662ddcd7ba0c06feea9547ba42f434f`. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
+Task 5 external branch review fix commit: `1a999e67dbc0f859f53472b4c6af3d75c69215d5`. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
 
 ## Task 6: Memory, Trace, and Redaction
 
@@ -575,13 +575,17 @@ Task 5 external branch review fix commit: `1a999e6af662ddcd7ba0c06feea9547ba42f4
 
 **Interfaces:** `MemoryStore.loadContext(): Promise<ContextMessage[]>`; `TraceStore.append(runId, entry): Promise<void>`; `TraceStore.read(runId): Promise<TraceEntry[]>`; `redactSecrets(value, secrets): unknown`.
 
-- [ ] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
-- [ ] Run `npm test -- tests/memory tests/trace`; expected failure.
-- [ ] Implement JSON memory with `project_notes` before `checkpoints` in context.
-- [ ] Implement append-only trace entries persisted on each state change, not only at run end.
-- [ ] Ensure trace and memory paths default to protected `.harness/` paths.
-- [ ] Run `npm test -- tests/memory tests/trace`; expected pass.
-- [ ] Commit: `feat: add memory and trace stores`.
+- [x] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
+- [x] Run `npm test -- tests/memory tests/trace`; expected failure.
+- [x] Implement JSON memory with `project_notes` before `checkpoints` in context.
+- [x] Implement append-only trace entries persisted on each state change, not only at run end.
+- [x] Ensure trace and memory paths default to protected `.harness/` paths.
+- [x] Run `npm test -- tests/memory tests/trace`; expected pass.
+- [x] Commit: `feat: add memory and trace stores`.
+
+Task 6 completion commit: `eb8bf033db9ffb993c137818e196c14c74e193f0`.
+
+Task 6 review fix commit: `c2f0615569371b260b6907430e658dc07c0af300`. Fixes cover serialized trace appends and safe trace run id handling.
 
 ## Task 7: Deterministic Feedback, Sensor Report, Retry, and No-Progress
 
@@ -589,15 +593,21 @@ Task 5 external branch review fix commit: `1a999e6af662ddcd7ba0c06feea9547ba42f4
 
 **Interfaces:** `buildSensorReport(toolResult, outputLimits): SensorReport`; `classifyFeedback(input): FeedbackResult`; `NoProgressTracker.record(fingerprint): boolean`.
 
-- [ ] Write tests for pass, test failure, command error, timeout, guardrail blocked, approval required, approval rejected, invalid action, stable failure summary, stable truncation, and no-progress after threshold.
-- [ ] Write a fingerprint test proving timestamp, run id, duration, trace id, and temp absolute paths do not change the fingerprint.
-- [ ] Run `npm test -- tests/feedback/feedback.test.ts`; expected failure.
-- [ ] Implement `ProcessResultSensor` for `run_tests` and command results with failed-test extraction from common output patterns and bounded excerpts.
-- [ ] Implement fixed severity mapping and feedback context messages containing stable classification tokens such as `TEST_FAILURE`, `TIMEOUT`, and `NO_PROGRESS`.
-- [ ] Implement no-progress using normalized action + normalized tool result + stable failure summary.
-- [ ] Ensure no-progress writes a final `FeedbackResult` classification and trace entry when used by core.
-- [ ] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
-- [ ] Commit: `feat: add deterministic feedback loop`.
+- [x] Write tests for pass, test failure, command error, timeout, guardrail blocked, approval required, approval rejected, invalid action, stable failure summary, stable truncation, and no-progress after threshold.
+- [x] Write a fingerprint test proving timestamp, run id, duration, trace id, and temp absolute paths do not change the fingerprint.
+- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected failure.
+- [x] Implement `ProcessResultSensor` for `run_tests` and command results with failed-test extraction from common output patterns and bounded excerpts.
+- [x] Implement fixed severity mapping and feedback context messages containing stable classification tokens such as `TEST_FAILURE`, `TIMEOUT`, and `NO_PROGRESS`.
+- [x] Implement no-progress using normalized action + normalized tool result + stable failure summary.
+- [x] Ensure no-progress writes a final `FeedbackResult` classification and trace entry when used by core.
+- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
+- [x] Commit: `feat: add deterministic feedback loop`.
+
+Task 7 completion commit: `d7dfed052032dc183b06205f413f96d567c8bedd`.
+
+Task 7 review fix commit: `e1b286c934915e601c2b87fa75222d90ff54e913`. Fixes cover timestamp text normalization, Jest failed-test extraction, and omitted exit-code summaries.
+
+Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f55f`. Fixes cover invalid-action retry recommendation, fingerprint over-normalization, and memory checkpoint append serialization.
 
 ## Task 8: HarnessCore Complete Loop
 
