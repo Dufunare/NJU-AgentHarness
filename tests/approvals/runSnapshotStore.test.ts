@@ -139,8 +139,11 @@ function pendingSnapshot(): PendingRunSnapshot {
       commandTimeoutMs: 5000,
       maxRounds: 4,
       wallClockBudgetMs: 30000,
+      feedbackRetryPolicy: { noProgressThreshold: 2 },
       outputLimits: { stdoutChars: 1000, stderrChars: 1000, fileContentChars: 1000 },
       approvalPolicy: { requireApprovalCommands: ["git push"] },
+      memory: { path: "C:/workspace/.harness/memory.json" },
+      trace: { path: "C:/workspace/.harness/traces" },
       llm: { provider: "scripted_mock", mockScriptPath: "script.json" },
     },
   };

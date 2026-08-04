@@ -352,11 +352,14 @@ export type RuntimeConfigIdentity = {
   commandTimeoutMs: number;
   maxRounds: number;
   wallClockBudgetMs: number;
+  feedbackRetryPolicy: HarnessConfig["feedbackRetryPolicy"];
   outputLimits: HarnessConfig["outputLimits"];
   approvalPolicy: HarnessConfig["approvalPolicy"];
+  memory: HarnessConfig["memory"];
+  trace: HarnessConfig["trace"];
   llm:
     | { provider: "scripted_mock"; mockScriptPath: string }
-    | { provider: "openai_compatible"; baseUrl: string; model: string; timeoutMs: number };
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
 };
 
 export type MemoryCheckpoint = {
@@ -658,9 +661,12 @@ Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f5
 - [x] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
 - [x] Implement run guards for max rounds and wall-clock budget in core, not governance.
 - [x] On approval pending, save both approval state and `PendingRunSnapshot` with `approvalId`, runtime config identity, retry state, elapsed budget, and provider state.
-- [x] On approve/reject, require `(runId, approvalId)`, acquire an exclusive claim, validate approval generation, validate the approval record, validate runtime config identity, restore provider/retry state, consume the matching snapshot, and then continue or reject.
+- [x] On approve/reject, require `(runId, approvalId)`, acquire an exclusive claim, validate the approval record, load the snapshot, validate snapshot generation, validate runtime config identity, restore provider/retry state, consume the matching snapshot, and then continue or reject.
 - [x] Preserve snapshots and pending approval state for request-level errors before consume, including stale generation, runtime mismatch, approval-store validation failure, and provider restore failure.
 - [x] Treat duplicate/stale approval requests as request-level failures that do not write `fatal_error` into the authoritative run trace.
+- [x] Treat duplicate approve/reject after terminal approval or rejection as request-level `approval_not_pending` failures; do not append `fatal_error`, execute tools again, or return a random new trace id.
+- [x] Treat pending approval with a missing snapshot as request-level `approval_snapshot_unavailable`; preserve pending approval state and do not append `fatal_error`.
+- [x] Validate runtime identity fields for feedback retry policy, canonical memory path, canonical trace path, and OpenAI-compatible `credentialRef` before consuming a snapshot.
 - [x] On approve, execute the pending action at most once, preserve elapsed budget and retry state, and delete the consumed snapshot before dispatch.
 - [x] Implement stop reasons exactly from `RunStopReason`.
 - [x] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, `summary`, and optional `approvalId`.
@@ -693,6 +699,8 @@ Integration final review fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412`.
 Integration targeted re-review fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0`. Fixes cover approval-generation binding so stale approval retries cannot execute later pending actions.
 
 PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fixes cover per-run feedback retry-state isolation, production `createFeedbackEngine`, canonical runtime config identity validation before approval resume, workspace-root-relative mock script identity resolution for direct Core composition, separated claim/load/validate/consume lifecycle, request-level stale/conflict/consume-failure approval errors without fatal trace pollution, approval status persistence after consume without duplicate fatal terminal trace, managed resumable approval demo sessions, public `(runId, approvalId)` approval API contract, and single terminal trace emission for approved no-progress stops. V0 tradeoff: a hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+
+PR #4 terminal approval/runtime identity review fix commit: pending. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
 
 ## Task 10: Experimental OpenAI-Compatible Provider
 

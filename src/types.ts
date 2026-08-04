@@ -217,11 +217,14 @@ export type RuntimeConfigIdentity = {
   commandTimeoutMs: number;
   maxRounds: number;
   wallClockBudgetMs: number;
+  feedbackRetryPolicy: HarnessConfig["feedbackRetryPolicy"];
   outputLimits: HarnessConfig["outputLimits"];
   approvalPolicy: HarnessConfig["approvalPolicy"];
+  memory: HarnessConfig["memory"];
+  trace: HarnessConfig["trace"];
   llm:
     | { provider: "scripted_mock"; mockScriptPath: string }
-    | { provider: "openai_compatible"; baseUrl: string; model: string; timeoutMs: number };
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
 };
 
 export type MemoryCheckpoint = {

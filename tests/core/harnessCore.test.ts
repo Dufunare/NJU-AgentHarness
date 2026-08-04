@@ -319,11 +319,85 @@ describe("HarnessCore", () => {
     expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
   });
 
+  test("rejects duplicate approve after completion as request-level error without trace pollution", async () => {
+    const approvals = new StatefulApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    const core = createCore({
+      llm: new ScriptedMockLLM([
+        { respond: commandOutput("git push") },
+        { expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: doneOutput("Published.") },
+      ]),
+      approvals,
+      snapshots,
+      trace,
+      tools,
+      governance: approvalGovernance,
+    });
+    const waiting = await core.run("Publish once.");
+    const completed = await core.approvePendingAction(waiting.runId, waiting.approvalId!);
+    const traceCount = trace.entries(waiting.runId).length;
+
+    await expect(core.approvePendingAction(waiting.runId, waiting.approvalId!)).rejects.toMatchObject({ code: "approval_not_pending" });
+
+    expect(completed).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, status: "completed" });
+    expect(tools.actions).toHaveLength(1);
+    expect(trace.entries(waiting.runId)).toHaveLength(traceCount);
+    expect(trace.entries(waiting.runId)).not.toContainEqual(expect.objectContaining({ stopReason: "fatal_error" }));
+  });
+
+  test("rejects duplicate reject after terminal rejection as request-level error without trace pollution", async () => {
+    const approvals = new StatefulApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    const core = createCore({
+      llm: new ScriptedMockLLM([{ respond: commandOutput("git push") }]),
+      approvals,
+      snapshots,
+      trace,
+      tools,
+      governance: approvalGovernance,
+    });
+    const waiting = await core.run("Reject once.");
+    const rejected = await core.rejectPendingAction(waiting.runId, waiting.approvalId!);
+    const traceCount = trace.entries(waiting.runId).length;
+
+    await expect(core.rejectPendingAction(waiting.runId, waiting.approvalId!)).rejects.toMatchObject({ code: "approval_not_pending" });
+
+    expect(rejected).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, status: "stopped", stopReason: "rejected" });
+    expect(tools.actions).toEqual([]);
+    expect(trace.entries(waiting.runId)).toHaveLength(traceCount);
+    expect(trace.entries(waiting.runId)).not.toContainEqual(expect.objectContaining({ stopReason: "fatal_error" }));
+  });
+
+  test("reports missing snapshot with pending approval as request-level state error without trace pollution", async () => {
+    const runId = "missing-snapshot-pending";
+    const approvalId = "missing-snapshot-pending-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new StatefulApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    const core = createCore({ approvals, snapshots, trace, tools });
+
+    await expect(core.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_snapshot_unavailable" });
+
+    expect(tools.actions).toEqual([]);
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
+    expect(trace.entries(runId)).toEqual([]);
+  });
+
   test.each([
     ["workspace root", { workspaceRoot: "D:/different-workspace" }],
     ["mock script", { llm: { provider: "scripted_mock" as const, mockScriptPath: "other-script.json" } }],
     ["test command", { testCommand: "npm.cmd run other-test" }],
     ["enabled tools", { enabledTools: ["run_command" as const] }],
+    ["feedback retry policy", { feedbackRetryPolicy: { noProgressThreshold: 99 } }],
+    ["memory path", { memory: { path: "D:/workspace/.harness/other-memory.json" } }],
+    ["trace path", { trace: { path: "D:/workspace/.harness/other-traces" } }],
   ])("rejects approval resume before execution when runtime identity changes: %s", async (_name, override) => {
     const runId = `runtime-${String(_name).replace(/\s/g, "-")}`;
     const approvalId = `${runId}-approval`;
@@ -331,7 +405,7 @@ describe("HarnessCore", () => {
     const approvals = new InMemoryApprovalStore();
     const snapshots = new InMemorySnapshotStore();
     const tools = new RecordingTools();
-    const originalConfig = config({ workspaceRoot: "D:/workspace", llm: { provider: "scripted_mock", mockScriptPath: "script.json" } });
+    const originalConfig = configForWorkspace("D:/workspace");
     await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
     await snapshots.save({
       runId,
@@ -347,7 +421,7 @@ describe("HarnessCore", () => {
       runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(originalConfig),
     });
     const resumed = createCore({
-      config: config({ ...override }),
+      config: configForWorkspace("D:/workspace", override),
       approvals,
       snapshots,
       tools,
@@ -355,6 +429,49 @@ describe("HarnessCore", () => {
 
     await expect(resumed.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_runtime_mismatch" });
 
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending" });
+  });
+
+  test("rejects approval resume when openai-compatible credential ref changes without storing raw secrets in identity", async () => {
+    const runId = "runtime-openai-credential";
+    const approvalId = "runtime-openai-credential-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new InMemoryApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const tools = new RecordingTools();
+    const originalConfig = configForWorkspace("D:/workspace", {
+      llm: { provider: "openai_compatible", baseUrl: "https://example.test/v1", model: "mock", credentialRef: "cred-a", timeoutMs: 1000 },
+    });
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Resume with same real provider config.",
+      round: 1,
+      context: [{ role: "user", content: "Resume with same real provider config." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: `${runId}-trace`,
+      providerConfigRef: "openai_compatible",
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(originalConfig),
+    });
+    const resumed = createCore({
+      config: configForWorkspace("D:/workspace", {
+        llm: { provider: "openai_compatible", baseUrl: "https://example.test/v1", model: "mock", credentialRef: "cred-b", timeoutMs: 1000 },
+      }),
+      approvals,
+      snapshots,
+      tools,
+    });
+
+    await expect(resumed.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_runtime_mismatch" });
+
+    const identityJson = JSON.stringify(HarnessCore.runtimeConfigIdentity(originalConfig));
+    expect(identityJson).toContain("cred-a");
+    expect(identityJson).not.toContain("sk-");
     expect(tools.actions).toEqual([]);
     await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
     expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending" });
@@ -714,6 +831,34 @@ describe("HarnessCore", () => {
 
     expect(identity.llm).toEqual({ provider: "scripted_mock", mockScriptPath: path.join(tempRoot, "scripts", "mock.json") });
   });
+
+  test("canonicalizes equivalent symlinked memory and trace identity paths", async () => {
+    const tempRoot = await temporaryRoot();
+    const realWorkspace = path.join(tempRoot, "real-workspace");
+    const linkedWorkspace = path.join(tempRoot, "linked-workspace");
+    await mkdir(path.join(realWorkspace, ".harness"), { recursive: true });
+    try {
+      await symlink(realWorkspace, linkedWorkspace, "junction");
+    } catch {
+      return;
+    }
+
+    const realIdentity = HarnessCore.runtimeConfigIdentity(
+      configForWorkspace(realWorkspace, {
+        memory: { path: path.join(realWorkspace, ".harness", "memory.json") },
+        trace: { path: path.join(realWorkspace, ".harness", "traces") },
+      }),
+    );
+    const linkedIdentity = HarnessCore.runtimeConfigIdentity(
+      configForWorkspace(realWorkspace, {
+        memory: { path: path.join(linkedWorkspace, ".harness", "memory.json") },
+        trace: { path: path.join(linkedWorkspace, ".harness", "traces") },
+      }),
+    );
+
+    expect((linkedIdentity as unknown as { memory: unknown }).memory).toEqual((realIdentity as unknown as { memory: unknown }).memory);
+    expect((linkedIdentity as unknown as { trace: unknown }).trace).toEqual((realIdentity as unknown as { trace: unknown }).trace);
+  });
 });
 
 function createCore(overrides: Partial<Dependencies> = {}): HarnessCore {
@@ -758,6 +903,16 @@ function config(overrides: Partial<HarnessConfig> = {}): HarnessConfig {
     trace: { path: "C:/workspace/.harness/traces" },
     ...overrides,
   };
+}
+
+function configForWorkspace(workspaceRoot: string, overrides: Partial<HarnessConfig> = {}): HarnessConfig {
+  return config({
+    workspaceRoot,
+    llm: { provider: "scripted_mock", mockScriptPath: "script.json" },
+    memory: { path: path.join(workspaceRoot, ".harness", "memory.json") },
+    trace: { path: path.join(workspaceRoot, ".harness", "traces") },
+    ...overrides,
+  });
 }
 
 function runtimeIdentity(configValue: HarnessConfig = config()): ReturnType<typeof HarnessCore.runtimeConfigIdentity> {

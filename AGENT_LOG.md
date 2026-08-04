@@ -607,3 +607,29 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check`: exit 0 with CRLF warnings only.
 - PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e` (`fix: address integration review findings`).
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-04 - REVIEWFIX-005 - PR #4 Terminal Approval and Runtime Identity Fixes
+
+- Triggered skills: `superpowers:receiving-code-review` and `superpowers:test-driven-development`.
+- Human instruction: keep PR #4 open and fix two external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
+- Important findings fixed:
+  - Duplicate approve/reject requests after an approval continuation has completed or rejected now fail as request-level `approval_not_pending` errors.
+  - Pending approval with a missing snapshot now fails as request-level `approval_snapshot_unavailable`.
+  - Approval request-level failures no longer append `fatal_error` to the authoritative run trace, return a new random `traceId`, or execute the pending tool.
+  - Runtime config identity now includes `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef` without storing raw credentials.
+  - Equivalent relative or symlinked memory and trace paths canonicalize to matching identities.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed with seven expected failures covering duplicate terminal approval/rejection, missing snapshot with pending approval, and the newly required runtime identity fields.
+  - GREEN: `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests after the implementation fix.
+- V0 tradeoff restated: hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+- Scoped reviewer: `Lovelace` (`019fcb79-306a-7553-a0dc-6976ccfce9bc`) reported no Critical or Important findings. One Minor docs ordering issue was fixed so SPEC/PLAN describe approval-record validation before snapshot load.
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run ci:offline`: exit 0, 147 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0 with CRLF warnings only.
+- Review-fix commit: pending.
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
