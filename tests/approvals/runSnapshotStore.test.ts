@@ -1,0 +1,84 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+
+import { FileApprovalStore } from "../../src/approvals/approvalStore.js";
+import { FileRunSnapshotStore } from "../../src/approvals/runSnapshotStore.js";
+import type { ApprovalRequest, PendingRunSnapshot } from "../../src/types.js";
+
+const tempRoots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempRoots.splice(0).map((root) => rm(root, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 })));
+});
+
+describe("FileApprovalStore", () => {
+  test("persists approved pending actions for resume", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileApprovalStore(workspaceRoot);
+    const request = approvalRequest("run-approved");
+
+    await store.saveApproval(request);
+    await store.markApproved(request.runId);
+
+    await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "approved", request });
+    await expect(readFile(path.join(workspaceRoot, ".harness", "approvals", "run-approved.json"), "utf8")).resolves.toContain('"status": "approved"');
+  });
+
+  test("persists rejected pending actions", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileApprovalStore(workspaceRoot);
+    const request = approvalRequest("run-rejected");
+
+    await store.saveApproval(request);
+    await store.markRejected(request.runId);
+
+    await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "rejected", request });
+  });
+});
+
+describe("FileRunSnapshotStore", () => {
+  test("round-trips snapshots including elapsedMs and deletes them", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileRunSnapshotStore(workspaceRoot);
+    const snapshot = pendingSnapshot();
+
+    await store.save(snapshot);
+
+    await expect(store.load(snapshot.runId)).resolves.toEqual(snapshot);
+    await expect(readFile(path.join(workspaceRoot, ".harness", "runs", "run-snapshot.json"), "utf8")).resolves.toContain('"elapsedMs": 1234');
+
+    await store.delete(snapshot.runId);
+
+    await expect(store.load(snapshot.runId)).rejects.toThrow(/not found/i);
+  });
+});
+
+async function makeWorkspace(): Promise<string> {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-approvals-"));
+  tempRoots.push(workspaceRoot);
+  return workspaceRoot;
+}
+
+function approvalRequest(runId: string): ApprovalRequest {
+  return {
+    runId,
+    action: { type: "call_tool", tool: "run_command", args: { command: "git push" } },
+    reason: "Command matches the approval policy: git push.",
+  };
+}
+
+function pendingSnapshot(): PendingRunSnapshot {
+  return {
+    runId: "run-snapshot",
+    goal: "Update the project.",
+    round: 2,
+    context: [{ role: "user", content: "Update the project." }],
+    pendingAction: { type: "call_tool", tool: "run_command", args: { command: "git push" } },
+    elapsedMs: 1234,
+    retryState: { lastFingerprint: "fingerprint", repeatCount: 1 },
+    traceId: "trace-snapshot",
+    providerConfigRef: "scripted-mock",
+  };
+}

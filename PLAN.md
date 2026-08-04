@@ -553,15 +553,21 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 
 **Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/delete` persists `PendingRunSnapshot`.
 
-- [ ] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
-- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
-- [ ] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
-- [ ] Deny agent writes to protected `.harness/` runtime paths.
-- [ ] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
-- [ ] Persist pending approvals under `.harness/approvals/`.
-- [ ] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
-- [ ] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
-- [ ] Commit: `feat: add governance and approval state`.
+- [x] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
+- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
+- [x] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
+- [x] Deny agent writes to protected `.harness/` runtime paths.
+- [x] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
+- [x] Persist pending approvals under `.harness/approvals/`.
+- [x] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
+- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
+- [x] Commit: `feat: add governance and approval state`.
+
+Task 5 completion commit: `98ed65dc52827fa75fc0e26d00d459e22990dfc7`.
+
+Task 5 review fix commit: `563cc1c316f6a2cfcd109686376fb4590f5b6a55`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
+
+Task 5 external branch review fix commit: `1a999e67dbc0f859f53472b4c6af3d75c69215d5`. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
 
 ## Task 6: Memory, Trace, and Redaction
 
@@ -577,9 +583,9 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 - [x] Run `npm test -- tests/memory tests/trace`; expected pass.
 - [x] Commit: `feat: add memory and trace stores`.
 
-Task 6 completion commit: `eb8bf03e152a6b9a5b2975ab231a3a7de36d3636`.
+Task 6 completion commit: `eb8bf033db9ffb993c137818e196c14c74e193f0`.
 
-Task 6 review fix commit: `c2f0615e170211408c19bb03eb4f744474baf520`. Fixes cover serialized trace appends and safe trace run id handling.
+Task 6 review fix commit: `c2f0615569371b260b6907430e658dc07c0af300`. Fixes cover serialized trace appends and safe trace run id handling.
 
 ## Task 7: Deterministic Feedback, Sensor Report, Retry, and No-Progress
 
@@ -597,11 +603,11 @@ Task 6 review fix commit: `c2f0615e170211408c19bb03eb4f744474baf520`. Fixes cove
 - [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
 - [x] Commit: `feat: add deterministic feedback loop`.
 
-Task 7 completion commit: `d7dfed0c65ca59307f78433897377a8f19dd0cc5`.
+Task 7 completion commit: `d7dfed052032dc183b06205f413f96d567c8bedd`.
 
-Task 7 review fix commit: `e1b286c3e64b4de58708cdbf93edc7d8f61c5583`. Fixes cover timestamp text normalization, Jest failed-test extraction, and omitted exit-code summaries.
+Task 7 review fix commit: `e1b286c934915e601c2b87fa75222d90ff54e913`. Fixes cover timestamp text normalization, Jest failed-test extraction, and omitted exit-code summaries.
 
-Feedback branch final review fix commit: `c68d4ec806163276683841a17902456d9d11f1de`. Fixes cover invalid-action retry recommendation, fingerprint over-normalization, and memory checkpoint append serialization.
+Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f55f`. Fixes cover invalid-action retry recommendation, fingerprint over-normalization, and memory checkpoint append serialization.
 
 ## Task 8: HarnessCore Complete Loop
 
