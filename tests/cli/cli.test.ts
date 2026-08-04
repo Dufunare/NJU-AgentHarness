@@ -214,6 +214,8 @@ describe("functional CLI", () => {
     const traceText = await readFile(path.join(workspace, ".harness", "traces", `${runId}.json`), "utf8");
     const memoryText = await readFile(path.join(workspace, ".harness", "memory.json"), "utf8");
     expect(result.exitCode).toBe(0);
+    expect(result.output).not.toContain(secret);
+    expect(result.output).toContain("[REDACTED]");
     expect(traceText).not.toContain(secret);
     expect(memoryText).not.toContain(secret);
     expect(traceText).toContain("[REDACTED]");
@@ -246,7 +248,7 @@ describe("functional CLI", () => {
           message: {
             content: JSON.stringify({
               message: `need approval ${secret}`,
-              action: { type: "call_tool", tool: "run_command", args: { command: "echo needs-approval" } },
+              action: { type: "call_tool", tool: "run_command", args: { command: `echo needs-approval ${secret}` } },
             }),
           },
         }],

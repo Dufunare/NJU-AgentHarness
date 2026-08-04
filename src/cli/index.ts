@@ -15,6 +15,7 @@ import { createGovernanceEngine } from "../governance/governance.js";
 import { OpenAICompatibleProvider, type OpenAICompatibleTransport } from "../llm/openaiCompatible.js";
 import { ScriptedMockLLM, type ScriptedMockStep } from "../llm/scriptedMock.js";
 import { JsonMemoryStore } from "../memory/memoryStore.js";
+import { redactSecrets } from "../trace/redact.js";
 import { createToolRegistry } from "../tools/toolRegistry.js";
 import { JsonTraceStore } from "../trace/traceStore.js";
 import type { HarnessConfig, RunResult, TraceEntry } from "../types.js";
@@ -59,9 +60,10 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
     .requiredOption("--config <path>")
     .action(async (goal: string, options: { config: string }) => { actionExitCode = await runWithConfig(dependencies, options.config, async (config) => {
       await ensureCredential(config, dependencies);
+      const secrets = await credentialSecrets(config, dependencies.credentials);
       const core = await dependencies.createCore(config);
       const result = await core.run(goal);
-      writeJson(dependencies.output, result);
+      writeJson(dependencies.output, result, secrets);
       return resultExitCode(result, await (await dependencies.createTraceStore(config)).read(result.runId));
     }); });
 
@@ -180,7 +182,7 @@ function addApprovalCommand(
   program.command(`${name} <runId> <approvalId>`).option("--config <path>", "configuration file", defaultConfigPath).action(
     async (runId: string, approvalId: string, options: { config: string }) => { setExitCode(await runWithConfig(dependencies, options.config, async (config) => {
       const result = await (await dependencies.createCore(config))[method](runId, approvalId);
-      writeJson(dependencies.output, result);
+      writeJson(dependencies.output, result, await credentialSecrets(config, dependencies.credentials));
       return resultExitCode(result, await (await dependencies.createTraceStore(config)).read(runId));
     })); },
   );
@@ -260,7 +262,7 @@ function isDemoScenarioName(value: string): value is DemoScenarioName {
   return value === "guardrail-block" || value === "feedback-correction" || value === "no-progress" || value === "approval-flow";
 }
 
-function writeJson(output: CliOutput, value: unknown): void { output.write(JSON.stringify(value, null, 2)); }
+function writeJson(output: CliOutput, value: unknown, secrets: readonly string[] = []): void { output.write(JSON.stringify(redactSecrets(value, secrets), null, 2)); }
 function failure(output: CliOutput, error: unknown): number { output.write(`Error: ${error instanceof Error ? error.message : String(error)}`); return EXIT_FAILURE; }
 function credentialFailure(output: CliOutput): number { output.write("Error: Credential operation failed."); return EXIT_FAILURE; }
 function configurationError(output: CliOutput, error: unknown): number { output.write(`Configuration error: ${error instanceof Error ? error.message : String(error)}`); return EXIT_USAGE; }
