@@ -131,14 +131,47 @@ describe("HarnessCore", () => {
     expect(tools.actions).toEqual([]);
   });
 
+  test("stops with no progress when governance repeatedly denies the same action", async () => {
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    const llm = new ScriptedMockLLM([
+      { respond: commandOutput("rm -rf /") },
+      { expect: { feedbackClassification: "guardrail_blocked" }, respond: commandOutput("rm -rf /") },
+    ]);
+    const core = createCore({
+      llm,
+      tools,
+      trace,
+      feedback: new TestFeedbackEngine(2),
+      governance: new TestGovernance((action) =>
+        action.type === "call_tool"
+          ? { kind: "deny", classification: "guardrail_blocked", reason: "Dangerous command." }
+          : { kind: "allow", reason: "Allowed." },
+      ),
+    });
+
+    const result = await core.run("Keep trying the blocked command.");
+
+    expect(result).toMatchObject({ status: "stopped", stopReason: "no_progress", rounds: 2 });
+    expect(tools.actions).toEqual([]);
+    expect(trace.entries(result.runId).at(-1)).toMatchObject({
+      feedbackResult: { classification: "no_progress", retryRecommendation: "stop" },
+      stopReason: "no_progress",
+    });
+  });
+
   test("persists approval state then resumes the pending action once with the same run and trace", async () => {
     const root = await temporaryRoot();
     const approvals = new FileApprovalStore(root);
     const snapshots = new FileRunSnapshotStore(root);
     const trace = new InMemoryTraceStore();
     const tools = new RecordingTools();
+    const fullScript = [
+      { respond: commandOutput("git push") },
+      { expect: { feedbackClassification: "pass" as const, lastTool: "run_command" as const }, respond: doneOutput("Published.") },
+    ];
     const first = createCore({
-      llm: new ScriptedMockLLM([{ respond: commandOutput("git push") }]),
+      llm: new ScriptedMockLLM(fullScript),
       tools,
       trace,
       approvals,
@@ -149,7 +182,7 @@ describe("HarnessCore", () => {
     const waiting = await first.run("Publish the branch.");
     const persisted = await snapshots.load(waiting.runId);
     const resumed = createCore({
-      llm: new ScriptedMockLLM([{ expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: doneOutput("Published.") }]),
+      llm: new ScriptedMockLLM(fullScript),
       tools,
       trace,
       approvals,
@@ -164,6 +197,62 @@ describe("HarnessCore", () => {
     expect(result).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, status: "completed", rounds: 2 });
     expect(tools.actions).toHaveLength(1);
     await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
+  });
+
+  test("claims a pending approval before dispatch so concurrent approval cannot execute it twice", async () => {
+    const tools = new BlockingTools();
+    const core = createCore({
+      llm: new ScriptedMockLLM([
+        { respond: commandOutput("git push") },
+        { expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: doneOutput("Published once.") },
+      ]),
+      tools,
+      approvals: new InMemoryApprovalStore(),
+      snapshots: new InMemorySnapshotStore(),
+      governance: approvalGovernance,
+    });
+    const waiting = await core.run("Publish once.");
+
+    const firstApproval = core.approvePendingAction(waiting.runId);
+    await tools.dispatchStarted;
+    const duplicateApproval = core.approvePendingAction(waiting.runId);
+    await Promise.resolve();
+    await Promise.resolve();
+    tools.releaseDispatch();
+    const [firstResult, duplicateResult] = await Promise.all([firstApproval, duplicateApproval]);
+
+    expect(firstResult).toMatchObject({ status: "completed", stopReason: "completed" });
+    expect(duplicateResult).toMatchObject({ status: "failed", stopReason: "fatal_error" });
+    expect(tools.actions).toHaveLength(1);
+  });
+
+  test("preserves a replacement snapshot when continuation reaches another approval", async () => {
+    const root = await temporaryRoot();
+    const snapshots = new FileRunSnapshotStore(root);
+    const tools = new RecordingTools();
+    const core = createCore({
+      llm: new ScriptedMockLLM([
+        { respond: commandOutput("git push first") },
+        { expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: commandOutput("git push second") },
+        { expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: doneOutput("Published twice.") },
+      ]),
+      tools,
+      approvals: new FileApprovalStore(root),
+      snapshots,
+      governance: approvalGovernance,
+    });
+    const firstWaiting = await core.run("Publish two branches.");
+
+    const secondWaiting = await core.approvePendingAction(firstWaiting.runId);
+    const replacement = await snapshots.load(firstWaiting.runId);
+
+    expect(secondWaiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 2 });
+    expect(replacement.pendingAction).toEqual({
+      type: "call_tool",
+      tool: "run_command",
+      args: { command: "git push second" },
+    });
+    expect(tools.actions).toHaveLength(1);
   });
 
   test("records rejected approval feedback, deletes the snapshot, and stops as rejected", async () => {
@@ -358,6 +447,28 @@ class RecordingTools implements ToolRegistry {
   }
 }
 
+class BlockingTools extends RecordingTools {
+  private signalDispatchStarted!: () => void;
+  private continueDispatch!: () => void;
+  readonly dispatchStarted = new Promise<void>((resolve) => {
+    this.signalDispatchStarted = resolve;
+  });
+  private readonly dispatchRelease = new Promise<void>((resolve) => {
+    this.continueDispatch = resolve;
+  });
+
+  override async dispatch(action: Extract<Action, { type: "call_tool" }>): Promise<ToolResult> {
+    this.actions.push(action);
+    this.signalDispatchStarted();
+    await this.dispatchRelease;
+    return { tool: action.tool, status: "success", stdout: "ok", stderr: "", exitCode: 0, durationMs: 1 };
+  }
+
+  releaseDispatch(): void {
+    this.continueDispatch();
+  }
+}
+
 class TestGovernance implements GovernanceEngine {
   constructor(private readonly decide: (action: Action, state: RunState) => GovernanceDecision) {}
 
@@ -432,6 +543,7 @@ class InMemoryApprovalStore implements ApprovalStore {
 
 class InMemorySnapshotStore implements RunSnapshotStore {
   private readonly snapshots = new Map<string, import("../../src/types.js").PendingRunSnapshot>();
+  private readonly claims = new Set<string>();
 
   async save(snapshot: import("../../src/types.js").PendingRunSnapshot): Promise<void> {
     this.snapshots.set(snapshot.runId, snapshot);
@@ -443,6 +555,25 @@ class InMemorySnapshotStore implements RunSnapshotStore {
       throw new Error(`Run snapshot not found: ${runId}`);
     }
     return snapshot;
+  }
+
+  async claim(runId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
+    if (this.claims.has(runId)) {
+      throw new Error(`Run snapshot already claimed: ${runId}`);
+    }
+    this.claims.add(runId);
+    try {
+      const snapshot = await this.load(runId);
+      this.snapshots.delete(runId);
+      return snapshot;
+    } catch (error) {
+      this.claims.delete(runId);
+      throw error;
+    }
+  }
+
+  async releaseClaim(runId: string): Promise<void> {
+    this.claims.delete(runId);
   }
 
   async delete(runId: string): Promise<void> {

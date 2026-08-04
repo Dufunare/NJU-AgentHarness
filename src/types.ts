@@ -70,6 +70,8 @@ export type LlmOutput = {
 
 export interface LLMProvider {
   next(input: LlmInput): Promise<LlmOutput>;
+  snapshotState?(): unknown;
+  restoreState?(state: unknown): void;
 }
 
 export type Action =
@@ -198,6 +200,7 @@ export type PendingRunSnapshot = {
   retryState: RetryState;
   traceId: string;
   providerConfigRef: string;
+  providerState?: unknown;
 };
 
 export type MemoryCheckpoint = {
@@ -252,5 +255,7 @@ export interface ApprovalStore {
 export interface RunSnapshotStore {
   save(snapshot: PendingRunSnapshot): Promise<void>;
   load(runId: string): Promise<PendingRunSnapshot>;
+  claim(runId: string): Promise<PendingRunSnapshot>;
+  releaseClaim(runId: string): Promise<void>;
   delete(runId: string): Promise<void>;
 }

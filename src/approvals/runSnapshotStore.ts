@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { PendingRunSnapshot, RunSnapshotStore } from "../types.js";
@@ -22,6 +22,32 @@ export class FileRunSnapshotStore implements RunSnapshotStore {
     }
   }
 
+  async claim(runId: string): Promise<PendingRunSnapshot> {
+    await mkdir(this.runsDirectory(), { recursive: true });
+    try {
+      const claim = await open(this.claimPath(runId), "wx");
+      await claim.close();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+        throw new Error(`Run snapshot already claimed: ${runId}`);
+      }
+      throw error;
+    }
+
+    try {
+      const snapshot = await this.load(runId);
+      await rm(this.snapshotPath(runId));
+      return snapshot;
+    } catch (error) {
+      await this.releaseClaim(runId);
+      throw error;
+    }
+  }
+
+  async releaseClaim(runId: string): Promise<void> {
+    await rm(this.claimPath(runId), { force: true });
+  }
+
   async delete(runId: string): Promise<void> {
     await rm(this.snapshotPath(runId), { force: true });
   }
@@ -32,6 +58,10 @@ export class FileRunSnapshotStore implements RunSnapshotStore {
 
   private snapshotPath(runId: string): string {
     return path.join(this.runsDirectory(), `${safeRunId(runId)}.json`);
+  }
+
+  private claimPath(runId: string): string {
+    return path.join(this.runsDirectory(), `${safeRunId(runId)}.claim`);
   }
 }
 

@@ -53,6 +53,25 @@ describe("FileRunSnapshotStore", () => {
 
     await expect(store.load(snapshot.runId)).rejects.toThrow(/not found/i);
   });
+
+  test("claims a snapshot once and keeps a later replacement when the claim is released", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileRunSnapshotStore(workspaceRoot);
+    const original = pendingSnapshot();
+    const replacement = {
+      ...original,
+      round: original.round + 1,
+      pendingAction: { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push second" } },
+    };
+    await store.save(original);
+
+    await expect(store.claim(original.runId)).resolves.toEqual(original);
+    await expect(store.claim(original.runId)).rejects.toThrow(/claimed/i);
+    await store.save(replacement);
+    await store.releaseClaim(original.runId);
+
+    await expect(store.load(original.runId)).resolves.toEqual(replacement);
+  });
 });
 
 async function makeWorkspace(): Promise<string> {

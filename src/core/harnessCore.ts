@@ -74,10 +74,13 @@ export class HarnessCore {
 
   async approvePendingAction(runId: string): Promise<RunResult> {
     let active: ActiveRun | undefined;
+    let claimHeld = false;
     try {
+      const snapshot = await this.dependencies.snapshots.claim(runId);
+      claimHeld = true;
       await this.dependencies.approvals.markApproved(runId);
-      const snapshot = await this.dependencies.snapshots.load(runId);
       this.dependencies.feedback.restore(snapshot.retryState);
+      this.restoreProviderState(snapshot);
       active = activeFromSnapshot(snapshot);
 
       const toolResult = await this.dependencies.tools.dispatch(snapshot.pendingAction, this.dependencies.config);
@@ -96,12 +99,13 @@ export class HarnessCore {
       const result = progress.kind === "stop"
         ? await this.stop(active, "no_progress", finalFeedback)
         : await this.continueRun(active);
-      await this.dependencies.snapshots.delete(runId);
+      await this.dependencies.snapshots.releaseClaim(runId);
+      claimHeld = false;
       return result;
     } catch (error) {
-      if (active !== undefined) {
+      if (claimHeld) {
         try {
-          await this.dependencies.snapshots.delete(runId);
+          await this.dependencies.snapshots.releaseClaim(runId);
         } catch {
           // Preserve the original continuation failure.
         }
@@ -173,8 +177,18 @@ export class HarnessCore {
       if (governance.kind === "deny") {
         const feedback = this.dependencies.feedback.classify({ action, governanceDecision: governance });
         active.context.push(feedbackMessage(feedback));
-        this.dependencies.feedback.recordProgress(feedback.fingerprint);
-        await this.appendTrace(active, { round: active.round, decision, governanceDecision: governance, feedbackResult: feedback });
+        const progress = this.dependencies.feedback.recordProgress(feedback.fingerprint);
+        const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(action, { kind: "no_progress" }) : feedback;
+        await this.appendTrace(active, {
+          round: active.round,
+          decision,
+          governanceDecision: governance,
+          feedbackResult: finalFeedback,
+          ...(progress.kind === "stop" ? { stopReason: "no_progress" as const } : {}),
+        });
+        if (progress.kind === "stop") {
+          return this.result(active, "stopped", "no_progress", finalFeedback.summary);
+        }
         continue;
       }
 
@@ -216,6 +230,7 @@ export class HarnessCore {
       retryState: this.dependencies.feedback.snapshot(),
       traceId: active.traceId,
       providerConfigRef: this.providerConfigRef(),
+      providerState: this.providerState(),
     };
     await this.dependencies.approvals.saveApproval(governance.approvalRequest);
     await this.dependencies.snapshots.save(snapshot);
@@ -306,6 +321,20 @@ export class HarnessCore {
 
   private providerConfigRef(): string {
     return this.dependencies.config.llm.provider;
+  }
+
+  private providerState(): unknown {
+    return this.dependencies.llm.snapshotState?.();
+  }
+
+  private restoreProviderState(snapshot: PendingRunSnapshot): void {
+    if (snapshot.providerState === undefined) {
+      return;
+    }
+    if (this.dependencies.llm.restoreState === undefined) {
+      throw new Error(`LLM provider ${snapshot.providerConfigRef} cannot restore persisted state.`);
+    }
+    this.dependencies.llm.restoreState(snapshot.providerState);
   }
 }
 
