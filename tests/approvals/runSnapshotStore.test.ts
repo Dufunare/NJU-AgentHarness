@@ -47,6 +47,23 @@ describe("FileApprovalStore", () => {
 
     await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "pending", request });
   });
+
+  test("redacts configured secret values without hiding non-secret credential references", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileApprovalStore(workspaceRoot, ["raw-provider-secret"]);
+    const request: ApprovalRequest = {
+      runId: "run-secret-approval",
+      approvalId: "approval-secret",
+      action: { type: "call_tool", tool: "run_command", args: { command: "echo raw-provider-secret" } },
+      reason: "Approval needs raw-provider-secret but credentialRef is safe metadata.",
+    };
+
+    await store.saveApproval(request);
+
+    const stored = await readFile(path.join(workspaceRoot, ".harness", "approvals", "run-secret-approval.json"), "utf8");
+    expect(stored).not.toContain("raw-provider-secret");
+    expect(stored).toContain("[REDACTED]");
+  });
 });
 
 describe("FileRunSnapshotStore", () => {
@@ -102,6 +119,27 @@ describe("FileRunSnapshotStore", () => {
     await store.acquireClaim(snapshot.runId);
     await expect(store.consume(snapshot.runId, snapshot.approvalId)).resolves.toEqual(snapshot);
     await store.releaseClaim(snapshot.runId);
+  });
+
+  test("redacts configured secret values while preserving credentialRef runtime identity", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileRunSnapshotStore(workspaceRoot, ["raw-provider-secret"]);
+    const snapshot: PendingRunSnapshot = {
+      ...pendingSnapshot(),
+      pendingAction: { type: "call_tool", tool: "run_command", args: { command: "echo raw-provider-secret" } },
+      runtimeConfigIdentity: {
+        ...pendingSnapshot().runtimeConfigIdentity,
+        llm: { provider: "openai_compatible", baseUrl: "https://llm.example/v1", model: "test-model", credentialRef: "OPENAI_API_KEY", timeoutMs: 1000 },
+      },
+    };
+
+    await store.save(snapshot);
+
+    const storedText = await readFile(path.join(workspaceRoot, ".harness", "runs", "run-snapshot.json"), "utf8");
+    const loaded = await store.load(snapshot.runId);
+    expect(storedText).not.toContain("raw-provider-secret");
+    expect(storedText).toContain("[REDACTED]");
+    expect(loaded.runtimeConfigIdentity.llm).toMatchObject({ credentialRef: "OPENAI_API_KEY" });
   });
 });
 

@@ -227,7 +227,7 @@ async function createRealCore(config: HarnessConfig, credentials: CliCredentials
   return new HarnessCore({
     config, llm, tools: createToolRegistry(), governance: createGovernanceEngine({ workspaceRoot: config.workspaceRoot, requireApprovalCommands: config.approvalPolicy.requireApprovalCommands }),
     feedback: createFeedbackEngine({ noProgressThreshold: config.feedbackRetryPolicy.noProgressThreshold }), memory: new JsonMemoryStore(config.memory.path, secrets),
-    trace: new JsonTraceStore(config.trace.path, secrets), approvals: new FileApprovalStore(config.workspaceRoot), snapshots: new FileRunSnapshotStore(config.workspaceRoot, secrets),
+    trace: new JsonTraceStore(config.trace.path, secrets), approvals: new FileApprovalStore(config.workspaceRoot, secrets), snapshots: new FileRunSnapshotStore(config.workspaceRoot, secrets),
   });
 }
 

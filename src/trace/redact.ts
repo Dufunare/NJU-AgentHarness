@@ -1,5 +1,5 @@
 const REDACTED = "[REDACTED]";
-const secretFieldPattern = /(?:api[_-]?key|token|secret|password|credential|authorization)/i;
+const secretFieldPattern = /(?:api[_-]?key|token|secret|password|authorization)/i;
 
 export function redactSecrets(value: unknown, secrets: readonly string[]): unknown {
   const configuredSecrets = [...secrets].filter((secret) => secret.length > 0).sort((left, right) => right.length - left.length);
