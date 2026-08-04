@@ -930,4 +930,9 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts` passed with 18 tests; `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests; `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts` passed with 8 tests.
 - Scoped review fix commit:
   - `5ed0d2e416d741882fb5f6fbae232b251d7b1496` (`fix: prevent partial pending approval persistence`).
+- Full-suite stability fix:
+  - Observed `npm.cmd run ci:offline` fail once after focused tests passed because the slow jsdom WebUI project could not start a worker before timeout and one web server health check starved under full-suite load.
+  - RED: `npm.cmd test -- tests/ci/ci.test.ts` failed until `vitest.config.ts` explicitly set `maxWorkers: 1`.
+  - Fix: keep `fileParallelism: false` and add `maxWorkers: 1` so the offline suite runs deterministically with a single Vitest worker across local and CI environments.
+  - Verification: `npm.cmd test -- tests/ci/ci.test.ts` passed with 3 tests; `npm.cmd run typecheck` passed; `npm.cmd run ci:offline` passed with 212 tests and 1 skipped.
 - Manual/user modifications observed: none.
