@@ -542,3 +542,28 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check e53ca8e4dd894d41c2baac50a2ff95defef5de81..HEAD`: exit 0.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed during Task 9: none.
+
+## 2026-08-04 - INTEGRATION-005 - Final Branch Review Fixes
+
+- Final branch reviewer: `Arendt` (`019fca99-14cb-7ba3-956c-dbf922e7735c`) found three Important issues:
+  - Cross-process approval recovery did not preserve `ScriptedMockLLM` provider cursor state when restarted from the same full script.
+  - Approval snapshot handling could execute a pending action more than once and could delete a replacement snapshot for a later approval.
+  - Repeated governance denials ignored no-progress stop decisions.
+- Final fix implementer: `Beauvoir` (`019fcaa1-d44f-7590-9ff8-73466351b2c2`).
+- First final fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412` (`fix: harden approval recovery and no-progress handling`).
+- First final fix verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/llm/scriptedMock.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 22 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 121 passed and 1 skipped.
+  - `git diff --check 5a600df..HEAD`: exit 0.
+- Scoped re-reviewer: `Heisenberg` (`019fcaac-d89f-7ca3-9c7e-e5c4c96d6750`) reported the original three findings addressed, accepted the documented hard-crash after claim as a V0 at-most-once tradeoff, and found one new Important issue: stale approval retries could execute a later pending action under the same `runId`.
+- Targeted follow-up fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0` (`fix: bind approval claims to pending generation`).
+- Targeted fix verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 20 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 124 passed and 1 skipped.
+  - `git diff --check 8ac71bcf01dbafd0c0104d412f74c3b626081412..HEAD`: exit 0.
+- Final scoped re-review by `Heisenberg` reported the stale-approval P1 addressed and no new Critical or Important breakage.
+- Residual note: crash-after-claim recovery is intentionally non-automatic in V0 to preserve at-most-once semantics; explicit operator recovery belongs to later delivery/documentation work.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: final review findings were provided by subagents; no direct file edits by the human were observed.

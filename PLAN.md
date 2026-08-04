@@ -649,6 +649,10 @@ Task 9 completion commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81`.
 
 Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40`. Fixes cover module-anchored mock script resolution with an external-CWD regression test.
 
+Integration final review fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412`. Fixes cover ScriptedMockLLM provider-state persistence across approval recovery, exclusive snapshot claims, replacement snapshot preservation, and repeated governance-denial no-progress termination.
+
+Integration targeted re-review fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0`. Fixes cover approval-generation binding so stale approval retries cannot execute later pending actions.
+
 ## Task 10: Experimental OpenAI-Compatible Provider
 
 **Files:** create `src/llm/openaiCompatible.ts`, `tests/provider/openaiCompatible.test.ts`.
