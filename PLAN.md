@@ -840,15 +840,21 @@ Task 15 review fix commit: `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`. Fixes key
 
 **Interfaces:** Docker image builds from source and starts Web service on `$PORT`; Render uses mock-only mode.
 
-- [ ] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
-- [ ] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
-- [ ] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
-- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
-- [ ] Implement Dockerfile using Node 22 Linux x64 image.
-- [ ] Implement `render.yaml` for a single-instance mock-only Web service.
-- [ ] Document Render deployment steps and the final README URL replacement requirement.
-- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
-- [ ] Commit: `chore: add docker render path`.
+- [x] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
+- [x] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
+- [x] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
+- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
+- [x] Implement Dockerfile using Node 22 Linux x64 image.
+- [x] Implement `render.yaml` for a single-instance mock-only Web service.
+- [x] Document Render deployment steps and the final README URL replacement requirement.
+- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
+- [x] Commit: `chore: add docker render path`.
+
+Task 16 commit: `9e4a5be73de15c42329730bfede6dcca98810905`. Adds Docker source build, Render mock-only service config, deterministic packaging tests, smoke script, and README deployment instructions.
+
+Task 16 review fix commit: `bb73fc4fed7a70be96c5c693e67b536b264d2ec9`. Adds restrictive `.dockerignore` coverage for host dependencies, local secrets, runtime state, trace/build/artifact output, VCS metadata, and local tooling caches; hardens `scripts/docker-smoke.sh` with bounded `/healthz` readiness and exact HTTP 200 verification.
+
+Task 16 review: clean after scoped re-review. Remaining non-blocking note: `.dockerignore` can later expand uncommon credential bundle extensions, but current V0 secret/runtime/build exclusion requirements are met.
 
 ## Task 17: Dual CI, README, Evidence, and Final Delivery Gate
 

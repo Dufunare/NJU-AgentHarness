@@ -809,3 +809,29 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `066c1890e69c80dbac938f443a1729b1e2af1cc1` (`chore: add windows binary packaging`).
   - `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb` (`test: verify keytar packaging asset`).
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 16 - Docker and Render Public Demo Path
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `9e163b77d1f4f5e1aa18a382c6d77cab3f8053f5`.
+- Implementer: `Pauli` (`019fcc3a-1a51-70c2-8c66-7576f61bd261`).
+- Scope: Task 16 only, covering Docker source build, Web service startup on `$PORT`, `MOCK_ONLY=true`, `render.yaml` public-demo service configuration, Docker smoke script, and README Docker/Render instructions.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/packaging/docker.test.ts` failed before Docker/Render packaging files existed.
+  - GREEN: packaging tests passed after adding Dockerfile, Render config, smoke script, and README deployment guidance.
+- Task reviewer: `Ptolemy` (`019fcc52-aa61-7db1-aedb-b5678fd7e4b8`) found one Important issue: Docker `COPY . .` had no `.dockerignore`, so local secrets, host dependencies, runtime traces/state, and build artifacts could be copied into the image. Reviewer also noted a Minor smoke-script improvement for exact `/healthz` 200 and bounded readiness.
+- Fix round 1:
+  - Added `.dockerignore` exclusions for `.git`, host `node_modules`, `.env*`, credential stores, key/certificate files, runtime `.harness` state, trace/build/artifact output, and local tooling caches.
+  - Hardened `scripts/docker-smoke.sh` with a bounded 30-attempt readiness loop and exact HTTP 200 `/healthz` check before exercising the predefined demo API.
+- Scoped re-reviewer: `Euler` (`019fcc5f-03ae-7f23-ae2d-b3472262afd9`) found no Critical or Important findings and confirmed both previous findings fixed.
+- Verification:
+  - `npm.cmd test -- tests/packaging/docker.test.ts`: exit 0, 4 passed.
+  - Focused Web suite: exit 0, 18 passed.
+  - `npm.cmd run build`: exit 0.
+  - `npm.cmd run typecheck`: exit 0.
+  - Docker build/run smoke was not executed locally because Docker/POSIX `sh` was unavailable in this environment; the smoke path is covered by deterministic packaging tests and remains a Task 17 final delivery verification item.
+- Commits:
+  - `9e4a5be73de15c42329730bfede6dcca98810905` (`chore: add docker render path`).
+  - `bb73fc4fed7a70be96c5c693e67b536b264d2ec9` (`chore: harden docker demo packaging`).
+- Accepted note: `.dockerignore` may later add uncommon credential bundle extensions such as `.p12` or `.pfx`; this is not required for V0.
+- Manual/user modifications observed: none.
