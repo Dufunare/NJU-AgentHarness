@@ -885,7 +885,7 @@ git commit -m "docs: record final delivery evidence"
 
 Task 17 commit: `fae9940939c24ce5c2c04837bd4c180d9fd7fce8`. Adds dual CI configs, deterministic demo script, README delivery sections, final evidence placeholders, reflection skeleton, CI/docs tests, and a CI stability setting for full-suite Vitest.
 
-Task 17 review fix commit: pending. Adds RED coverage and workflow checks for Windows binary smoke exit codes, plus GitLab Docker-in-Docker connection variables and README smoke exit expectations.
+Task 17 review fix commit: `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8`. Adds RED coverage and workflow checks for Windows binary smoke exit codes, plus GitLab Docker-in-Docker connection variables and README smoke exit expectations.
 
 Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
 

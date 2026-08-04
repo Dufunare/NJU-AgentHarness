@@ -867,4 +867,5 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Focused verification: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests; `git diff --check` passed with only CRLF warnings.
 - Commits:
   - `fae9940939c24ce5c2c04837bd4c180d9fd7fce8` (`docs: add ci evidence and final delivery gate`).
+  - `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8` (`fix: harden delivery ci smoke checks`).
 - Manual/user modifications observed: none.
