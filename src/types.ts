@@ -206,7 +206,22 @@ export type PendingRunSnapshot = {
   retryState: RetryState;
   traceId: string;
   providerConfigRef: string;
+  runtimeConfigIdentity: RuntimeConfigIdentity;
   providerState?: unknown;
+};
+
+export type RuntimeConfigIdentity = {
+  workspaceRoot: string;
+  enabledTools: ToolName[];
+  testCommand: string;
+  commandTimeoutMs: number;
+  maxRounds: number;
+  wallClockBudgetMs: number;
+  outputLimits: HarnessConfig["outputLimits"];
+  approvalPolicy: HarnessConfig["approvalPolicy"];
+  llm:
+    | { provider: "scripted_mock"; mockScriptPath: string }
+    | { provider: "openai_compatible"; baseUrl: string; model: string; timeoutMs: number };
 };
 
 export type MemoryCheckpoint = {
@@ -254,6 +269,7 @@ export interface TraceStore {
 
 export interface ApprovalStore {
   saveApproval(request: ApprovalRequest): Promise<void>;
+  loadApproval(runId: string): Promise<{ status: "pending" | "approved" | "rejected"; request: ApprovalRequest }>;
   markApproved(runId: string, approvalId: string): Promise<void>;
   markRejected(runId: string, approvalId: string): Promise<void>;
 }
@@ -261,7 +277,8 @@ export interface ApprovalStore {
 export interface RunSnapshotStore {
   save(snapshot: PendingRunSnapshot): Promise<void>;
   load(runId: string): Promise<PendingRunSnapshot>;
-  claim(runId: string, approvalId: string): Promise<PendingRunSnapshot>;
+  acquireClaim(runId: string): Promise<void>;
+  consume(runId: string, approvalId: string): Promise<PendingRunSnapshot>;
   releaseClaim(runId: string): Promise<void>;
   delete(runId: string): Promise<void>;
 }

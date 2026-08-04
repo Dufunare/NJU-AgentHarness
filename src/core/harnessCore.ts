@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
+import path from "node:path";
 
 import { buildContext } from "./context.js";
 import { buildSensorReport } from "../feedback/processSensor.js";
@@ -50,6 +52,23 @@ type ActiveRun = {
 type TraceEntryInput = Omit<import("../types.js").TraceEntry, "timestamp">;
 type GuardStopReason = "no_progress" | "max_rounds" | "wall_clock_budget_exceeded";
 
+export class ApprovalRequestError extends Error {
+  constructor(
+    readonly code:
+      | "approval_conflict"
+      | "approval_stale"
+      | "approval_not_pending"
+      | "approval_runtime_mismatch"
+      | "approval_provider_restore_failed"
+      | "approval_store_unavailable"
+      | "approval_snapshot_unavailable",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApprovalRequestError";
+  }
+}
+
 export class HarnessCore {
   constructor(private readonly dependencies: HarnessCoreDependencies) {}
 
@@ -64,6 +83,7 @@ export class HarnessCore {
     };
 
     try {
+      this.dependencies.feedback.restore({ repeatCount: 0 });
       const memory = await this.dependencies.memory.loadContext();
       active.context = buildContext(this.dependencies.config, memory, goal);
       return await this.continueRun(active);
@@ -76,18 +96,33 @@ export class HarnessCore {
     let active: ActiveRun | undefined;
     let claimHeld = false;
     try {
-      const snapshot = await this.dependencies.snapshots.claim(runId, approvalId);
+      await this.acquireApprovalClaim(runId);
       claimHeld = true;
-      await this.dependencies.approvals.markApproved(runId, approvalId);
+      const snapshot = await this.dependencies.snapshots.load(runId);
+      await this.validatePendingApproval(snapshot, approvalId);
+      this.validateRuntimeIdentity(snapshot);
       this.dependencies.feedback.restore(snapshot.retryState);
-      this.restoreProviderState(snapshot);
-      active = activeFromSnapshot(snapshot);
+      try {
+        this.restoreProviderState(snapshot);
+      } catch (error) {
+        throw new ApprovalRequestError("approval_provider_restore_failed", error instanceof Error ? error.message : "Provider state restore failed.");
+      }
+      let consumed: PendingRunSnapshot;
+      try {
+        consumed = await this.dependencies.snapshots.consume(runId, approvalId);
+      } catch (error) {
+        throw new ApprovalRequestError(
+          "approval_snapshot_unavailable",
+          error instanceof Error ? error.message : `Run snapshot could not be consumed: ${runId}.`,
+        );
+      }
+      active = activeFromSnapshot(consumed);
 
-      const toolResult = await this.dependencies.tools.dispatch(snapshot.pendingAction, this.dependencies.config);
-      const feedback = this.classifyToolFeedback(snapshot.pendingAction, toolResult);
+      const toolResult = await this.dependencies.tools.dispatch(consumed.pendingAction, this.dependencies.config);
+      const feedback = this.classifyToolFeedback(consumed.pendingAction, toolResult);
       active.context.push(toolMessage(toolResult), feedbackMessage(feedback));
       const progress = this.dependencies.feedback.recordProgress(feedback.fingerprint);
-      const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(snapshot.pendingAction, { kind: "no_progress" }) : feedback;
+      const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(consumed.pendingAction, { kind: "no_progress" }) : feedback;
       await this.appendTrace(active, {
         round: active.round,
         toolResult,
@@ -95,9 +130,10 @@ export class HarnessCore {
         approvalState: "approved",
         ...(progress.kind === "stop" ? { stopReason: "no_progress" as const } : {}),
       });
+      await this.markApprovalApproved(runId, approvalId);
 
       const result = progress.kind === "stop"
-        ? await this.stop(active, "no_progress", finalFeedback)
+        ? this.result(active, "stopped", "no_progress", finalFeedback.summary)
         : await this.continueRun(active);
       await this.dependencies.snapshots.releaseClaim(runId);
       claimHeld = false;
@@ -110,6 +146,9 @@ export class HarnessCore {
           // Preserve the original continuation failure.
         }
       }
+      if (error instanceof ApprovalRequestError) {
+        throw error;
+      }
       return this.fatal(active ?? inactiveRun(runId), error);
     }
   }
@@ -118,18 +157,22 @@ export class HarnessCore {
     let active: ActiveRun | undefined;
     let claimHeld = false;
     try {
-      const snapshot = await this.dependencies.snapshots.claim(runId, approvalId);
+      await this.acquireApprovalClaim(runId);
       claimHeld = true;
-      await this.dependencies.approvals.markRejected(runId, approvalId);
+      const snapshot = await this.dependencies.snapshots.load(runId);
+      await this.validatePendingApproval(snapshot, approvalId);
+      this.validateRuntimeIdentity(snapshot);
       active = activeFromSnapshot(snapshot);
       const feedback = this.classifyTerminalFeedback(snapshot.pendingAction, { kind: "approval_rejected" });
       active.context.push(feedbackMessage(feedback));
+      await this.consumeSnapshotForApproval(runId, approvalId);
       await this.appendTrace(active, {
         round: active.round,
         feedbackResult: feedback,
         approvalState: "rejected",
         stopReason: "rejected",
       });
+      await this.markApprovalRejected(runId, approvalId);
       await this.dependencies.snapshots.releaseClaim(runId);
       claimHeld = false;
       return this.result(active, "stopped", "rejected", "Approval was rejected.");
@@ -140,6 +183,9 @@ export class HarnessCore {
         } catch {
           // Preserve the original rejection failure.
         }
+      }
+      if (error instanceof ApprovalRequestError) {
+        throw error;
       }
       return this.fatal(active ?? inactiveRun(runId), error);
     }
@@ -243,6 +289,7 @@ export class HarnessCore {
       retryState: this.dependencies.feedback.snapshot(),
       traceId: active.traceId,
       providerConfigRef: this.providerConfigRef(),
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(this.dependencies.config),
       providerState: this.providerState(),
     };
     await this.dependencies.approvals.saveApproval(approvalRequest);
@@ -338,6 +385,28 @@ export class HarnessCore {
     return this.dependencies.config.llm.provider;
   }
 
+  static runtimeConfigIdentity(config: HarnessConfig): import("../types.js").RuntimeConfigIdentity {
+    const workspaceRoot = canonicalIdentityPath(config.workspaceRoot);
+    return {
+      workspaceRoot,
+      enabledTools: [...config.enabledTools],
+      testCommand: config.testCommand,
+      commandTimeoutMs: config.commandTimeoutMs,
+      maxRounds: config.maxRounds,
+      wallClockBudgetMs: config.wallClockBudgetMs,
+      outputLimits: { ...config.outputLimits },
+      approvalPolicy: { requireApprovalCommands: [...config.approvalPolicy.requireApprovalCommands] },
+      llm: config.llm.provider === "scripted_mock"
+        ? { provider: "scripted_mock", mockScriptPath: canonicalIdentityPath(resolveIdentityPath(workspaceRoot, config.llm.mockScriptPath)) }
+        : {
+            provider: "openai_compatible",
+            baseUrl: config.llm.baseUrl,
+            model: config.llm.model,
+            timeoutMs: config.llm.timeoutMs,
+          },
+    };
+  }
+
   private providerState(): unknown {
     return this.dependencies.llm.snapshotState?.();
   }
@@ -350,6 +419,70 @@ export class HarnessCore {
       throw new Error(`LLM provider ${snapshot.providerConfigRef} cannot restore persisted state.`);
     }
     this.dependencies.llm.restoreState(snapshot.providerState);
+  }
+
+  private async acquireApprovalClaim(runId: string): Promise<void> {
+    try {
+      await this.dependencies.snapshots.acquireClaim(runId);
+    } catch (error) {
+      throw new ApprovalRequestError("approval_conflict", error instanceof Error ? error.message : `Run snapshot already claimed: ${runId}`);
+    }
+  }
+
+  private async validatePendingApproval(snapshot: PendingRunSnapshot, approvalId: string): Promise<void> {
+    if (snapshot.approvalId !== approvalId) {
+      throw new ApprovalRequestError("approval_stale", `Run snapshot approval generation mismatch: ${snapshot.runId}`);
+    }
+
+    let stored: Awaited<ReturnType<ApprovalStore["loadApproval"]>>;
+    try {
+      stored = await this.dependencies.approvals.loadApproval(snapshot.runId);
+    } catch (error) {
+      throw new ApprovalRequestError(
+        "approval_store_unavailable",
+        error instanceof Error ? error.message : `Approval record unavailable for run ${snapshot.runId}.`,
+      );
+    }
+    if (stored.request.approvalId !== approvalId) {
+      throw new ApprovalRequestError("approval_stale", `Approval generation mismatch for run ${snapshot.runId}.`);
+    }
+    if (stored.status !== "pending") {
+      throw new ApprovalRequestError("approval_not_pending", `Approval is not pending for run ${snapshot.runId}.`);
+    }
+  }
+
+  private validateRuntimeIdentity(snapshot: PendingRunSnapshot): void {
+    const current = HarnessCore.runtimeConfigIdentity(this.dependencies.config);
+    if (JSON.stringify(snapshot.runtimeConfigIdentity) !== JSON.stringify(current)) {
+      throw new ApprovalRequestError("approval_runtime_mismatch", `Runtime config identity mismatch for run ${snapshot.runId}.`);
+    }
+  }
+
+  private async consumeSnapshotForApproval(runId: string, approvalId: string): Promise<PendingRunSnapshot> {
+    try {
+      return await this.dependencies.snapshots.consume(runId, approvalId);
+    } catch (error) {
+      throw new ApprovalRequestError(
+        "approval_snapshot_unavailable",
+        error instanceof Error ? error.message : `Run snapshot could not be consumed: ${runId}.`,
+      );
+    }
+  }
+
+  private async markApprovalApproved(runId: string, approvalId: string): Promise<void> {
+    try {
+      await this.dependencies.approvals.markApproved(runId, approvalId);
+    } catch {
+      // Trace is the authoritative continuation evidence after snapshot consume.
+    }
+  }
+
+  private async markApprovalRejected(runId: string, approvalId: string): Promise<void> {
+    try {
+      await this.dependencies.approvals.markRejected(runId, approvalId);
+    } catch {
+      // Trace is the authoritative terminal evidence after snapshot consume.
+    }
   }
 }
 
@@ -366,6 +499,15 @@ function activeFromSnapshot(snapshot: PendingRunSnapshot): ActiveRun {
 
 function inactiveRun(runId: string): ActiveRun {
   return { runId, traceId: randomUUID(), goal: "", round: 0, startedAt: Date.now(), context: [] };
+}
+
+function canonicalIdentityPath(targetPath: string): string {
+  const absolutePath = path.resolve(targetPath);
+  return existsSync(absolutePath) ? realpathSync(absolutePath) : absolutePath;
+}
+
+function resolveIdentityPath(workspaceRoot: string, targetPath: string): string {
+  return path.isAbsolute(targetPath) ? targetPath : path.join(workspaceRoot, targetPath);
 }
 
 function toolMessage(toolResult: ToolResult): ContextMessage {

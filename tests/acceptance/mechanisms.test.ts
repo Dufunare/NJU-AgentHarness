@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { runApprovalDemo, runDemoScenario } from "../../src/demos/scenarios.js";
+import { startDemoSession, runDemoScenario } from "../../src/demos/scenarios.js";
 
 describe("deterministic mechanism demos", () => {
   test("loads mock scripts when invoked from outside the repository cwd", async () => {
@@ -74,29 +74,44 @@ describe("deterministic mechanism demos", () => {
   });
 
   test("approval-flow waits for approval and can resume the pending harmless command", async () => {
-    const pending = await runDemoScenario("approval-flow");
-    const approved = await runApprovalDemo("approve");
+    const session = await startDemoSession("approval-flow");
+    try {
+      const pending = await session.start();
+      const pendingTrace = await session.readTrace(pending.runId);
 
-    expect(pending.runResult).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
-    expect(pending.traceEntries.at(-1)).toMatchObject({ approvalState: "pending" });
-    expect(pending.traceEntries.at(-1)?.toolResult).toBeUndefined();
-    expect(approved.waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
-    expect(approved.runResult).toMatchObject({ status: "completed", stopReason: "completed", rounds: 2 });
-    expect(approved.traceEntries).toContainEqual(
-      expect.objectContaining({ approvalState: "approved", toolResult: expect.objectContaining({ tool: "run_command", status: "success" }) }),
-    );
+      const approved = await session.approve(pending.runId, pending.approvalId!);
+      const approvedTrace = await session.readTrace(pending.runId);
+
+      expect(pending).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", approvalId: expect.any(String) });
+      expect(pendingTrace.at(-1)).toMatchObject({ approvalState: "pending" });
+      expect(pendingTrace.at(-1)?.toolResult).toBeUndefined();
+      expect(approved).toMatchObject({ runId: pending.runId, traceId: pending.traceId, status: "completed", stopReason: "completed", rounds: 2 });
+      expect(approvedTrace).toContainEqual(
+        expect.objectContaining({ approvalState: "approved", toolResult: expect.objectContaining({ tool: "run_command", status: "success" }) }),
+      );
+    } finally {
+      await session.dispose();
+    }
   });
 
   test("approval-flow can reject a pending action without running it", async () => {
-    const rejected = await runApprovalDemo("reject");
+    const session = await startDemoSession("approval-flow");
+    try {
+      const pending = await session.start();
 
-    expect(rejected.waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval" });
-    expect(rejected.runResult).toMatchObject({ status: "stopped", stopReason: "rejected", rounds: 1 });
-    expect(rejected.traceEntries.at(-1)).toMatchObject({
-      approvalState: "rejected",
-      feedbackResult: { classification: "approval_rejected" },
-      stopReason: "rejected",
-    });
-    expect(rejected.traceEntries.at(-1)?.toolResult).toBeUndefined();
+      const rejected = await session.reject(pending.runId, pending.approvalId!);
+      const traceEntries = await session.readTrace(pending.runId);
+
+      expect(pending).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", approvalId: expect.any(String) });
+      expect(rejected).toMatchObject({ runId: pending.runId, traceId: pending.traceId, status: "stopped", stopReason: "rejected", rounds: 1 });
+      expect(traceEntries.at(-1)).toMatchObject({
+        approvalState: "rejected",
+        feedbackResult: { classification: "approval_rejected" },
+        stopReason: "rejected",
+      });
+      expect(traceEntries.at(-1)?.toolResult).toBeUndefined();
+    } finally {
+      await session.dispose();
+    }
   });
 });

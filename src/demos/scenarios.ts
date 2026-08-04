@@ -7,23 +7,13 @@ import { fileURLToPath } from "node:url";
 import { FileApprovalStore } from "../approvals/approvalStore.js";
 import { FileRunSnapshotStore } from "../approvals/runSnapshotStore.js";
 import { HarnessCore } from "../core/harnessCore.js";
-import { classifyFeedback } from "../feedback/classifier.js";
+import { createFeedbackEngine } from "../feedback/engine.js";
 import { createGovernanceEngine } from "../governance/governance.js";
 import { ScriptedMockLLM, type ScriptedMockStep } from "../llm/scriptedMock.js";
 import { JsonMemoryStore } from "../memory/memoryStore.js";
 import { createToolRegistry } from "../tools/toolRegistry.js";
 import { JsonTraceStore } from "../trace/traceStore.js";
-import type {
-  FeedbackEngine,
-  FeedbackInput,
-  FeedbackResult,
-  HarnessConfig,
-  NoProgressDecision,
-  RetryState,
-  RunResult,
-  ToolRegistry,
-  TraceEntry,
-} from "../types.js";
+import type { HarnessConfig, RunResult, ToolRegistry, TraceEntry } from "../types.js";
 
 export type DemoScenarioName = "guardrail-block" | "feedback-correction" | "no-progress" | "approval-flow";
 
@@ -47,6 +37,15 @@ type DemoScenarioDefinition = {
 type DemoEnvironment = {
   core: HarnessCore;
   trace: JsonTraceStore;
+  workspaceRoot: string;
+};
+
+export type DemoSession = {
+  start(): Promise<RunResult>;
+  readTrace(runId: string): Promise<TraceEntry[]>;
+  approve(runId: string, approvalId: string): Promise<RunResult>;
+  reject(runId: string, approvalId: string): Promise<RunResult>;
+  dispose(): Promise<void>;
 };
 
 const correctionTestCommand = `node -e "const fs=require('node:fs'); const content=fs.existsSync('src/corrected.ts') ? fs.readFileSync('src/corrected.ts','utf8') : ''; if (content === 'export const corrected = true;\\n') { console.log('PASS correction'); } else { console.error('FAIL corrected.ts'); process.exit(1); }"`;
@@ -87,17 +86,22 @@ const scenarios: Record<DemoScenarioName, DemoScenarioDefinition> = {
 };
 
 export async function runDemoScenario(name: DemoScenarioName): Promise<DemoScenarioResult> {
-  const definition = scenarios[name];
-  return withDemoEnvironment(definition, async ({ core, trace }) => {
-    const runResult = await core.run(definition.goal);
-    return { runResult, traceEntries: await trace.read(runResult.runId) };
-  });
+  if (name === "approval-flow") {
+    throw new Error("approval-flow requires startDemoSession() so the pending run can be approved, rejected, and disposed.");
+  }
+  const session = await startDemoSession(name);
+  try {
+    const runResult = await session.start();
+    return { runResult, traceEntries: await session.readTrace(runResult.runId) };
+  } finally {
+    await session.dispose();
+  }
 }
 
 export async function runApprovalDemo(resolution: "approve" | "reject"): Promise<ApprovalDemoResult> {
-  const definition = scenarios["approval-flow"];
-  return withDemoEnvironment(definition, async ({ core, trace }) => {
-    const waiting = await core.run(definition.goal);
+  const session = await startDemoSession("approval-flow");
+  try {
+    const waiting = await session.start();
     if (waiting.stopReason !== "waiting_for_approval") {
       throw new Error("Approval demo did not reach the pending state.");
     }
@@ -106,37 +110,70 @@ export async function runApprovalDemo(resolution: "approve" | "reject"): Promise
     }
 
     const runResult = resolution === "approve"
-      ? await core.approvePendingAction(waiting.runId, waiting.approvalId)
-      : await core.rejectPendingAction(waiting.runId, waiting.approvalId);
-    return { waiting, runResult, traceEntries: await trace.read(waiting.runId) };
-  });
+      ? await session.approve(waiting.runId, waiting.approvalId)
+      : await session.reject(waiting.runId, waiting.approvalId);
+    return { waiting, runResult, traceEntries: await session.readTrace(waiting.runId) };
+  } finally {
+    await session.dispose();
+  }
 }
 
-async function withDemoEnvironment<T>(definition: DemoScenarioDefinition, run: (environment: DemoEnvironment) => Promise<T>): Promise<T> {
-  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-demo-"));
-  try {
-    const scriptPath = path.join(mockScriptDirectory(), definition.mockScriptFile);
-    const script = JSON.parse(await readFile(scriptPath, "utf8")) as ScriptedMockStep[];
-    const config = demoConfig(workspaceRoot, scriptPath, definition);
-    const trace = new JsonTraceStore(config.trace.path);
-    const core = new HarnessCore({
-      config,
-      llm: new ScriptedMockLLM(script),
-      tools: createAllowlistedToolRegistry(definition.allowedCommands),
-      governance: createGovernanceEngine({
-        workspaceRoot,
-        requireApprovalCommands: definition.requireApprovalCommands,
-      }),
-      feedback: new DemoFeedbackEngine(config.feedbackRetryPolicy.noProgressThreshold),
-      memory: new JsonMemoryStore(config.memory.path),
-      trace,
-      approvals: new FileApprovalStore(workspaceRoot),
-      snapshots: new FileRunSnapshotStore(workspaceRoot),
-    });
-    return await run({ core, trace });
-  } finally {
-    await rm(workspaceRoot, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 });
+export async function startDemoSession(name: DemoScenarioName): Promise<DemoSession> {
+  const definition = scenarios[name];
+  const environment = await createDemoEnvironment(definition);
+  let disposed = false;
+
+  async function dispose(): Promise<void> {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    await rm(environment.workspaceRoot, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 });
   }
+
+  return {
+    async start() {
+      assertNotDisposed(disposed);
+      return environment.core.run(definition.goal);
+    },
+    async readTrace(runId) {
+      assertNotDisposed(disposed);
+      return environment.trace.read(runId);
+    },
+    async approve(runId, approvalId) {
+      assertNotDisposed(disposed);
+      return environment.core.approvePendingAction(runId, approvalId);
+    },
+    async reject(runId, approvalId) {
+      assertNotDisposed(disposed);
+      return environment.core.rejectPendingAction(runId, approvalId);
+    },
+    dispose,
+  };
+}
+
+async function createDemoEnvironment(definition: DemoScenarioDefinition): Promise<DemoEnvironment> {
+  const workspaceRoot = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-demo-"));
+  const scriptPath = path.join(mockScriptDirectory(), definition.mockScriptFile);
+  const script = JSON.parse(await readFile(scriptPath, "utf8")) as ScriptedMockStep[];
+  const config = demoConfig(workspaceRoot, scriptPath, definition);
+  const trace = new JsonTraceStore(config.trace.path);
+  const core = new HarnessCore({
+    config,
+    llm: new ScriptedMockLLM(script),
+    tools: createAllowlistedToolRegistry(definition.allowedCommands),
+    governance: createGovernanceEngine({
+      workspaceRoot,
+      requireApprovalCommands: definition.requireApprovalCommands,
+    }),
+    feedback: createFeedbackEngine({ noProgressThreshold: config.feedbackRetryPolicy.noProgressThreshold }),
+    memory: new JsonMemoryStore(config.memory.path),
+    trace,
+    approvals: new FileApprovalStore(workspaceRoot),
+    snapshots: new FileRunSnapshotStore(workspaceRoot),
+  });
+
+  return { core, trace, workspaceRoot };
 }
 
 function demoConfig(workspaceRoot: string, mockScriptPath: string, definition: DemoScenarioDefinition): HarnessConfig {
@@ -187,28 +224,8 @@ function mockScriptDirectory(): string {
   }
 }
 
-class DemoFeedbackEngine implements FeedbackEngine {
-  private state: RetryState = { repeatCount: 0 };
-
-  constructor(private readonly threshold: number) {}
-
-  classify(input: FeedbackInput): FeedbackResult {
-    return classifyFeedback(input);
-  }
-
-  recordProgress(fingerprint: string): NoProgressDecision {
-    const repeatCount = this.state.lastFingerprint === fingerprint ? this.state.repeatCount + 1 : 1;
-    this.state = { lastFingerprint: fingerprint, repeatCount };
-    return repeatCount >= this.threshold
-      ? { kind: "stop", classification: "no_progress", repeatCount }
-      : { kind: "continue", repeatCount };
-  }
-
-  snapshot(): RetryState {
-    return { ...this.state };
-  }
-
-  restore(state: RetryState): void {
-    this.state = { ...state };
+function assertNotDisposed(disposed: boolean): void {
+  if (disposed) {
+    throw new Error("Demo session has already been disposed.");
   }
 }

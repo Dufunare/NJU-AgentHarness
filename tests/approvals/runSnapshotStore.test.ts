@@ -65,7 +65,7 @@ describe("FileRunSnapshotStore", () => {
     await expect(store.load(snapshot.runId)).rejects.toThrow(/not found/i);
   });
 
-  test("claims a snapshot once and keeps a later replacement when the claim is released", async () => {
+  test("acquires a claim once and keeps a later replacement when the claim is released", async () => {
     const workspaceRoot = await makeWorkspace();
     const store = new FileRunSnapshotStore(workspaceRoot);
     const original = pendingSnapshot();
@@ -77,8 +77,11 @@ describe("FileRunSnapshotStore", () => {
     };
     await store.save(original);
 
-    await expect(store.claim(original.runId, original.approvalId)).resolves.toEqual(original);
-    await expect(store.claim(original.runId, original.approvalId)).rejects.toThrow(/claimed/i);
+    await expect(store.acquireClaim(original.runId)).resolves.toBeUndefined();
+    await expect(store.load(original.runId)).resolves.toEqual(original);
+    await expect(store.acquireClaim(original.runId)).rejects.toThrow(/claimed/i);
+    await expect(store.consume(original.runId, original.approvalId)).resolves.toEqual(original);
+    await expect(store.load(original.runId)).rejects.toThrow(/not found/i);
     await store.save(replacement);
     await store.releaseClaim(original.runId);
 
@@ -91,10 +94,13 @@ describe("FileRunSnapshotStore", () => {
     const snapshot = pendingSnapshot();
     await store.save(snapshot);
 
-    await expect(store.claim(snapshot.runId, "approval-stale")).rejects.toThrow(/generation mismatch/i);
+    await store.acquireClaim(snapshot.runId);
+    await expect(store.consume(snapshot.runId, "approval-stale")).rejects.toThrow(/generation mismatch/i);
 
     await expect(store.load(snapshot.runId)).resolves.toEqual(snapshot);
-    await expect(store.claim(snapshot.runId, snapshot.approvalId)).resolves.toEqual(snapshot);
+    await store.releaseClaim(snapshot.runId);
+    await store.acquireClaim(snapshot.runId);
+    await expect(store.consume(snapshot.runId, snapshot.approvalId)).resolves.toEqual(snapshot);
     await store.releaseClaim(snapshot.runId);
   });
 });
@@ -126,5 +132,16 @@ function pendingSnapshot(): PendingRunSnapshot {
     retryState: { lastFingerprint: "fingerprint", repeatCount: 1 },
     traceId: "trace-snapshot",
     providerConfigRef: "scripted-mock",
+    runtimeConfigIdentity: {
+      workspaceRoot: "C:/workspace",
+      enabledTools: ["read_file", "write_file", "run_command", "run_tests"],
+      testCommand: "npm.cmd test",
+      commandTimeoutMs: 5000,
+      maxRounds: 4,
+      wallClockBudgetMs: 30000,
+      outputLimits: { stdoutChars: 1000, stderrChars: 1000, fileContentChars: 1000 },
+      approvalPolicy: { requireApprovalCommands: ["git push"] },
+      llm: { provider: "scripted_mock", mockScriptPath: "script.json" },
+    },
   };
 }

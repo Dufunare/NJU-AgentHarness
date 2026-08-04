@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -8,6 +8,7 @@ import { FileRunSnapshotStore } from "../../src/approvals/runSnapshotStore.js";
 import { buildContext } from "../../src/core/context.js";
 import { HarnessCore } from "../../src/core/harnessCore.js";
 import { classifyFeedback } from "../../src/feedback/classifier.js";
+import { createFeedbackEngine } from "../../src/feedback/engine.js";
 import { ScriptedMockLLM } from "../../src/llm/scriptedMock.js";
 import type {
   Action,
@@ -25,8 +26,10 @@ import type {
   MemoryStore,
   NoProgressDecision,
   RetryState,
+  RunResult,
   RunSnapshotStore,
   RunState,
+  RunStopReason,
   ToolRegistry,
   ToolResult,
   TraceEntry,
@@ -161,6 +164,27 @@ describe("HarnessCore", () => {
     });
   });
 
+  test("isolates feedback retry state between sequential independent runs on one core", async () => {
+    const trace = new InMemoryTraceStore();
+    const tools = new FailingTools();
+    const core = createCore({
+      llm: new ContextDrivenLLM(commandOutput("npm.cmd test"), doneOutput("Handled feedback.")),
+      tools,
+      trace,
+      feedback: createFeedbackEngine({ noProgressThreshold: 2 }),
+      config: config({ feedbackRetryPolicy: { noProgressThreshold: 2 } }),
+    });
+
+    const first = await core.run("First independent run.");
+    const second = await core.run("Second independent run.");
+
+    expect(first).toMatchObject({ status: "completed", stopReason: "completed", rounds: 2 });
+    expect(second).toMatchObject({ status: "completed", stopReason: "completed", rounds: 2 });
+    expect(trace.entries(first.runId).find((entry) => entry.feedbackResult)?.feedbackResult).toMatchObject({ classification: "command_error" });
+    expect(trace.entries(second.runId).find((entry) => entry.feedbackResult)?.feedbackResult).toMatchObject({ classification: "command_error" });
+    expect(trace.entries(second.runId)).not.toContainEqual(expect.objectContaining({ stopReason: "no_progress" }));
+  });
+
   test("persists approval state then resumes the pending action once with the same run and trace", async () => {
     const root = await temporaryRoot();
     const approvals = new FileApprovalStore(root);
@@ -200,7 +224,7 @@ describe("HarnessCore", () => {
     await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
   });
 
-  test("claims a pending approval before dispatch so concurrent approval cannot execute it twice", async () => {
+  test("claims a pending approval before dispatch so concurrent approval cannot execute it twice without fatal trace pollution", async () => {
     const tools = new BlockingTools();
     const core = createCore({
       llm: new ScriptedMockLLM([
@@ -221,11 +245,12 @@ describe("HarnessCore", () => {
     await Promise.resolve();
     await Promise.resolve();
     tools.releaseDispatch();
-    const [firstResult, duplicateResult] = await Promise.all([firstApproval, duplicateApproval]);
+    const [firstResult, duplicateFailure] = await Promise.allSettled([firstApproval, duplicateApproval]);
 
-    expect(firstResult).toMatchObject({ status: "completed", stopReason: "completed" });
-    expect(duplicateResult).toMatchObject({ status: "failed", stopReason: "fatal_error" });
+    expect(firstResult).toMatchObject({ status: "fulfilled", value: expect.objectContaining({ status: "completed", stopReason: "completed" }) });
+    expect(duplicateFailure).toMatchObject({ status: "rejected", reason: expect.objectContaining({ code: "approval_conflict" }) });
     expect(tools.actions).toHaveLength(1);
+    expect(traceStopReasons(core, (firstResult as PromiseFulfilledResult<RunResult>).value.runId)).not.toContain("fatal_error");
   });
 
   test("preserves a replacement snapshot when continuation reaches another approval", async () => {
@@ -259,7 +284,7 @@ describe("HarnessCore", () => {
     expect(tools.actions).toHaveLength(1);
   });
 
-  test("does not let a stale approval generation execute a later pending action", async () => {
+  test("does not let a stale approval generation execute a later pending action or pollute the pending run", async () => {
     const runId = "stale-approval-retry";
     const approvalId = "approval-b";
     const snapshots = new InMemorySnapshotStore();
@@ -278,6 +303,7 @@ describe("HarnessCore", () => {
       retryState: { repeatCount: 1 },
       traceId: "trace-stale-approval-retry",
       providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: runtimeIdentity(),
     });
     const core = createCore({
       llm: new ScriptedMockLLM([{ respond: doneOutput("Should remain pending.") }]),
@@ -286,11 +312,250 @@ describe("HarnessCore", () => {
       tools,
     });
 
-    const result = await core.approvePendingAction(runId, "approval-a");
+    await expect(core.approvePendingAction(runId, "approval-a")).rejects.toMatchObject({ code: "approval_stale" });
 
-    expect(result).toMatchObject({ status: "failed", stopReason: "fatal_error" });
     expect(tools.actions).toEqual([]);
     await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
+  });
+
+  test.each([
+    ["workspace root", { workspaceRoot: "D:/different-workspace" }],
+    ["mock script", { llm: { provider: "scripted_mock" as const, mockScriptPath: "other-script.json" } }],
+    ["test command", { testCommand: "npm.cmd run other-test" }],
+    ["enabled tools", { enabledTools: ["run_command" as const] }],
+  ])("rejects approval resume before execution when runtime identity changes: %s", async (_name, override) => {
+    const runId = `runtime-${String(_name).replace(/\s/g, "-")}`;
+    const approvalId = `${runId}-approval`;
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new InMemoryApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const tools = new RecordingTools();
+    const originalConfig = config({ workspaceRoot: "D:/workspace", llm: { provider: "scripted_mock", mockScriptPath: "script.json" } });
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Resume with matching runtime.",
+      round: 1,
+      context: [{ role: "user", content: "Resume with matching runtime." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: `${runId}-trace`,
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(originalConfig),
+    });
+    const resumed = createCore({
+      config: config({ ...override }),
+      approvals,
+      snapshots,
+      tools,
+    });
+
+    await expect(resumed.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_runtime_mismatch" });
+
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending" });
+  });
+
+  test("preserves snapshot and pending approval when provider state restore fails before consume", async () => {
+    const runId = "provider-restore-failure";
+    const approvalId = "provider-restore-failure-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new InMemoryApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const tools = new RecordingTools();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Restore provider.",
+      round: 1,
+      context: [{ role: "user", content: "Restore provider." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "provider-restore-failure-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(config()),
+      providerState: { cursor: 99 },
+    });
+    const llm: LLMProvider = {
+      next: async () => doneOutput("unreachable"),
+      restoreState() {
+        throw new Error("restore failed");
+      },
+    };
+    const core = createCore({ llm, approvals, snapshots, tools });
+
+    await expect(core.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_provider_restore_failed" });
+
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, providerState: { cursor: 99 } });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending" });
+  });
+
+  test("preserves snapshot and pending approval when approval store validation fails before consume", async () => {
+    const runId = "approval-store-failure";
+    const approvalId = "approval-store-failure-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const snapshots = new InMemorySnapshotStore();
+    const tools = new RecordingTools();
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Validate approval.",
+      round: 1,
+      context: [{ role: "user", content: "Validate approval." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "approval-store-failure-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(config()),
+    });
+    const core = createCore({ approvals: new FailingApprovalStore(), snapshots, tools });
+
+    await expect(core.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_store_unavailable" });
+
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+  });
+
+  test("does not pollute the run when approval status persistence fails after approved dispatch", async () => {
+    const runId = "approval-update-failure";
+    const approvalId = "approval-update-failure-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new ApproveFailingApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Validate approval update.",
+      round: 1,
+      context: [{ role: "user", content: "Validate approval update." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "approval-update-failure-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: runtimeIdentity(),
+    });
+    const core = createCore({ approvals, snapshots, trace, tools });
+
+    const result = await core.approvePendingAction(runId, approvalId);
+
+    expect(result).toMatchObject({ runId, traceId: "approval-update-failure-trace", status: "completed", stopReason: "completed" });
+    expect(tools.actions).toEqual([pendingAction]);
+    await expect(snapshots.load(runId)).rejects.toThrow(/not found/i);
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
+    expect(trace.entries(runId)).not.toContainEqual(expect.objectContaining({ stopReason: "fatal_error" }));
+  });
+
+  test("rolls approval status back to pending when snapshot consume fails before dispatch", async () => {
+    const runId = "snapshot-consume-failure";
+    const approvalId = "snapshot-consume-failure-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new StatefulApprovalStore();
+    const snapshots = new ConsumeFailingSnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Consume safely.",
+      round: 1,
+      context: [{ role: "user", content: "Consume safely." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "snapshot-consume-failure-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: runtimeIdentity(),
+    });
+    const core = createCore({ approvals, snapshots, trace, tools });
+
+    await expect(core.approvePendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_snapshot_unavailable" });
+
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
+    expect(trace.entries(runId)).toEqual([]);
+  });
+
+  test("keeps rejection pending when snapshot consume fails before terminal trace", async () => {
+    const runId = "reject-consume-failure";
+    const approvalId = "reject-consume-failure-approval";
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new StatefulApprovalStore();
+    const snapshots = new ConsumeFailingSnapshotStore();
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Reject safely.",
+      round: 1,
+      context: [{ role: "user", content: "Reject safely." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 1 },
+      traceId: "reject-consume-failure-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: runtimeIdentity(),
+    });
+    const core = createCore({ approvals, snapshots, trace, tools });
+
+    await expect(core.rejectPendingAction(runId, approvalId)).rejects.toMatchObject({ code: "approval_snapshot_unavailable" });
+
+    expect(tools.actions).toEqual([]);
+    await expect(snapshots.load(runId)).resolves.toMatchObject({ approvalId, pendingAction });
+    expect(await approvals.loadApproval(runId)).toMatchObject({ status: "pending", request: { approvalId } });
+    expect(trace.entries(runId)).toEqual([]);
+  });
+
+  test("writes one approved terminal trace when approved action triggers no-progress", async () => {
+    const runId = "approved-no-progress";
+    const approvalId = "approved-no-progress-approval";
+    const trace = new InMemoryTraceStore();
+    const feedback = new TestFeedbackEngine(1);
+    const pendingAction = { type: "call_tool" as const, tool: "run_command" as const, args: { command: "git push" } };
+    const approvals = new InMemoryApprovalStore();
+    const snapshots = new InMemorySnapshotStore();
+    await approvals.saveApproval({ runId, approvalId, action: pendingAction, reason: "Approval." });
+    await snapshots.save({
+      runId,
+      approvalId,
+      goal: "Approve once.",
+      round: 1,
+      context: [{ role: "user", content: "Approve once." }],
+      pendingAction,
+      elapsedMs: 10,
+      retryState: { repeatCount: 0 },
+      traceId: "approved-no-progress-trace",
+      providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(config()),
+    });
+    const core = createCore({ approvals, snapshots, trace, feedback });
+
+    const result = await core.approvePendingAction(runId, approvalId);
+
+    const approvedEntries = trace.entries(runId).filter((entry) => entry.approvalState === "approved");
+    expect(result).toMatchObject({ status: "stopped", stopReason: "no_progress" });
+    expect(approvedEntries).toHaveLength(1);
+    expect(approvedEntries[0]).toMatchObject({
+      approvalState: "approved",
+      feedbackResult: { classification: "no_progress" },
+      stopReason: "no_progress",
+    });
+    expect(trace.entries(runId).filter((entry) => entry.stopReason === "no_progress")).toHaveLength(1);
   });
 
   test("records rejected approval feedback, deletes the snapshot, and stops as rejected", async () => {
@@ -378,6 +643,7 @@ describe("HarnessCore", () => {
       retryState,
       traceId: "trace-resume-budget",
       providerConfigRef: "scripted_mock",
+      runtimeConfigIdentity: runtimeIdentity(config({ wallClockBudgetMs: 100 })),
     });
     const core = createCore({
       config: config({ wallClockBudgetMs: 100 }),
@@ -405,6 +671,48 @@ describe("HarnessCore", () => {
     expect(result).toMatchObject({ status: "stopped", stopReason: "wall_clock_budget_exceeded", rounds: 0 });
     expect(result).toHaveProperty("finalMessage");
     expect(llm.next).not.toHaveBeenCalled();
+  });
+
+  test("canonicalizes runtime identity paths for symlinked workspaces and mock scripts", async () => {
+    const tempRoot = await temporaryRoot();
+    const realWorkspace = path.join(tempRoot, "real-workspace");
+    const linkedWorkspace = path.join(tempRoot, "linked-workspace");
+    await mkdir(path.join(realWorkspace, "examples"), { recursive: true });
+    await writeFile(path.join(realWorkspace, "examples", "script.json"), "[]\n", "utf8");
+    try {
+      await symlink(realWorkspace, linkedWorkspace, "junction");
+    } catch {
+      return;
+    }
+
+    const identity = HarnessCore.runtimeConfigIdentity(
+      config({
+        workspaceRoot: linkedWorkspace,
+        llm: { provider: "scripted_mock", mockScriptPath: path.join(linkedWorkspace, "examples", "script.json") },
+        memory: { path: path.join(linkedWorkspace, ".harness", "memory.json") },
+        trace: { path: path.join(linkedWorkspace, ".harness", "traces") },
+      }),
+    );
+
+    expect(identity.workspaceRoot).toBe(realWorkspace);
+    expect(identity.llm).toEqual({ provider: "scripted_mock", mockScriptPath: path.join(realWorkspace, "examples", "script.json") });
+  });
+
+  test("resolves relative runtime identity mock script paths from the workspace root", async () => {
+    const tempRoot = await temporaryRoot();
+    await mkdir(path.join(tempRoot, "scripts"), { recursive: true });
+    await writeFile(path.join(tempRoot, "scripts", "mock.json"), "[]\n", "utf8");
+
+    const identity = HarnessCore.runtimeConfigIdentity(
+      config({
+        workspaceRoot: tempRoot,
+        llm: { provider: "scripted_mock", mockScriptPath: "scripts/mock.json" },
+        memory: { path: path.join(tempRoot, ".harness", "memory.json") },
+        trace: { path: path.join(tempRoot, ".harness", "traces") },
+      }),
+    );
+
+    expect(identity.llm).toEqual({ provider: "scripted_mock", mockScriptPath: path.join(tempRoot, "scripts", "mock.json") });
   });
 });
 
@@ -452,6 +760,10 @@ function config(overrides: Partial<HarnessConfig> = {}): HarnessConfig {
   };
 }
 
+function runtimeIdentity(configValue: HarnessConfig = config()): ReturnType<typeof HarnessCore.runtimeConfigIdentity> {
+  return HarnessCore.runtimeConfigIdentity(configValue);
+}
+
 function toolOutput(tool: "run_tests"): { message: string; action: Action; raw: object } {
   return { message: "run tests", action: { type: "call_tool", tool, args: {} }, raw: { source: "test" } };
 }
@@ -491,6 +803,13 @@ class RecordingTools implements ToolRegistry {
   }
 }
 
+class FailingTools extends RecordingTools {
+  override async dispatch(action: Extract<Action, { type: "call_tool" }>): Promise<ToolResult> {
+    this.actions.push(action);
+    return { tool: action.tool, status: "failure", stdout: "", stderr: "same failure", exitCode: 1, durationMs: 1 };
+  }
+}
+
 class BlockingTools extends RecordingTools {
   private signalDispatchStarted!: () => void;
   private continueDispatch!: () => void;
@@ -510,6 +829,17 @@ class BlockingTools extends RecordingTools {
 
   releaseDispatch(): void {
     this.continueDispatch();
+  }
+}
+
+class ContextDrivenLLM implements LLMProvider {
+  constructor(
+    private readonly initial: { message: string; action: unknown; raw: object },
+    private readonly afterFeedback: { message: string; action: unknown; raw: object },
+  ) {}
+
+  async next(input: { context: ContextMessage[] }): Promise<{ message: string; action: unknown; raw: object }> {
+    return input.context.some((message) => message.role === "feedback") ? this.afterFeedback : this.initial;
   }
 }
 
@@ -594,10 +924,85 @@ class InMemoryApprovalStore implements ApprovalStore {
     this.assertGeneration(runId, approvalId);
   }
 
+  async loadApproval(runId: string): Promise<{ status: "pending"; request: ApprovalRequest }> {
+    const request = this.requests.get(runId);
+    if (!request) {
+      throw new Error(`Approval not found: ${runId}`);
+    }
+    return { status: "pending", request };
+  }
+
   private assertGeneration(runId: string, approvalId: string): void {
     if (this.requests.get(runId)?.approvalId !== approvalId) {
       throw new Error(`Approval generation mismatch for run ${runId}.`);
     }
+  }
+}
+
+class FailingApprovalStore implements ApprovalStore {
+  async saveApproval(): Promise<void> {}
+
+  async markApproved(): Promise<void> {
+    throw Object.assign(new Error("Approval store unavailable."), { code: "approval_store_unavailable" });
+  }
+
+  async markRejected(): Promise<void> {
+    throw Object.assign(new Error("Approval store unavailable."), { code: "approval_store_unavailable" });
+  }
+
+  async loadApproval(): Promise<never> {
+    throw Object.assign(new Error("Approval store unavailable."), { code: "approval_store_unavailable" });
+  }
+}
+
+class ApproveFailingApprovalStore implements ApprovalStore {
+  private request: ApprovalRequest | undefined;
+
+  async saveApproval(request: ApprovalRequest): Promise<void> {
+    this.request = request;
+  }
+
+  async loadApproval(runId: string): Promise<{ status: "pending"; request: ApprovalRequest }> {
+    if (this.request?.runId !== runId) {
+      throw new Error(`Approval not found: ${runId}`);
+    }
+    return { status: "pending", request: this.request };
+  }
+
+  async markApproved(): Promise<void> {
+    throw Object.assign(new Error("Approval store unavailable."), { code: "approval_store_unavailable" });
+  }
+
+  async markRejected(): Promise<void> {}
+}
+
+class StatefulApprovalStore implements ApprovalStore {
+  private stored: { status: "pending" | "approved" | "rejected"; request: ApprovalRequest } | undefined;
+
+  async saveApproval(request: ApprovalRequest): Promise<void> {
+    this.stored = { status: "pending", request };
+  }
+
+  async loadApproval(runId: string): Promise<{ status: "pending" | "approved" | "rejected"; request: ApprovalRequest }> {
+    if (this.stored?.request.runId !== runId) {
+      throw new Error(`Approval not found: ${runId}`);
+    }
+    return this.stored;
+  }
+
+  async markApproved(runId: string, approvalId: string): Promise<void> {
+    this.update(runId, approvalId, "approved");
+  }
+
+  async markRejected(runId: string, approvalId: string): Promise<void> {
+    this.update(runId, approvalId, "rejected");
+  }
+
+  private update(runId: string, approvalId: string, status: "pending" | "approved" | "rejected"): void {
+    if (this.stored?.request.runId !== runId || this.stored.request.approvalId !== approvalId) {
+      throw new Error(`Approval generation mismatch for run ${runId}.`);
+    }
+    this.stored = { ...this.stored, status };
   }
 }
 
@@ -617,22 +1022,20 @@ class InMemorySnapshotStore implements RunSnapshotStore {
     return snapshot;
   }
 
-  async claim(runId: string, approvalId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
+  async acquireClaim(runId: string): Promise<void> {
     if (this.claims.has(runId)) {
       throw new Error(`Run snapshot already claimed: ${runId}`);
     }
     this.claims.add(runId);
-    try {
-      const snapshot = await this.load(runId);
-      if (snapshot.approvalId !== approvalId) {
-        throw new Error(`Run snapshot approval generation mismatch: ${runId}`);
-      }
-      this.snapshots.delete(runId);
-      return snapshot;
-    } catch (error) {
-      this.claims.delete(runId);
-      throw error;
+  }
+
+  async consume(runId: string, approvalId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
+    const snapshot = await this.load(runId);
+    if (snapshot.approvalId !== approvalId) {
+      throw new Error(`Run snapshot approval generation mismatch: ${runId}`);
     }
+    this.snapshots.delete(runId);
+    return snapshot;
   }
 
   async releaseClaim(runId: string): Promise<void> {
@@ -644,8 +1047,19 @@ class InMemorySnapshotStore implements RunSnapshotStore {
   }
 }
 
+class ConsumeFailingSnapshotStore extends InMemorySnapshotStore {
+  override async consume(): Promise<import("../../src/types.js").PendingRunSnapshot> {
+    throw new Error("Snapshot consume failed.");
+  }
+}
+
 async function temporaryRoot(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-core-"));
   tempRoots.push(root);
   return root;
+}
+
+function traceStopReasons(core: HarnessCore, runId: string): RunStopReason[] {
+  const dependencies = (core as unknown as { dependencies: { trace: InMemoryTraceStore } }).dependencies;
+  return dependencies.trace.entries(runId).flatMap((entry) => entry.stopReason === undefined ? [] : [entry.stopReason]);
 }

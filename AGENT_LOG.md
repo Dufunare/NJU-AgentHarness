@@ -567,3 +567,43 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Residual note: crash-after-claim recovery is intentionally non-automatic in V0 to preserve at-most-once semantics; explicit operator recovery belongs to later delivery/documentation work.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed: final review findings were provided by subagents; no direct file edits by the human were observed.
+
+## 2026-08-04 - REVIEWFIX-004 - PR #4 External Review Fixes
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human instruction: keep PR #4 open and fix external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
+- PR #4 expected pre-fix head: `ccf9af6a490a9045b743fa1421408a745ef56256`.
+- Important findings fixed:
+  - Independent sequential `HarnessCore.run()` calls now reset feedback retry/no-progress state, while approval resume restores the pending run's persisted retry state.
+  - Approval snapshots now include a no-secret runtime config identity, and approval resume validates it before snapshot consume or tool execution.
+  - Approval continuation separates claim, load, validation, provider restore, consume, dispatch or rejection trace, post-consume status persistence, continuation, and release; pre-consume request errors preserve snapshot and pending approval state.
+  - Duplicate, stale, runtime-mismatched, approval-store-unavailable, and provider-restore-failed approval requests are request-level errors and do not append `fatal_error` to the authoritative run trace.
+  - Approval demo flow now uses `startDemoSession()` so pending approval runs can be approved or rejected after the start call returns; one-shot demo helpers reject pending approval scenarios.
+  - Public approval API contract is `(runId, approvalId)` across Core, SPEC, PLAN, and future CLI/Web tasks; CLI/Web must use `RunResult.approvalId`, not private approval-store files.
+  - Approved action no-progress writes one terminal approved trace entry containing `approvalState`, `feedbackResult`, and `stopReason`.
+- Scoped reviewer: first attempt `Confucius` failed due model capacity and produced no review evidence.
+- Scoped reviewer: `Darwin` (`019fcb08-f4ed-7232-97e7-7adcdc3d73aa`) found two additional Important issues: approval-store failure after consume could corrupt run state, and runtime identity used non-canonical paths when `HarnessCore` was composed directly.
+- Scoped reviewer: `Ohm` (`019fcb11-dd0f-7703-8157-d9c2f23580b8`) found one additional Important issue: approval status update before snapshot consume still left a broken pending run when snapshot consume failed.
+- Scoped reviewer: `Pasteur` (`019fcb17-e473-7520-8fbd-91b1aa86bf6b`) found two additional Important issues in the rollback variant, so the design was simplified to keep approval status pending until after snapshot consume.
+- Scoped reviewer: `Franklin` (`019fcb1e-0dee-7e51-aa18-ddc16eebbd6d`) found one additional Important issue: relative scripted mock paths in runtime identity were resolved from process CWD instead of the canonical workspace root.
+- Final scoped reviewer: `Hegel` (`019fcb24-1fbd-7710-a370-e96f055fcf77`) reported no Critical or Important findings and confirmed the PR #4 review fixes, docs, and test counts are consistent.
+- Follow-up fixes:
+  - Approval status persistence now happens after snapshot consume and run trace recording; persistence failure does not create a duplicate fatal terminal trace for the original run.
+  - Snapshot consume failure is normalized as `approval_snapshot_unavailable`, preserves the pending approval state and snapshot, does not execute the action, and does not write fatal trace.
+  - Runtime identity canonicalizes existing workspace and scripted mock paths with `realpathSync`; missing paths fall back to absolute lexical paths.
+  - Relative scripted mock paths in runtime identity resolve from the canonical workspace root for direct `HarnessCore` composition.
+- V0 tradeoff: hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+- Review-fix TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts tests/acceptance/mechanisms.test.ts tests/feedback/engine.test.ts` failed before `src/feedback/engine.ts` and `startDemoSession()` existed.
+  - Scoped-review RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed for approval status update failure after consume and symlinked runtime identity canonicalization.
+  - Final GREEN: requested verification commands exited 0.
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 27 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
+  - `npm.cmd run ci:offline`: exit 0, 139 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0 with CRLF warnings only.
+- PR #4 external review fix commit: pending.
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
