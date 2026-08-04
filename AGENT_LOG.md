@@ -889,8 +889,38 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `FileApprovalStore` now redacts configured secret values, and field-name redaction no longer treats `credentialRef` metadata as a secret field.
   - Focused verification: `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts tests/cli/cli.test.ts tests/trace/trace.test.ts tests/provider/openaiCompatible.test.ts tests/memory/memory.test.ts` passed with 40 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
 - Final review fix commit:
-  - `f7dea6e31e6ff7ec92284518119d856d85eab996` (`fix: redact real provider secrets in cli traces`).
-  - `52c2433206a65cf2aac768ad5d12e81950226c0e` (`fix: redact provider secrets from runtime stores`).
-  - `df6e6003a0f52222b2c4663151cdf4f538d3a170` (`fix: redact provider secrets from cli output`).
-  - `dbf55e787430d5f67cc880fa64747167610a4356` (`fix: redact approval records without breaking identity`).
+  - `f7dea6ef2c60d95291490352da15a15b5c299248` (`fix: redact real provider secrets in cli traces`).
+  - `52c2433952ce995dbb7ad76684c5031087e1bf8d` (`fix: redact provider secrets from runtime stores`).
+  - `df6e60099e9fa16385b3065015141137a090eb3c` (`fix: redact provider secrets from cli output`).
+  - `dbf55e71d9d0d834694c85c64e2247ea700ab34f` (`fix: redact approval records without breaking identity`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Delivery Pre-PR Review Fix
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `ea143945c98fdd5e140939afead3640a1d2a331b`.
+- Scope: final pre-PR review-fix loop only.
+- SHA correction:
+  - Verified `f7dea6e` as `f7dea6ef2c60d95291490352da15a15b5c299248`.
+  - Verified `52c2433` as `52c2433952ce995dbb7ad76684c5031087e1bf8d`.
+  - Verified `df6e600` as `df6e60099e9fa16385b3065015141137a090eb3c`.
+  - Verified `dbf55e7` as `dbf55e71d9d0d834694c85c64e2247ea700ab34f`.
+- TDD evidence:
+  - RED provider test proved timeout did not pass or abort an `AbortSignal`.
+  - RED CLI/default transport test proved a non-JSON HTTP 500 was misclassified as transport failure.
+  - RED CLI tests proved secret-bearing pending executable state was being persisted as a redacted command and ordinary real-provider approval resume still needed explicit protection.
+- Fixes:
+  - `OpenAICompatibleRequest` now carries `signal`; each provider call owns an `AbortController`, and timeout aborts the in-flight transport.
+  - Default fetch transport forwards `signal`, reads body text safely, tolerates non-JSON error bodies, and preserves HTTP status classification.
+  - Pending approval state containing configured provider secret values fails closed before approval/snapshot persistence; V0 does not persist or execute `[REDACTED]` replacement actions.
+  - Non-secret `credentialRef` remains available as runtime identity metadata.
+- Focused verification:
+  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 18 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 8 passed.
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
+  - `npm.cmd test -- tests/trace/trace.test.ts tests/memory/memory.test.ts`: exit 0, 10 passed.
+  - `npm.cmd run typecheck`: exit 0.
+- Implementation fix commit:
+  - `f66325439eeb6e72a574c6b23c6713a07ad28831` (`fix: harden provider timeout and pending secret safety`).
 - Manual/user modifications observed: none.

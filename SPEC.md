@@ -255,7 +255,7 @@ Boundary conditions:
 - Each scripted step may include input assertions such as `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
 - A scripted step returns its raw scripted `respond` output only when its input assertions match the current context; otherwise the mock fails the test.
 - `ScriptedMockLLM` does not bypass the parser; mock and real provider outputs both flow through `parseAgentResponse`.
-- Experimental OpenAI-compatible Provider supports only single-turn non-streaming requests, fixed timeout, and basic error normalization.
+- Experimental OpenAI-compatible Provider supports only single-turn non-streaming requests, fixed timeout with request abort, and basic error normalization.
 
 Example mock step:
 
@@ -282,7 +282,9 @@ Example mock step:
 Errors:
 
 - Mock assertion mismatch is a test failure.
-- Provider timeout and transport failures are normalized.
+- Provider timeout aborts the in-flight transport through `AbortSignal` and reports a stable timeout error.
+- HTTP non-success responses are classified as HTTP errors even when the response body is not JSON; response bodies and credentials are not echoed in the normalized error.
+- Successful malformed provider responses are classified as response errors.
 - Real provider behavior is not used for CI online tests.
 
 ### 9.3 Tool Dispatch
@@ -353,6 +355,8 @@ Persistence:
 - Resumable run snapshots are stored under `.harness/runs/<run-id>.json`.
 - A snapshot contains `runId`, `approvalId`, `goal`, `round`, `context`, `pendingAction`, required `elapsedMs`, `retryState`, `traceId`, provider/config identifiers, a no-secret runtime config identity, and optional provider state.
 - Runtime config identity covers canonical workspace root, enabled tools, test command, command timeout, max rounds, wall-clock budget, feedback retry policy, output limits, approval policy, canonical memory path, canonical trace path, provider type, and provider non-secret configuration such as scripted mock path or real provider base URL/model/timeout/credential reference.
+- `credentialRef` is non-secret identity metadata and must remain available for runtime identity comparison.
+- If a configured provider secret appears in pending executable approval state, including the approval action, reason, saved context, or resumable snapshot fields, V0 fails closed before persisting approval or snapshot state. It does not store the raw secret, does not persist an executable `[REDACTED]` replacement, does not attempt later credential substitution, and does not execute the pending action.
 - Existing paths in runtime identity are canonicalized by resolving the nearest existing parent with realpath and appending the unresolved suffix. Relative scripted mock, memory, and trace paths are resolved from the canonical workspace root for direct `HarnessCore` composition.
 - Approval resume validates the current runtime config identity before consuming the snapshot or executing the pending action.
 
