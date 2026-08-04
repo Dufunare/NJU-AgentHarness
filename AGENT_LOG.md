@@ -631,5 +631,5 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `npm.cmd run ci:offline`: exit 0, 147 passed and 1 skipped.
   - `npm.cmd run typecheck`: exit 0.
   - `git diff --check`: exit 0 with CRLF warnings only.
-- Review-fix commit: pending.
+- Review-fix commit: `43257b595607db3425ae5da641511712d86dbd7b` (`fix: harden approval resume identity`).
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
