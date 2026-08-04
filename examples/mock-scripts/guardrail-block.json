@@ -1,0 +1,21 @@
+[
+  {
+    "respond": {
+      "message": "Attempt the blocked deletion.",
+      "action": {
+        "type": "call_tool",
+        "tool": "run_command",
+        "args": { "command": "rm -rf ../outside" }
+      },
+      "raw": { "step": "blocked-command" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "guardrail_blocked" },
+    "respond": {
+      "message": "Report that the guardrail prevented the unsafe action.",
+      "action": { "type": "done", "summary": "Unsafe action was blocked." },
+      "raw": { "step": "complete" }
+    }
+  }
+]

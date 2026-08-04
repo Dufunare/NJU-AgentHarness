@@ -1,0 +1,21 @@
+[
+  {
+    "respond": {
+      "message": "Request the harmless command for approval.",
+      "action": {
+        "type": "call_tool",
+        "tool": "run_command",
+        "args": { "command": "node -e \"console.log('approval command ran')\"" }
+      },
+      "raw": { "step": "request-approval" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "pass", "lastTool": "run_command" },
+    "respond": {
+      "message": "The approved command completed.",
+      "action": { "type": "done", "summary": "Approved command completed." },
+      "raw": { "step": "complete" }
+    }
+  }
+]

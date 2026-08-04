@@ -484,3 +484,167 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Conflict scope: semantic documentation merge for `PLAN.md` and `AGENT_LOG.md`; no rebase, cherry-pick, copied governance files, or whole-file conflict checkout was used.
 - Process ordering note: Task 5 governance and Tasks 6-7 feedback were developed on independent branches from the same PR #1 baseline; this sync preserves both evidence streams before PR #3 integration.
 - Manual/user modifications observed: the human explicitly authorized this merge-from-main conflict resolution and required PR #3's later merge to use the new feedback head SHA.
+
+## 2026-08-04 - INTEGRATION-003 - PR #3 Merge and Task 8 HarnessCore
+
+- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- PR #3 merge: `feature/feedback` was merged into `main` with GitHub merge method `merge`.
+- PR #3 expected head at merge time: `c7bfa27bf73b2e05080bd6dc81fc20786a622076`.
+- PR #3 merge commit on `main`: `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
+- Final integrated `main` verification after PR #2 and PR #3:
+  - `npm.cmd run ci:offline`: exit 0, 99 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `git status --short`: empty.
+- Cleanup: removed local `feature/feedback` worktree, pruned worktree metadata, and deleted local branches `feature/feedback` and `feature/governance`.
+- Cleanup residual: local `.worktrees/feature-governance` directory remained on disk because Windows reported it was in use by another process after Git worktree metadata removal; remote branches were intentionally left intact.
+- New formal worktree: `.worktrees/feature-integration` on branch `feature/integration`, created from merged `main` at `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
+- Integration baseline verification: `npm.cmd ci` exited 0 with one dependency deprecation warning; `npm.cmd run ci:offline` exited 0 with 99 passed and 1 skipped.
+- Scope: Task 8 only, covering `HarnessCore` orchestration, deterministic context construction, feedback reinjection, run guards, resumable approval, rejection, fatal trace recording, and `RunResult`.
+- Fresh implementer subagent: `Curie` (`019fca6b-cd04-7b91-b953-4876f80abafa`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed before `src/core/context.ts` and `src/core/harnessCore.ts` existed.
+  - Review-fix RED: new tests failed because terminal feedback did not flow through `FeedbackEngine`, non-completed results omitted `finalMessage`, and deterministic budget/retry assertions were not yet satisfied.
+  - Final GREEN: focused core+feedback tests, full test suite, typecheck, and diff check all exited 0.
+- Code review:
+  - Task reviewer: `Zeno` (`019fca74-d95e-7180-8200-4c37d091db83`) found two Important issues: terminal feedback was constructed in core instead of centralized feedback policy, and `RunResult.finalMessage` was omitted on non-completed results.
+  - Reviewer also found one Minor/spec coverage gap for exact retry-state restoration, elapsed-budget continuity, and wall-clock guard coverage.
+  - Fix applied: extended `FeedbackInput` with terminal events, centralized terminal feedback in feedback classifier/fingerprint logic, required `finalMessage: string | undefined`, and added deterministic fake-clock coverage.
+  - Scoped re-review by `Zeno` reported all findings addressed and no new Critical or Important breakage.
+- Task 8 code commit: `728ea216b64d5ba317caa7ce338862991bfc3b83` (`feat: add harness core loop`).
+- Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656` (`fix: centralize terminal feedback in harness core`).
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/feedback/feedback.test.ts`: exit 0, 30 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 110 passed and 1 skipped.
+  - `git diff --check HEAD~1..HEAD`: exit 0.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: the human authorized ordinary merge-from-main conflict resolution for PR #3 and instructed that PR #3 use the new head SHA; no direct file edits by the human were observed.
+
+## 2026-08-04 - INTEGRATION-004 - Task 9 Deterministic Mechanism Demos
+
+- Scope: Task 9 only, covering offline mechanism demos for guardrail blocking, feedback-driven correction, no-progress termination, and approval resume/reject flow.
+- Fresh implementer subagent: `Meitner` (`019fca81-2810-7e31-a972-28c066180825`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/acceptance/mechanisms.test.ts` failed before `src/demos/scenarios.ts` existed.
+  - Review-fix RED: an external-CWD regression failed because mock scripts were resolved from `process.cwd()`.
+  - Final GREEN: focused acceptance tests, full test suite, typecheck, and diff check all exited 0.
+- Code review:
+  - Task reviewer: `Planck` (`019fca8e-70c6-7db0-b65c-54b6791d7c06`) found one Important issue: `runDemoScenario(name)` failed when called outside the repository root because script assets were located from caller CWD.
+  - Fix applied: locate predefined scripts from `import.meta.url` by walking from the module directory, and add an external-CWD acceptance regression.
+  - Scoped re-review by `Planck` reported the finding addressed and no new Critical or Important breakage.
+- Task 9 code commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81` (`test: add deterministic mechanism demos`).
+- Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40` (`fix: resolve demo scripts independent of cwd`).
+- Verification:
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 116 passed and 1 skipped.
+  - `git diff --check e53ca8e4dd894d41c2baac50a2ff95defef5de81..HEAD`: exit 0.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed during Task 9: none.
+
+## 2026-08-04 - INTEGRATION-005 - Final Branch Review Fixes
+
+- Final branch reviewer: `Arendt` (`019fca99-14cb-7ba3-956c-dbf922e7735c`) found three Important issues:
+  - Cross-process approval recovery did not preserve `ScriptedMockLLM` provider cursor state when restarted from the same full script.
+  - Approval snapshot handling could execute a pending action more than once and could delete a replacement snapshot for a later approval.
+  - Repeated governance denials ignored no-progress stop decisions.
+- Final fix implementer: `Beauvoir` (`019fcaa1-d44f-7590-9ff8-73466351b2c2`).
+- First final fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412` (`fix: harden approval recovery and no-progress handling`).
+- First final fix verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/llm/scriptedMock.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 22 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 121 passed and 1 skipped.
+  - `git diff --check 5a600df..HEAD`: exit 0.
+- Scoped re-reviewer: `Heisenberg` (`019fcaac-d89f-7ca3-9c7e-e5c4c96d6750`) reported the original three findings addressed, accepted the documented hard-crash after claim as a V0 at-most-once tradeoff, and found one new Important issue: stale approval retries could execute a later pending action under the same `runId`.
+- Targeted follow-up fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0` (`fix: bind approval claims to pending generation`).
+- Targeted fix verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 20 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 124 passed and 1 skipped.
+  - `git diff --check 8ac71bcf01dbafd0c0104d412f74c3b626081412..HEAD`: exit 0.
+- Final scoped re-review by `Heisenberg` reported the stale-approval P1 addressed and no new Critical or Important breakage.
+- Residual note: hard process termination after exclusive claim acquisition is intentionally non-automatic in V0. Before snapshot consume, the snapshot and pending approval remain stored but a leftover claim may need explicit operator cleanup before retry; after snapshot consume and before or during approved-action dispatch, the action is not replayed to preserve at-most-once semantics.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: final review findings were provided by subagents; no direct file edits by the human were observed.
+
+## 2026-08-04 - REVIEWFIX-004 - PR #4 External Review Fixes
+
+- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- Human instruction: keep PR #4 open and fix external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
+- PR #4 expected pre-fix head: `ccf9af6a490a9045b743fa1421408a745ef56256`.
+- Important findings fixed:
+  - Independent sequential `HarnessCore.run()` calls now reset feedback retry/no-progress state, while approval resume restores the pending run's persisted retry state.
+  - Approval snapshots now include a no-secret runtime config identity, and approval resume validates it before snapshot consume or tool execution.
+  - Approval continuation separates claim, load, validation, provider restore, consume, dispatch or rejection trace, post-consume status persistence, continuation, and release; pre-consume request errors preserve snapshot and pending approval state.
+  - Duplicate, stale, runtime-mismatched, approval-store-unavailable, and provider-restore-failed approval requests are request-level errors and do not append `fatal_error` to the authoritative run trace.
+  - Approval demo flow now uses `startDemoSession()` so pending approval runs can be approved or rejected after the start call returns; one-shot demo helpers reject pending approval scenarios.
+  - Public approval API contract is `(runId, approvalId)` across Core, SPEC, PLAN, and future CLI/Web tasks; CLI/Web must use `RunResult.approvalId`, not private approval-store files.
+  - Approved action no-progress writes one terminal approved trace entry containing `approvalState`, `feedbackResult`, and `stopReason`.
+- Scoped reviewer: first attempt `Confucius` failed due model capacity and produced no review evidence.
+- Scoped reviewer: `Darwin` (`019fcb08-f4ed-7232-97e7-7adcdc3d73aa`) found two additional Important issues: approval-store failure after consume could corrupt run state, and runtime identity used non-canonical paths when `HarnessCore` was composed directly.
+- Scoped reviewer: `Ohm` (`019fcb11-dd0f-7703-8157-d9c2f23580b8`) found one additional Important issue: approval status update before snapshot consume still left a broken pending run when snapshot consume failed.
+- Scoped reviewer: `Pasteur` (`019fcb17-e473-7520-8fbd-91b1aa86bf6b`) found two additional Important issues in the rollback variant, so the design was simplified to keep approval status pending until after snapshot consume.
+- Scoped reviewer: `Franklin` (`019fcb1e-0dee-7e51-aa18-ddc16eebbd6d`) found one additional Important issue: relative scripted mock paths in runtime identity were resolved from process CWD instead of the canonical workspace root.
+- Final scoped reviewer: `Hegel` (`019fcb24-1fbd-7710-a370-e96f055fcf77`) reported no Critical or Important findings and confirmed the PR #4 review fixes, docs, and test counts are consistent.
+- Follow-up fixes:
+  - Approval status persistence now happens after snapshot consume and run trace recording; persistence failure does not create a duplicate fatal terminal trace for the original run.
+  - Snapshot consume failure is normalized as `approval_snapshot_unavailable`, preserves the pending approval state and snapshot, does not execute the action, and does not write fatal trace.
+  - Runtime identity canonicalizes existing workspace and scripted mock paths with `realpathSync`; missing paths fall back to absolute lexical paths.
+  - Relative scripted mock paths in runtime identity resolve from the canonical workspace root for direct `HarnessCore` composition.
+- V0 tradeoff: hard process termination after exclusive claim acquisition is not automatically recovered. Before snapshot consume, snapshot and pending approval state remain but the leftover claim may require explicit operator cleanup; after snapshot consume and before or during approved-action dispatch, V0 does not replay the action in order to preserve at-most-once semantics.
+- Review-fix TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts tests/acceptance/mechanisms.test.ts tests/feedback/engine.test.ts` failed before `src/feedback/engine.ts` and `startDemoSession()` existed.
+  - Scoped-review RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed for approval status update failure after consume and symlinked runtime identity canonicalization.
+  - Final GREEN: requested verification commands exited 0.
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 27 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
+  - `npm.cmd run ci:offline`: exit 0, 139 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0 with CRLF warnings only.
+- PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e` (`fix: address integration review findings`).
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-04 - REVIEWFIX-005 - PR #4 Terminal Approval and Runtime Identity Fixes
+
+- Triggered skills: `superpowers:receiving-code-review` and `superpowers:test-driven-development`.
+- Human instruction: keep PR #4 open and fix two external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
+- Important findings fixed:
+  - Duplicate approve/reject requests after an approval continuation has completed or rejected now fail as request-level `approval_not_pending` errors.
+  - Pending approval with a missing snapshot now fails as request-level `approval_snapshot_unavailable`.
+  - Approval request-level failures no longer append `fatal_error` to the authoritative run trace, return a new random `traceId`, or execute the pending tool.
+  - Runtime config identity now includes `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef` without storing raw credentials.
+  - Equivalent relative or symlinked memory and trace paths canonicalize to matching identities.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed with seven expected failures covering duplicate terminal approval/rejection, missing snapshot with pending approval, and the newly required runtime identity fields.
+  - GREEN: `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests after the implementation fix.
+- V0 tradeoff restated: ordinary exceptions and request-level errors release the claim through the catch path, but hard process termination after exclusive claim acquisition cannot run cleanup. If it occurs before snapshot consume, snapshot and pending approval state remain with a possibly stale claim requiring explicit operator cleanup; if it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action.
+- Scoped reviewer: `Lovelace` (`019fcb79-306a-7553-a0dc-6976ccfce9bc`) reported no Critical or Important findings. One Minor docs ordering issue was fixed so SPEC/PLAN describe approval-record validation before snapshot load.
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
+  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run ci:offline`: exit 0, 147 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0 with CRLF warnings only.
+- Review-fix commit: `43257b595607db3425ae5da641511712d86dbd7b` (`fix: harden approval resume identity`).
+- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-04 - DOCS-ONLY - PR #4 Crash Tradeoff Clarification
+
+- Human instruction: code review has no new Critical or Important findings; perform only a docs-only tradeoff clarification before PR #4 enters merge gate.
+- Files changed: `SPEC.md`, `PLAN.md`, `AGENT_LOG.md`, and PR #4 description only.
+- Decision recorded:
+  - Ordinary exceptions and request-level approval errors still release the exclusive claim through the catch path.
+  - Hard process termination after exclusive claim acquisition is not automatically recovered in V0 because cleanup code cannot run.
+  - If hard termination happens before snapshot consume, snapshot and pending approval state remain stored, but a leftover claim may require explicit operator cleanup before retry.
+  - If hard termination happens after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action to preserve at-most-once semantics.
+  - Claim leases, TTL, PID checks, and automatic stale-claim recovery are out of scope for V0.
+- Verification:
+  - `git diff --check`: exit 0 with CRLF warnings only.
+  - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
+- Docs-only commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488` (`docs: clarify approval crash tradeoff`).

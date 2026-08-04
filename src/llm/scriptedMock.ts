@@ -48,6 +48,12 @@ const scriptStepSchema = z
   })
   .strict();
 
+const scriptedMockStateSchema = z
+  .object({
+    cursor: z.number().int().nonnegative(),
+  })
+  .strict();
+
 export type ScriptedMockExpectation = {
   feedbackClassification?: FeedbackClassification | undefined;
   contextContains?: string | undefined;
@@ -86,6 +92,18 @@ export class ScriptedMockLLM implements LLMProvider {
     assertInputMatches(step.expect, input);
     this.cursor += 1;
     return step.respond;
+  }
+
+  snapshotState(): unknown {
+    return { cursor: this.cursor };
+  }
+
+  restoreState(state: unknown): void {
+    const restored = scriptedMockStateSchema.parse(state);
+    if (restored.cursor > this.steps.length) {
+      throw new Error("ScriptedMockLLM state cursor exceeds the configured script length.");
+    }
+    this.cursor = restored.cursor;
   }
 }
 

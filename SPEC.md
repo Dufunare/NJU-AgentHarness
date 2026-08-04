@@ -213,7 +213,7 @@ Input: validated config, goal, initial memory, selected LLM provider, and tool m
 
 Behavior: runs bounded rounds of decision, run-guard evaluation, governance, optional tool execution, feedback classification, context reinjection, and trace recording.
 
-Output: final `RunResult` containing run id, status, stop reason, round count, trace id, final message, and summary.
+Output: final `RunResult` containing run id, status, stop reason, round count, trace id, final message, summary, and optional approval id for pending runs.
 
 Boundary conditions:
 
@@ -337,19 +337,24 @@ Behavior: when governance returns `requires_approval`, core persists approval st
 
 CLI commands:
 
-- `approve <run-id>`.
-- `reject <run-id>`.
+- `approve <run-id> <approval-id>`.
+- `reject <run-id> <approval-id>`.
 
 Core API:
 
-- `approvePendingAction(runId)`.
-- `rejectPendingAction(runId)`.
+- `approvePendingAction(runId, approvalId)`.
+- `rejectPendingAction(runId, approvalId)`.
+
+Public API decision: `approvalId` is the public required approval generation token. CLI, Web API, and WebUI must obtain it from `RunResult.approvalId` for a pending run and pass it back on approve/reject. They must not read `FileApprovalStore` private files or infer generation state from storage internals.
 
 Persistence:
 
 - Pending approval state is stored under `.harness/approvals/`.
 - Resumable run snapshots are stored under `.harness/runs/<run-id>.json`.
-- A snapshot contains `runId`, `goal`, `round`, `context`, `pendingAction`, required `elapsedMs`, `retryState`, `traceId`, and provider/config identifiers.
+- A snapshot contains `runId`, `approvalId`, `goal`, `round`, `context`, `pendingAction`, required `elapsedMs`, `retryState`, `traceId`, provider/config identifiers, a no-secret runtime config identity, and optional provider state.
+- Runtime config identity covers canonical workspace root, enabled tools, test command, command timeout, max rounds, wall-clock budget, feedback retry policy, output limits, approval policy, canonical memory path, canonical trace path, provider type, and provider non-secret configuration such as scripted mock path or real provider base URL/model/timeout/credential reference.
+- Existing paths in runtime identity are canonicalized by resolving the nearest existing parent with realpath and appending the unresolved suffix. Relative scripted mock, memory, and trace paths are resolved from the canonical workspace root for direct `HarnessCore` composition.
+- Approval resume validates the current runtime config identity before consuming the snapshot or executing the pending action.
 
 Approved behavior:
 
@@ -359,6 +364,16 @@ Approved behavior:
 - Approval does not reset retry or no-progress state.
 - The pending action executes at most once.
 - The approved action is executed once and then normal feedback/context reinjection continues.
+- The approval lifecycle separates exclusive claim, approval-record validation, snapshot load, snapshot generation validation, runtime identity validation, provider-state restore, snapshot consume, pending-action dispatch or rejection trace, post-consume approval-status persistence, continuation, and claim release.
+- Errors before snapshot consume preserve the snapshot and pending approval state and do not execute the action.
+- After snapshot consume, trace entries are the authoritative continuation or terminal evidence; approval-status persistence failures must not create a duplicate fatal terminal trace for the original run.
+- A stale or duplicate approval request is a request-level error, not a fatal terminal event for the original run trace.
+- A duplicate approve or reject after the original run already completed or rejected returns a structured request-level `approval_not_pending` error. It must not execute the tool again, append `fatal_error`, or return a new random `traceId`.
+- If approval state is still pending but the snapshot is unavailable, approval resume returns a structured request-level `approval_snapshot_unavailable` error and leaves the existing approval state untouched.
+- Ordinary exceptions and request-level approval errors must release the exclusive claim through the catch path. The crash tradeoff below applies only to hard process termination where cleanup code cannot run.
+- If a hard process crash happens after the exclusive claim is acquired and before snapshot consume, the snapshot and pending approval remain stored, but the leftover claim may require explicit operator cleanup before retry.
+- If a hard process crash happens after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics.
+- V0 does not implement claim leases, TTL, PID checks, or automatic stale-claim recovery.
 
 Rejected behavior:
 
@@ -376,6 +391,8 @@ Output: `FeedbackResult` containing classification, severity, stable summary, re
 Boundary conditions:
 
 - Repeated same action/result fingerprints trigger `no_progress` after the configured threshold.
+- Each independent `HarnessCore.run()` starts with a fresh retry state, even when the same `HarnessCore` instance is reused sequentially.
+- Approval resume restores the pending run's persisted retry state instead of using state from a prior independent run.
 - Fingerprints must exclude unstable fields such as timestamp, run id, duration, absolute temp paths, and trace entry id.
 - Severity uses a fixed mapping: `pass` and `approval_required` are `info`; `test_failure`, `command_error`, `timeout`, `invalid_action`, and `no_progress` are `warning`; `guardrail_blocked`, `approval_rejected`, and `fatal_error` are `error`.
 
@@ -468,8 +485,8 @@ Commands:
 - `provider credential set`.
 - `provider credential status`.
 - `provider credential clear`.
-- `approve <run-id>`.
-- `reject <run-id>`.
+- `approve <run-id> <approval-id>`.
+- `reject <run-id> <approval-id>`.
 
 Exit codes:
 
@@ -497,6 +514,7 @@ Boundary conditions:
 - In public-demo mode, the application does not register real providers or any user-reachable code path that performs outbound network requests.
 - Public deployment restricts command execution to an explicit allowlist.
 - Public deployment does not accept arbitrary mock scripts, project paths, commands, or uploaded repositories.
+- Approval demos use a managed session lifecycle: start scenario, read trace, approve pending run, reject pending run, and dispose workspace. The approval-flow demo must resume the same pending `runId` and `traceId`; it must not fake resume by starting a second independent run.
 - No accounts.
 - No project management.
 - No multi-user collaboration.
@@ -524,6 +542,8 @@ type LlmOutput = {
 
 interface LLMProvider {
   next(input: LlmInput): Promise<LlmOutput>;
+  snapshotState?(): unknown;
+  restoreState?(state: unknown): void;
 }
 
 type AgentDecision = {
@@ -601,6 +621,7 @@ type AgentDecision = {
 - `traceId`.
 - `finalMessage`.
 - `summary`.
+- `approvalId`: present when the run is waiting for human approval.
 
 `RunStatus` values:
 
@@ -619,6 +640,7 @@ Status mapping:
 ### 10.10 `PendingRunSnapshot`
 
 - `runId`.
+- `approvalId`.
 - `goal`.
 - `round`.
 - `context`.
@@ -627,6 +649,25 @@ Status mapping:
 - `retryState`.
 - `traceId`.
 - `providerConfigRef`.
+- `runtimeConfigIdentity`.
+- `providerState`.
+
+### 10.11 `RuntimeConfigIdentity`
+
+- `workspaceRoot`.
+- `enabledTools`.
+- `testCommand`.
+- `commandTimeoutMs`.
+- `maxRounds`.
+- `wallClockBudgetMs`.
+- `feedbackRetryPolicy`.
+- `outputLimits`.
+- `approvalPolicy`.
+- `memory.path`: canonical memory storage path.
+- `trace.path`: canonical trace storage path.
+- `llm`: provider type plus non-secret provider configuration.
+
+For `scripted_mock`, `llm` includes the canonical mock script path. For `openai_compatible`, `llm` includes base URL, model, timeout, and `credentialRef`. `RuntimeConfigIdentity` never contains raw credentials; `credentialRef` is allowed because it is a non-secret lookup identifier and prevents approval resume from switching the run to a different configured credential.
 
 ## 11. Configuration File
 

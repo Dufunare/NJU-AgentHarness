@@ -10,6 +10,33 @@ const baseInput: LlmInput = {
 };
 
 describe("ScriptedMockLLM", () => {
+  test("restores its cursor in a new provider created from the same full script", async () => {
+    const script = [
+      {
+        respond: {
+          message: "First step.",
+          action: { type: "call_tool", tool: "run_tests", args: {} },
+          raw: { id: "step-1" },
+        },
+      },
+      {
+        respond: {
+          message: "Second step.",
+          action: { type: "done", summary: "finished" },
+          raw: { id: "step-2" },
+        },
+      },
+    ];
+    const firstProcess = new ScriptedMockLLM(script);
+    await firstProcess.next(baseInput);
+    const state = firstProcess.snapshotState();
+    const restartedProcess = new ScriptedMockLLM(script);
+
+    restartedProcess.restoreState(state);
+
+    await expect(restartedProcess.next(baseInput)).resolves.toMatchObject({ raw: { id: "step-2" } });
+  });
+
   test("waits for feedbackClassification and contextContains before returning the next raw output", async () => {
     const llm = new ScriptedMockLLM([
       {

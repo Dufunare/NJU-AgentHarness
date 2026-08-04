@@ -1,0 +1,17 @@
+[
+  {
+    "respond": {
+      "message": "Run the persistent failing check.",
+      "action": { "type": "call_tool", "tool": "run_tests", "args": {} },
+      "raw": { "step": "first-failure" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "test_failure", "lastTool": "run_tests" },
+    "respond": {
+      "message": "Repeat the same failing check.",
+      "action": { "type": "call_tool", "tool": "run_tests", "args": {} },
+      "raw": { "step": "repeated-failure" }
+    }
+  }
+]

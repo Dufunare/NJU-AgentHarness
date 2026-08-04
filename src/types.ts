@@ -70,6 +70,8 @@ export type LlmOutput = {
 
 export interface LLMProvider {
   next(input: LlmInput): Promise<LlmOutput>;
+  snapshotState?(): unknown;
+  restoreState?(state: unknown): void;
 }
 
 export type Action =
@@ -91,13 +93,17 @@ export type GovernanceDecision =
       kind: "requires_approval";
       classification: "approval_required";
       reason: string;
-      approvalRequest: ApprovalRequest;
+      approvalRequest: ApprovalRequestInput;
     };
 
-export type ApprovalRequest = {
+export type ApprovalRequestInput = {
   runId: string;
   action: Extract<Action, { type: "call_tool" }>;
   reason: string;
+};
+
+export type ApprovalRequest = ApprovalRequestInput & {
+  approvalId: string;
 };
 
 export type RunState = {
@@ -152,7 +158,13 @@ export type FeedbackInput = {
   toolResult?: ToolResult;
   governanceDecision?: GovernanceDecision;
   sensorReport?: SensorReport;
+  terminal?: FeedbackTerminal;
 };
+
+export type FeedbackTerminal =
+  | { kind: "no_progress" }
+  | { kind: "approval_rejected" }
+  | { kind: "fatal_error"; message: string };
 
 export type NoProgressDecision =
   | { kind: "continue"; repeatCount: number }
@@ -178,12 +190,14 @@ export type RunResult = {
   stopReason: RunStopReason;
   rounds: number;
   traceId: string;
-  finalMessage?: string;
+  finalMessage: string | undefined;
   summary: string;
+  approvalId?: string;
 };
 
 export type PendingRunSnapshot = {
   runId: string;
+  approvalId: string;
   goal: string;
   round: number;
   context: ContextMessage[];
@@ -192,6 +206,25 @@ export type PendingRunSnapshot = {
   retryState: RetryState;
   traceId: string;
   providerConfigRef: string;
+  runtimeConfigIdentity: RuntimeConfigIdentity;
+  providerState?: unknown;
+};
+
+export type RuntimeConfigIdentity = {
+  workspaceRoot: string;
+  enabledTools: ToolName[];
+  testCommand: string;
+  commandTimeoutMs: number;
+  maxRounds: number;
+  wallClockBudgetMs: number;
+  feedbackRetryPolicy: HarnessConfig["feedbackRetryPolicy"];
+  outputLimits: HarnessConfig["outputLimits"];
+  approvalPolicy: HarnessConfig["approvalPolicy"];
+  memory: HarnessConfig["memory"];
+  trace: HarnessConfig["trace"];
+  llm:
+    | { provider: "scripted_mock"; mockScriptPath: string }
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
 };
 
 export type MemoryCheckpoint = {
@@ -239,12 +272,16 @@ export interface TraceStore {
 
 export interface ApprovalStore {
   saveApproval(request: ApprovalRequest): Promise<void>;
-  markApproved(runId: string): Promise<void>;
-  markRejected(runId: string): Promise<void>;
+  loadApproval(runId: string): Promise<{ status: "pending" | "approved" | "rejected"; request: ApprovalRequest }>;
+  markApproved(runId: string, approvalId: string): Promise<void>;
+  markRejected(runId: string, approvalId: string): Promise<void>;
 }
 
 export interface RunSnapshotStore {
   save(snapshot: PendingRunSnapshot): Promise<void>;
   load(runId: string): Promise<PendingRunSnapshot>;
+  acquireClaim(runId: string): Promise<void>;
+  consume(runId: string, approvalId: string): Promise<PendingRunSnapshot>;
+  releaseClaim(runId: string): Promise<void>;
   delete(runId: string): Promise<void>;
 }

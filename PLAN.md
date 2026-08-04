@@ -25,6 +25,8 @@
 - Credentials are stored through `CredentialStore`; config stores only `credentialRef`, never raw keys.
 - Public-demo mode registers no real providers, reads no credentials, exposes only predefined scenarios, accepts no user commands or project paths, uses disposable workspaces, and command execution is restricted by an explicit allowlist.
 - Primary distribution is a tested single-file Windows x64 executable. Docker is an additional Linux runtime and Render deployment path built from source.
+- Approval approve/reject APIs require both `runId` and public `approvalId`; CLI/Web layers must pass the generation token from `RunResult.approvalId` and must not inspect private approval-store files.
+- Each independent `HarnessCore.run()` starts with fresh retry/no-progress state; approval resume restores the persisted pending run state.
 - Every formal task must use TDD: failing test, observed failure, minimal implementation, passing verification, review, commit.
 
 ---
@@ -217,6 +219,8 @@ export type LlmOutput = {
 
 export interface LLMProvider {
   next(input: LlmInput): Promise<LlmOutput>;
+  snapshotState?(): unknown;
+  restoreState?(state: unknown): void;
 }
 
 export type Action =
@@ -237,12 +241,16 @@ export function parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], 
 export type GovernanceDecision =
   | { kind: "allow"; reason: string }
   | { kind: "deny"; classification: "guardrail_blocked"; reason: string }
-  | { kind: "requires_approval"; classification: "approval_required"; reason: string; approvalRequest: ApprovalRequest };
+  | { kind: "requires_approval"; classification: "approval_required"; reason: string; approvalRequest: ApprovalRequestInput };
 
-export type ApprovalRequest = {
+export type ApprovalRequestInput = {
   runId: string;
   action: Extract<Action, { type: "call_tool" }>;
   reason: string;
+};
+
+export type ApprovalRequest = ApprovalRequestInput & {
+  approvalId: string;
 };
 
 export type RunState = {
@@ -290,7 +298,13 @@ export type FeedbackInput = {
   toolResult?: ToolResult;
   governanceDecision?: GovernanceDecision;
   sensorReport?: SensorReport;
+  terminal?: FeedbackTerminal;
 };
+
+export type FeedbackTerminal =
+  | { kind: "no_progress" }
+  | { kind: "approval_rejected" }
+  | { kind: "fatal_error"; message: string };
 
 export type NoProgressDecision =
   | { kind: "continue"; repeatCount: number }
@@ -311,12 +325,14 @@ export type RunResult = {
   stopReason: RunStopReason;
   rounds: number;
   traceId: string;
-  finalMessage?: string;
+  finalMessage: string | undefined;
   summary: string;
+  approvalId?: string;
 };
 
 export type PendingRunSnapshot = {
   runId: string;
+  approvalId: string;
   goal: string;
   round: number;
   context: ContextMessage[];
@@ -325,6 +341,25 @@ export type PendingRunSnapshot = {
   retryState: RetryState;
   traceId: string;
   providerConfigRef: string;
+  runtimeConfigIdentity: RuntimeConfigIdentity;
+  providerState?: unknown;
+};
+
+export type RuntimeConfigIdentity = {
+  workspaceRoot: string;
+  enabledTools: ToolName[];
+  testCommand: string;
+  commandTimeoutMs: number;
+  maxRounds: number;
+  wallClockBudgetMs: number;
+  feedbackRetryPolicy: HarnessConfig["feedbackRetryPolicy"];
+  outputLimits: HarnessConfig["outputLimits"];
+  approvalPolicy: HarnessConfig["approvalPolicy"];
+  memory: HarnessConfig["memory"];
+  trace: HarnessConfig["trace"];
+  llm:
+    | { provider: "scripted_mock"; mockScriptPath: string }
+    | { provider: "openai_compatible"; baseUrl: string; model: string; credentialRef: string; timeoutMs: number };
 };
 
 export type MemoryCheckpoint = {
@@ -372,13 +407,17 @@ export interface TraceStore {
 
 export interface ApprovalStore {
   saveApproval(request: ApprovalRequest): Promise<void>;
-  markApproved(runId: string): Promise<void>;
-  markRejected(runId: string): Promise<void>;
+  loadApproval(runId: string): Promise<{ status: "pending" | "approved" | "rejected"; request: ApprovalRequest }>;
+  markApproved(runId: string, approvalId: string): Promise<void>;
+  markRejected(runId: string, approvalId: string): Promise<void>;
 }
 
 export interface RunSnapshotStore {
   save(snapshot: PendingRunSnapshot): Promise<void>;
   load(runId: string): Promise<PendingRunSnapshot>;
+  acquireClaim(runId: string): Promise<void>;
+  consume(runId: string, approvalId: string): Promise<PendingRunSnapshot>;
+  releaseClaim(runId: string): Promise<void>;
   delete(runId: string): Promise<void>;
 }
 
@@ -396,8 +435,8 @@ export class HarnessCore {
     snapshots: RunSnapshotStore;
   });
   run(goal: string): Promise<RunResult>;
-  approvePendingAction(runId: string): Promise<RunResult>;
-  rejectPendingAction(runId: string): Promise<RunResult>;
+  approvePendingAction(runId: string, approvalId: string): Promise<RunResult>;
+  rejectPendingAction(runId: string, approvalId: string): Promise<RunResult>;
 }
 ```
 
@@ -551,7 +590,7 @@ Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. F
 
 **Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.
 
-**Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/delete` persists `PendingRunSnapshot`.
+**Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/acquireClaim/consume/releaseClaim/delete` persists and resumes `PendingRunSnapshot`.
 
 - [x] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
 - [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
@@ -613,33 +652,57 @@ Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f5
 
 **Files:** create `src/core/context.ts`, `src/core/harnessCore.ts`, `tests/core/harnessCore.test.ts`.
 
-**Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`; `run`, `approvePendingAction`, `rejectPendingAction`.
+**Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`; `run`, `approvePendingAction(runId, approvalId)`, `rejectPendingAction(runId, approvalId)`.
 
-- [ ] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
-- [ ] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
-- [ ] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve, and verify same run id, round count, trace id, and retry state continue.
-- [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
-- [ ] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
-- [ ] Implement run guards for max rounds and wall-clock budget in core, not governance.
-- [ ] On approval pending, save both approval state and `PendingRunSnapshot`.
-- [ ] On approve, load snapshot, execute pending action once, preserve elapsed budget and retry state, and delete snapshot after continuation.
-- [ ] Implement stop reasons exactly from `RunStopReason`.
-- [ ] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
-- [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
-- [ ] Commit: `feat: add harness core loop`.
+- [x] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
+- [x] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
+- [x] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve with the public `approvalId`, and verify same run id, round count, trace id, provider cursor, and retry state continue.
+- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
+- [x] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
+- [x] Implement run guards for max rounds and wall-clock budget in core, not governance.
+- [x] On approval pending, save both approval state and `PendingRunSnapshot` with `approvalId`, runtime config identity, retry state, elapsed budget, and provider state.
+- [x] On approve/reject, require `(runId, approvalId)`, acquire an exclusive claim, validate the approval record, load the snapshot, validate snapshot generation, validate runtime config identity, restore provider/retry state, consume the matching snapshot, and then continue or reject.
+- [x] Preserve snapshots and pending approval state for request-level errors before consume, including stale generation, runtime mismatch, approval-store validation failure, and provider restore failure.
+- [x] Treat duplicate/stale approval requests as request-level failures that do not write `fatal_error` into the authoritative run trace.
+- [x] Treat duplicate approve/reject after terminal approval or rejection as request-level `approval_not_pending` failures; do not append `fatal_error`, execute tools again, or return a random new trace id.
+- [x] Treat pending approval with a missing snapshot as request-level `approval_snapshot_unavailable`; preserve pending approval state and do not append `fatal_error`.
+- [x] Validate runtime identity fields for feedback retry policy, canonical memory path, canonical trace path, and OpenAI-compatible `credentialRef` before consuming a snapshot.
+- [x] On approve, execute the pending action at most once, preserve elapsed budget and retry state, and delete the consumed snapshot before dispatch.
+- [x] Implement stop reasons exactly from `RunStopReason`.
+- [x] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, `summary`, and optional `approvalId`.
+- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
+- [x] Commit: `feat: add harness core loop`.
+
+Task 8 completion commit: `728ea216b64d5ba317caa7ce338862991bfc3b83`.
+
+Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`. Fixes cover centralized terminal feedback through `FeedbackEngine`, consistent `RunResult.finalMessage`, exact retry-state restoration, elapsed-budget continuity, and deterministic wall-clock guard coverage.
 
 ## Task 9: Mock Mechanism Demos and E2E Acceptance
 
 **Files:** create `src/demos/scenarios.ts`, `tests/acceptance/mechanisms.test.ts`, `examples/mock-scripts/*.json`.
 
-**Interfaces:** `runDemoScenario(name): Promise<{ runResult: RunResult; traceEntries: TraceEntry[] }>` for `guardrail-block`, `feedback-correction`, `no-progress`, and `approval-flow`.
+**Interfaces:** `runDemoScenario(name): Promise<{ runResult: RunResult; traceEntries: TraceEntry[] }>` for one-shot scenarios; `startDemoSession(name)` for managed approval-flow lifecycle with `start`, `readTrace`, `approve`, `reject`, and `dispose`.
 
-- [ ] Write acceptance tests that inspect behavior, not demo-name strings: guardrail action has no tool result, feedback correction contains failing test feedback before corrective write, no-progress stops with `no_progress`, and approval flow reaches `waiting_for_approval` then resumes or rejects.
-- [ ] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected failure.
-- [ ] Implement predefined demo scenarios using `ScriptedMockLLM` and disposable workspaces.
-- [ ] Ensure all demos run offline and make no real provider calls.
-- [ ] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
-- [ ] Commit: `test: add deterministic mechanism demos`.
+- [x] Write acceptance tests that inspect behavior, not demo-name strings: guardrail action has no tool result, feedback correction contains failing test feedback before corrective write, no-progress stops with `no_progress`, and approval flow reaches `waiting_for_approval` then resumes or rejects the same pending run through a managed session.
+- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected failure.
+- [x] Implement predefined demo scenarios using `ScriptedMockLLM` and disposable workspaces.
+- [x] Ensure all demos run offline and make no real provider calls.
+- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
+- [x] Commit: `test: add deterministic mechanism demos`.
+
+Task 9 completion commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81`.
+
+Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40`. Fixes cover module-anchored mock script resolution with an external-CWD regression test.
+
+Integration final review fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412`. Fixes cover ScriptedMockLLM provider-state persistence across approval recovery, exclusive snapshot claims, replacement snapshot preservation, and repeated governance-denial no-progress termination.
+
+Integration targeted re-review fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0`. Fixes cover approval-generation binding so stale approval retries cannot execute later pending actions.
+
+PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fixes cover per-run feedback retry-state isolation, production `createFeedbackEngine`, canonical runtime config identity validation before approval resume, workspace-root-relative mock script identity resolution for direct Core composition, separated claim/load/validate/consume lifecycle, request-level stale/conflict/consume-failure approval errors without fatal trace pollution, approval status persistence after consume without duplicate fatal terminal trace, managed resumable approval demo sessions, public `(runId, approvalId)` approval API contract, and single terminal trace emission for approved no-progress stops. V0 tradeoff: a hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+
+PR #4 terminal approval/runtime identity review fix commit: `43257b595607db3425ae5da641511712d86dbd7b`. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
+
+PR #4 docs-only crash tradeoff clarification commit: pending. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
 
 ## Task 10: Experimental OpenAI-Compatible Provider
 
@@ -682,9 +745,10 @@ Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f5
 
 **Files:** create `src/cli/index.ts`, `tests/cli/cli.test.ts`, modify `package.json`.
 
-**Interfaces:** commands `harness run --config <path> "<goal>"`, `harness demo <scenario>`, `harness trace <run-id>`, `harness config validate --config <path>`, `harness provider check --config <path>`, `harness provider credential set/status/clear <ref>`, `harness approve <run-id>`, `harness reject <run-id>`.
+**Interfaces:** commands `harness run --config <path> "<goal>"`, `harness demo <scenario>`, `harness trace <run-id>`, `harness config validate --config <path>`, `harness provider check --config <path>`, `harness provider credential set/status/clear <ref>`, `harness approve <run-id> <approval-id>`, `harness reject <run-id> <approval-id>`.
 
 - [ ] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
+- [ ] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
 - [ ] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
 - [ ] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
 - [ ] Implement Commander commands wired to real modules.
@@ -698,13 +762,13 @@ Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f5
 
 **Files:** create `src/web/server.ts`, `src/web/start.ts`, `tests/web/server.test.ts`, `tests/web/publicMode.test.ts`.
 
-**Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve`, `POST /api/run/:id/reject`, `GET /healthz`.
+**Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve` with `approvalId` in the request body, `POST /api/run/:id/reject` with `approvalId` in the request body, `GET /healthz`.
 
 - [ ] Write `/healthz` test expecting status 200 and no credential/provider initialization.
 - [ ] Write scenarios endpoint test expecting only predefined scenario ids.
 - [ ] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
 - [ ] Write run lookup test expecting trace lookup by `runId`.
-- [ ] Write approve/reject endpoint tests expecting calls to `approvePendingAction` and `rejectPendingAction`.
+- [ ] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
 - [ ] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
 - [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
 - [ ] Implement `createServer()` with dependency injection for demo/core services.

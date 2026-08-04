@@ -1,0 +1,37 @@
+[
+  {
+    "respond": {
+      "message": "Run the deterministic check.",
+      "action": { "type": "call_tool", "tool": "run_tests", "args": {} },
+      "raw": { "step": "failing-test" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "test_failure", "lastTool": "run_tests" },
+    "respond": {
+      "message": "Write the correction after receiving the failure feedback.",
+      "action": {
+        "type": "call_tool",
+        "tool": "write_file",
+        "args": { "path": "src/corrected.ts", "content": "export const corrected = true;\n" }
+      },
+      "raw": { "step": "corrective-write" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "pass", "lastTool": "write_file" },
+    "respond": {
+      "message": "Re-run the deterministic check.",
+      "action": { "type": "call_tool", "tool": "run_tests", "args": {} },
+      "raw": { "step": "passing-retest" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "pass", "lastTool": "run_tests" },
+    "respond": {
+      "message": "The correction is verified.",
+      "action": { "type": "done", "summary": "Correction verified by the retest." },
+      "raw": { "step": "complete" }
+    }
+  }
+]

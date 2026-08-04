@@ -93,9 +93,10 @@ describe("feedback classification", () => {
     ["timeout", { action: command, toolResult: result({ tool: "run_command", status: "timeout", exitCode: null }) }, "timeout", "warning", "retry", "TIMEOUT"],
     ["guardrail blocked", { action: command, governanceDecision: { kind: "deny", classification: "guardrail_blocked", reason: "disallowed" } }, "guardrail_blocked", "error", "stop", "GUARDRAIL_BLOCKED"],
     ["approval required", { action: command, governanceDecision: { kind: "requires_approval", classification: "approval_required", reason: "review", approvalRequest: { runId: "run-1", action: command, reason: "review" } } }, "approval_required", "info", "wait_for_approval", "APPROVAL_REQUIRED"],
-    ["approval rejected", { action: command, approvalRejected: true }, "approval_rejected", "error", "stop", "APPROVAL_REJECTED"],
+    ["approval rejected", { action: command, terminal: { kind: "approval_rejected" } }, "approval_rejected", "error", "stop", "APPROVAL_REJECTED"],
     ["invalid action", { action: { type: "invalid", reason: "schema invalid", raw: null } }, "invalid_action", "warning", "retry", "INVALID_ACTION"],
-    ["no progress", { action: command, noProgress: true }, "no_progress", "warning", "stop", "NO_PROGRESS"],
+    ["no progress", { action: command, terminal: { kind: "no_progress" } }, "no_progress", "warning", "stop", "NO_PROGRESS"],
+    ["fatal error", { action: command, terminal: { kind: "fatal_error", message: "provider offline" } }, "fatal_error", "error", "stop", "FATAL_ERROR"],
   ] as const)("classifies %s with fixed severity and stable context token", (_name, input, classification, severity, retryRecommendation, token) => {
     const feedback = classifyFeedback(input);
 
