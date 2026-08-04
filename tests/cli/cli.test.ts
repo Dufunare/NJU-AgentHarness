@@ -152,6 +152,15 @@ describe("functional CLI", () => {
     expect(help.exitCode).toBe(0);
   });
 
+  test("a literal --help goal after -- preserves the command failure exit code", async () => {
+    const result = await execute(["run", "--config", "missing-config.json", "--", "--help"], {
+      loadConfig: async () => { throw new Error("Missing config"); },
+    });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.output).toContain("Configuration error");
+  });
+
   test("supports a version smoke command", async () => {
     const result = await execute(["--version"]);
     expect(result.exitCode).toBe(0);

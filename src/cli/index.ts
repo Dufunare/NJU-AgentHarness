@@ -156,11 +156,9 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
       program.on("command:*", () => { unknownCommand = true; });
       try {
         await program.parseAsync(["node", "harness", ...argv], { from: "node" });
-        if (argv.includes("--help") || argv.includes("-h")) return EXIT_SUCCESS;
         exitCode = unknownCommand ? EXIT_USAGE : actionExitCode;
       } catch (error) {
-        if (argv.includes("--help") || argv.includes("-h")) return EXIT_SUCCESS;
-        if (error instanceof Error && "code" in error && ["commander.version", "commander.help"].includes((error as { code?: string }).code ?? "")) return EXIT_SUCCESS;
+        if (error instanceof Error && "code" in error && ["commander.version", "commander.help", "commander.helpDisplayed"].includes((error as { code?: string }).code ?? "")) return EXIT_SUCCESS;
         if (error instanceof Error && "code" in error && (error as { code?: string }).code?.startsWith("commander.")) {
           return EXIT_USAGE;
         }
