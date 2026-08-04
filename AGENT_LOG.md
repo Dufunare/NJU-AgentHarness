@@ -883,8 +883,14 @@ This log records the Superpowers-driven project process. It is process evidence,
   - CLI `run` and approval JSON output now redacts with the same resolved provider secret list before writing to terminal output.
   - Pending snapshot regression now places the secret inside the persisted pending action command, proving snapshot-store redaction covers model-controlled persisted fields.
   - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Scoped re-reviewer: `Averroes` (`019fcc8e-d091-7001-aac1-0d27f04e5438`) found two further Important issues: approval records still persisted model-controlled secrets, and field-name redaction hid non-secret `credentialRef`, breaking OpenAI-compatible approval resume runtime identity.
+- Final review fix round 4:
+  - Added RED coverage for approval record redaction and snapshot `credentialRef` preservation.
+  - `FileApprovalStore` now redacts configured secret values, and field-name redaction no longer treats `credentialRef` metadata as a secret field.
+  - Focused verification: `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts tests/cli/cli.test.ts tests/trace/trace.test.ts tests/provider/openaiCompatible.test.ts tests/memory/memory.test.ts` passed with 40 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
 - Final review fix commit:
   - `f7dea6e31e6ff7ec92284518119d856d85eab996` (`fix: redact real provider secrets in cli traces`).
   - `52c2433206a65cf2aac768ad5d12e81950226c0e` (`fix: redact provider secrets from runtime stores`).
   - `df6e6003a0f52222b2c4663151cdf4f538d3a170` (`fix: redact provider secrets from cli output`).
+  - `dbf55e787430d5f67cc880fa64747167610a4356` (`fix: redact approval records without breaking identity`).
 - Manual/user modifications observed: none.
