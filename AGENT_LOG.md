@@ -484,3 +484,39 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Conflict scope: semantic documentation merge for `PLAN.md` and `AGENT_LOG.md`; no rebase, cherry-pick, copied governance files, or whole-file conflict checkout was used.
 - Process ordering note: Task 5 governance and Tasks 6-7 feedback were developed on independent branches from the same PR #1 baseline; this sync preserves both evidence streams before PR #3 integration.
 - Manual/user modifications observed: the human explicitly authorized this merge-from-main conflict resolution and required PR #3's later merge to use the new feedback head SHA.
+
+## 2026-08-04 - INTEGRATION-003 - PR #3 Merge and Task 8 HarnessCore
+
+- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
+- PR #3 merge: `feature/feedback` was merged into `main` with GitHub merge method `merge`.
+- PR #3 expected head at merge time: `c7bfa27bf73b2e05080bd6dc81fc20786a622076`.
+- PR #3 merge commit on `main`: `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
+- Final integrated `main` verification after PR #2 and PR #3:
+  - `npm.cmd run ci:offline`: exit 0, 99 passed and 1 skipped.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `git status --short`: empty.
+- Cleanup: removed local `feature/feedback` worktree, pruned worktree metadata, and deleted local branches `feature/feedback` and `feature/governance`.
+- Cleanup residual: local `.worktrees/feature-governance` directory remained on disk because Windows reported it was in use by another process after Git worktree metadata removal; remote branches were intentionally left intact.
+- New formal worktree: `.worktrees/feature-integration` on branch `feature/integration`, created from merged `main` at `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
+- Integration baseline verification: `npm.cmd ci` exited 0 with one dependency deprecation warning; `npm.cmd run ci:offline` exited 0 with 99 passed and 1 skipped.
+- Scope: Task 8 only, covering `HarnessCore` orchestration, deterministic context construction, feedback reinjection, run guards, resumable approval, rejection, fatal trace recording, and `RunResult`.
+- Fresh implementer subagent: `Curie` (`019fca6b-cd04-7b91-b953-4876f80abafa`).
+- TDD evidence:
+  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed before `src/core/context.ts` and `src/core/harnessCore.ts` existed.
+  - Review-fix RED: new tests failed because terminal feedback did not flow through `FeedbackEngine`, non-completed results omitted `finalMessage`, and deterministic budget/retry assertions were not yet satisfied.
+  - Final GREEN: focused core+feedback tests, full test suite, typecheck, and diff check all exited 0.
+- Code review:
+  - Task reviewer: `Zeno` (`019fca74-d95e-7180-8200-4c37d091db83`) found two Important issues: terminal feedback was constructed in core instead of centralized feedback policy, and `RunResult.finalMessage` was omitted on non-completed results.
+  - Reviewer also found one Minor/spec coverage gap for exact retry-state restoration, elapsed-budget continuity, and wall-clock guard coverage.
+  - Fix applied: extended `FeedbackInput` with terminal events, centralized terminal feedback in feedback classifier/fingerprint logic, required `finalMessage: string | undefined`, and added deterministic fake-clock coverage.
+  - Scoped re-review by `Zeno` reported all findings addressed and no new Critical or Important breakage.
+- Task 8 code commit: `728ea216b64d5ba317caa7ce338862991bfc3b83` (`feat: add harness core loop`).
+- Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656` (`fix: centralize terminal feedback in harness core`).
+- Verification:
+  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/feedback/feedback.test.ts`: exit 0, 30 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 110 passed and 1 skipped.
+  - `git diff --check HEAD~1..HEAD`: exit 0.
+- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
+- Manual/user modifications observed: the human authorized ordinary merge-from-main conflict resolution for PR #3 and instructed that PR #3 use the new head SHA; no direct file edits by the human were observed.

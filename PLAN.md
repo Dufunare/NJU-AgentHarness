@@ -615,18 +615,22 @@ Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f5
 
 **Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`; `run`, `approvePendingAction`, `rejectPendingAction`.
 
-- [ ] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
-- [ ] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
-- [ ] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve, and verify same run id, round count, trace id, and retry state continue.
-- [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
-- [ ] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
-- [ ] Implement run guards for max rounds and wall-clock budget in core, not governance.
-- [ ] On approval pending, save both approval state and `PendingRunSnapshot`.
-- [ ] On approve, load snapshot, execute pending action once, preserve elapsed budget and retry state, and delete snapshot after continuation.
-- [ ] Implement stop reasons exactly from `RunStopReason`.
-- [ ] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
-- [ ] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
-- [ ] Commit: `feat: add harness core loop`.
+- [x] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
+- [x] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
+- [x] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve, and verify same run id, round count, trace id, and retry state continue.
+- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
+- [x] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
+- [x] Implement run guards for max rounds and wall-clock budget in core, not governance.
+- [x] On approval pending, save both approval state and `PendingRunSnapshot`.
+- [x] On approve, load snapshot, execute pending action once, preserve elapsed budget and retry state, and delete snapshot after continuation.
+- [x] Implement stop reasons exactly from `RunStopReason`.
+- [x] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, and `summary`.
+- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
+- [x] Commit: `feat: add harness core loop`.
+
+Task 8 completion commit: `728ea216b64d5ba317caa7ce338862991bfc3b83`.
+
+Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`. Fixes cover centralized terminal feedback through `FeedbackEngine`, consistent `RunResult.finalMessage`, exact retry-state restoration, elapsed-budget continuity, and deterministic wall-clock guard coverage.
 
 ## Task 9: Mock Mechanism Demos and E2E Acceptance
 
