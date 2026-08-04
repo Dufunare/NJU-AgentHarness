@@ -702,7 +702,7 @@ PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fi
 
 PR #4 terminal approval/runtime identity review fix commit: `43257b595607db3425ae5da641511712d86dbd7b`. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
 
-PR #4 docs-only crash tradeoff clarification commit: pending. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
+PR #4 docs-only crash tradeoff clarification commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488`. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
 
 ## Task 10: Experimental OpenAI-Compatible Provider
 
@@ -710,18 +710,22 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** `new OpenAICompatibleProvider({ baseUrl, model, credentialRef, timeoutMs, credentials, transport }): LLMProvider`; returns `LlmOutput`, not `AgentDecision`.
 
-- [ ] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
-- [ ] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
-- [ ] Write transport-error test: transport rejects and provider returns normalized error type.
-- [ ] Write timeout test: fake clock or timeout transport produces fixed timeout error.
-- [ ] Write empty-response test: missing message/action becomes normalized provider error.
-- [ ] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
-- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
-- [ ] Implement single-turn non-streaming request conversion.
-- [ ] Implement response conversion to `LlmOutput`.
-- [ ] Implement fixed timeout and basic error normalization.
-- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
-- [ ] Commit: `feat: add experimental openai provider`.
+- [x] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
+- [x] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
+- [x] Write transport-error test: transport rejects and provider returns normalized error type.
+- [x] Write timeout test: fake clock or timeout transport produces fixed timeout error.
+- [x] Write empty-response test: missing message/action becomes normalized provider error.
+- [x] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
+- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
+- [x] Implement single-turn non-streaming request conversion.
+- [x] Implement response conversion to `LlmOutput`.
+- [x] Implement fixed timeout and basic error normalization.
+- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
+- [x] Commit: `feat: add experimental openai provider`.
+
+Task 10 completion commit: `dc6e53e67a9eee323bab4b02e73d87b2317192e3`.
+
+Task 10 review fix commit: `ad09b8bc21b4a233054344e50be218cee502b98e`. Fixes cover credential-bearing HTTP and transport failure tests, deterministic fake-timer timeout coverage, missing-message response coverage, and normalization of provider-shaped transport errors without secret leakage.
 
 ## Task 11: CredentialStore and First-Run Credential Flow
 

@@ -648,3 +648,29 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check`: exit 0 with CRLF warnings only.
   - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
 - Docs-only commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488` (`docs: clarify approval crash tradeoff`).
+
+## 2026-08-04 - Task 10 - Experimental OpenAI-Compatible Provider
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `30b08d8a48b0c1748b2e2712ab07c907e0abdd2c`.
+- Implementer: `Rawls` (`019fcbb1-3b67-7e50-a3f7-445c02a235c3`).
+- Scope: Task 10 only, covering an experimental OpenAI-compatible `LLMProvider` with injected mock HTTP transport, single-turn non-streaming request conversion, response conversion to `LlmOutput`, fixed timeout, and basic normalized errors.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` failed before `src/llm/openaiCompatible.ts` existed.
+  - GREEN: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` passed with 6 tests; `npm.cmd run typecheck` passed.
+- Task reviewer: `Ampere` (`019fcbbb-dd39-7ea2-81bd-57b7d9653218`) found no Critical findings and one Important test-quality issue: secret-leak tests did not inject credential-bearing failures.
+- Fix round 1:
+  - Added credential-bearing HTTP and transport failure fixtures.
+  - Normalized provider-shaped transport errors without preserving credential-bearing messages.
+  - Replaced timing-dependent timeout coverage with fake timers.
+  - Expanded malformed response coverage to include missing `message` as well as missing `action`.
+- Scoped re-reviewer: `Halley` (`019fcbc2-d41c-7b40-a07e-01676f641c33`) marked all findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `npm.cmd test`: exit 0, 153 passed and 1 skipped.
+- Commits:
+  - `dc6e53e67a9eee323bab4b02e73d87b2317192e3` (`feat: add experimental openai provider`).
+  - `ad09b8bc21b4a233054344e50be218cee502b98e` (`fix: normalize openai transport errors`).
+- Manual/user modifications observed: none.
