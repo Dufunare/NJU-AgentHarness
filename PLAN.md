@@ -799,15 +799,19 @@ Task 13 review fix commit: `5634b606f837e5990dd42773ef3dbf42d1fc2641`. Fixes cov
 
 **Interfaces:** WebUI calls the Fastify API only; it has no direct provider, filesystem, or tool logic.
 
-- [ ] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
-- [ ] Run `npm test -- tests/web/webui.test.ts`; expected failure.
-- [ ] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
-- [ ] Create `src/web/app/index.html` with a single `root` element.
-- [ ] Create `main.tsx` using React `createRoot`.
-- [ ] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
-- [ ] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
-- [ ] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
-- [ ] Commit: `feat: add webui screen`.
+- [x] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
+- [x] Run `npm test -- tests/web/webui.test.ts`; expected failure.
+- [x] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
+- [x] Create `src/web/app/index.html` with a single `root` element.
+- [x] Create `main.tsx` using React `createRoot`.
+- [x] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
+- [x] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
+- [x] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
+- [x] Commit: `feat: add webui screen`.
+
+Task 14 completion commit: `3cca93e32bca75d39ced4edb8fd4a7f3101a0936`.
+
+Task 14 review fix commit: `fdace666c7f9522288a44a6a17e244f0e03fa214`. Fixes cover disabling approve/reject controls while either approval request is in flight and RTL coverage for approve/reject API calls with public `approvalId` plus refreshed status/trace.
 
 ## Task 15: Windows Single-File Binary
 

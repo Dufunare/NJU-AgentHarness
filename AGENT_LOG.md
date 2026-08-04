@@ -755,3 +755,29 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `1c962b5` (`docs: add task 13 report`).
   - `5634b606f837e5990dd42773ef3dbf42d1fc2641` (`fix: expose approval errors`).
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 14 - React WebUI
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `e68607ef0c951cf7efaf29aa5d3a9d051c1da271`.
+- Implementer: `Linnaeus` (`019fcc04-f165-7773-a85f-2b51cd2f4cfe`).
+- Scope: Task 14 only, covering Vite React entrypoint, one operational API-backed WebUI screen, scenario selection, run display, trace rows, feedback classification, stop reason, and pending approve/reject controls.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/web/webui.test.ts` failed before `src/web/app/App.tsx` existed.
+  - GREEN: focused WebUI test passed; `npm.cmd run build:web` and `npm.cmd run typecheck` passed.
+- Task reviewer: `Descartes` (`019fcc0e-41fc-77b3-b288-60f660338101`) found two Important issues: approval controls stayed enabled in flight, and tests did not click approve/reject or verify API requests and refreshed state.
+- Fix round 1:
+  - Approve/reject controls are disabled while either approval request is in flight.
+  - React Testing Library tests click approve and reject, assert `approvalId` request payloads, and verify refreshed status/trace.
+- Scoped re-reviewer: `Kuhn` (`019fcc13-cecb-74c3-845a-ec45908a6158`) marked both findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/web/webui.test.ts`: exit 0, 3 passed.
+  - `npm.cmd run build:web`: exit 0 with non-failing Vite `outDir` warning.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 192 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `3cca93e32bca75d39ced4edb8fd4a7f3101a0936` (`feat: add webui screen`).
+  - `fdace666c7f9522288a44a6a17e244f0e03fa214` (`fix: guard pending web approvals`).
+- Accepted note: Vite emits a non-failing warning because required `dist/web` output is outside the app root and is not emptied automatically.
+- Manual/user modifications observed: none.
