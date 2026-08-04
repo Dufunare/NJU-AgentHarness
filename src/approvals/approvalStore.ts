@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { redactSecrets } from "../trace/redact.js";
+import { assertNoConfiguredSecrets } from "../trace/secretPolicy.js";
 import type { ApprovalRequest, ApprovalStore } from "../types.js";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -18,6 +19,7 @@ export class FileApprovalStore implements ApprovalStore {
   ) {}
 
   async saveApproval(request: ApprovalRequest): Promise<void> {
+    assertNoConfiguredSecrets(request, this.secrets);
     await this.write(request.runId, { status: "pending", request });
   }
 

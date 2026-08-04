@@ -44,6 +44,7 @@ describe("OpenAICompatibleProvider", () => {
     expect(received).toEqual({
       url: "https://llm.example/v1/chat/completions",
       method: "POST",
+      signal: expect.any(AbortSignal),
       headers: { "content-type": "application/json", authorization: "Bearer test-secret-token" },
       body: {
         model: "test-model",
@@ -69,15 +70,20 @@ describe("OpenAICompatibleProvider", () => {
 
   test("uses a fixed timeout error when transport does not settle", async () => {
     vi.useFakeTimers();
-    const llm = provider(async () => new Promise(() => undefined));
+    let receivedSignal: AbortSignal | undefined;
+    const llm = provider(async (request) => {
+      receivedSignal = request.signal;
+      return new Promise(() => undefined);
+    });
 
     try {
-      const expectedTimeout = expect(llm.next(input)).rejects.toEqual(
-        new OpenAICompatibleProviderError("timeout", "OpenAI-compatible request timed out."),
-      );
+      const operation = llm.next(input).catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(50);
 
-      await expectedTimeout;
+      const error = await operation;
+      expect(error).toEqual(new OpenAICompatibleProviderError("timeout", "OpenAI-compatible request timed out."));
+      expect(String(error)).not.toContain(credential);
+      expect(receivedSignal?.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }

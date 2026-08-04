@@ -2,6 +2,7 @@ import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { redactSecrets } from "../trace/redact.js";
+import { assertNoConfiguredSecrets } from "../trace/secretPolicy.js";
 import type { PendingRunSnapshot, RunSnapshotStore } from "../types.js";
 
 export class FileRunSnapshotStore implements RunSnapshotStore {
@@ -11,6 +12,7 @@ export class FileRunSnapshotStore implements RunSnapshotStore {
   ) {}
 
   async save(snapshot: PendingRunSnapshot): Promise<void> {
+    assertNoConfiguredSecrets(snapshot, this.secrets);
     await mkdir(this.runsDirectory(), { recursive: true });
     await writeFile(this.snapshotPath(snapshot.runId), `${JSON.stringify(redactSecrets(snapshot, this.secrets), null, 2)}\n`, "utf8");
   }

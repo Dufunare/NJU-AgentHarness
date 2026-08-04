@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -196,7 +196,7 @@ describe("functional CLI", () => {
     vi.stubEnv("OPENAI_API_KEY", secret);
     vi.stubGlobal("fetch", async () => ({
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         choices: [{
           message: {
             content: JSON.stringify({
@@ -222,7 +222,7 @@ describe("functional CLI", () => {
     expect(memoryText).toContain("[REDACTED]");
   });
 
-  test("redacts real-provider credentials from pending approval snapshots", async () => {
+  test("fails closed instead of persisting or rewriting secret-bearing pending actions", async () => {
     const workspace = await mkdtemp(path.join(os.tmpdir(), "harness-cli-snapshot-redaction-"));
     const secret = "pending-provider-secret";
     const configPath = path.join(workspace, "harness.config.json");
@@ -243,7 +243,7 @@ describe("functional CLI", () => {
     vi.stubEnv("OPENAI_API_KEY", secret);
     vi.stubGlobal("fetch", async () => ({
       status: 200,
-      json: async () => ({
+      text: async () => JSON.stringify({
         choices: [{
           message: {
             content: JSON.stringify({
@@ -258,10 +258,95 @@ describe("functional CLI", () => {
     const result = await executeWithDefaultComposition(["run", "--config", configPath, "publish"]);
 
     const run = JSON.parse(result.output) as RunResult;
-    const snapshotText = await readFile(path.join(workspace, ".harness", "runs", `${run.runId}.json`), "utf8");
-    expect(result.exitCode).toBe(3);
-    expect(snapshotText).not.toContain(secret);
-    expect(snapshotText).toContain("[REDACTED]");
+    const traceText = await readFile(path.join(workspace, ".harness", "traces", `${run.runId}.json`), "utf8");
+    await expect(readdir(path.join(workspace, ".harness", "runs"))).rejects.toThrow(/ENOENT/);
+    await expect(readdir(path.join(workspace, ".harness", "approvals"))).rejects.toThrow(/ENOENT/);
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain("Secret-bearing pending approval state cannot be persisted.");
+    expect(result.output).not.toContain(secret);
+    expect(traceText).not.toContain(secret);
+    expect(traceText).not.toContain("[REDACTED]");
+    expect(traceText).not.toContain('"toolResult"');
+  });
+
+  test("resumes an ordinary real-provider pending action without rewriting the action", async () => {
+    const workspace = await mkdtemp(path.join(os.tmpdir(), "harness-cli-real-resume-"));
+    const secret = "ordinary-provider-secret";
+    const configPath = path.join(workspace, "harness.config.json");
+    await writeFile(configPath, JSON.stringify({
+      workspaceRoot: workspace,
+      enabledTools: ["read_file", "write_file", "run_command", "run_tests"],
+      testCommand: "npm test",
+      commandTimeoutMs: 1000,
+      maxRounds: 4,
+      wallClockBudgetMs: 5000,
+      feedbackRetryPolicy: { noProgressThreshold: 2 },
+      outputLimits: { stdoutChars: 8000, stderrChars: 8000, fileContentChars: 16000 },
+      approvalPolicy: { requireApprovalCommands: ["echo needs-approval"] },
+      llm: { provider: "openai_compatible", baseUrl: "https://llm.example/v1", model: "test-model", credentialRef: "OPENAI_API_KEY", timeoutMs: 1000 },
+      memory: { path: ".harness/memory.json" },
+      trace: { path: ".harness/traces" },
+    }), "utf8");
+    const responses = [
+      { message: "need approval", action: { type: "call_tool", tool: "run_command", args: { command: "echo needs-approval" } } },
+      { message: "approved command finished", action: { type: "done", summary: "approved command finished" } },
+    ];
+    vi.stubEnv("OPENAI_API_KEY", secret);
+    vi.stubGlobal("fetch", async () => ({
+      status: 200,
+      text: async () => JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify(responses.shift()),
+          },
+        }],
+      }),
+    }));
+
+    const waiting = await executeWithDefaultComposition(["run", "--config", configPath, "publish"]);
+    const waitingResult = JSON.parse(waiting.output) as RunResult;
+    const approved = await executeWithDefaultComposition(["approve", "--config", configPath, waitingResult.runId, waitingResult.approvalId ?? ""]);
+    const approvedResult = JSON.parse(approved.output) as RunResult;
+    const traceText = await readFile(path.join(workspace, ".harness", "traces", `${waitingResult.runId}.json`), "utf8");
+
+    expect(waiting.exitCode).toBe(3);
+    expect(approved.exitCode).toBe(0);
+    expect(approvedResult).toMatchObject({ runId: waitingResult.runId, status: "completed", stopReason: "completed" });
+    expect(traceText).toContain('"command":"echo needs-approval"');
+    expect(traceText).not.toContain(secret);
+  });
+
+  test("classifies non-json HTTP provider failures without leaking response or credential text", async () => {
+    const workspace = await mkdtemp(path.join(os.tmpdir(), "harness-cli-http-redaction-"));
+    const secret = "http-provider-secret";
+    const configPath = path.join(workspace, "harness.config.json");
+    await writeFile(configPath, JSON.stringify({
+      workspaceRoot: workspace,
+      enabledTools: ["read_file", "write_file", "run_command", "run_tests"],
+      testCommand: "npm test",
+      commandTimeoutMs: 1000,
+      maxRounds: 2,
+      wallClockBudgetMs: 5000,
+      feedbackRetryPolicy: { noProgressThreshold: 2 },
+      outputLimits: { stdoutChars: 8000, stderrChars: 8000, fileContentChars: 16000 },
+      approvalPolicy: { requireApprovalCommands: [] },
+      llm: { provider: "openai_compatible", baseUrl: "https://llm.example/v1", model: "test-model", credentialRef: "OPENAI_API_KEY", timeoutMs: 1000 },
+      memory: { path: ".harness/memory.json" },
+      trace: { path: ".harness/traces" },
+    }), "utf8");
+    vi.stubEnv("OPENAI_API_KEY", secret);
+    vi.stubGlobal("fetch", async () => ({
+      status: 500,
+      text: async () => `<html>upstream ${secret}</html>`,
+    }));
+
+    const result = await executeWithDefaultComposition(["run", "--config", configPath, "finish"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('"stopReason": "fatal_error"');
+    expect(result.output).toContain("OpenAI-compatible provider returned an unsuccessful response.");
+    expect(result.output).not.toContain(secret);
+    expect(result.output).not.toContain("<html>");
   });
 });
 

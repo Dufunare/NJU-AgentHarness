@@ -3,6 +3,7 @@ import type { ContextMessage, LLMProvider, LlmInput, LlmOutput } from "../types.
 export type OpenAICompatibleRequest = {
   url: string;
   method: "POST";
+  signal: AbortSignal;
   headers: Record<string, string>;
   body: {
     model: string;
@@ -41,12 +42,14 @@ export class OpenAICompatibleProvider implements LLMProvider {
       throw new OpenAICompatibleProviderError("configuration", "OpenAI-compatible credential is unavailable.");
     }
 
+    const abort = new AbortController();
     let response: { status: number; body: unknown };
     try {
       response = await withTimeout(
         this.options.transport({
           url: `${this.options.baseUrl.replace(/\/+$/, "")}/chat/completions`,
           method: "POST",
+          signal: abort.signal,
           headers: { "content-type": "application/json", authorization: `Bearer ${credential}` },
           body: {
             model: this.options.model,
@@ -55,6 +58,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
           },
         }),
         this.options.timeoutMs,
+        abort,
       );
     } catch (error) {
       if (error instanceof OpenAICompatibleProviderError && error.code === "timeout") {
@@ -78,9 +82,10 @@ function toOpenAIMessage(message: ContextMessage): { role: "system" | "user" | "
   return { role: "user", content: message.content };
 }
 
-function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+function withTimeout<T>(operation: Promise<T>, timeoutMs: number, abort: AbortController): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
+      abort.abort();
       reject(new OpenAICompatibleProviderError("timeout", "OpenAI-compatible request timed out."));
     }, timeoutMs);
 

@@ -240,9 +240,21 @@ async function credentialSecrets(config: HarnessConfig, credentials: CliCredenti
 }
 
 const fetchTransport: OpenAICompatibleTransport = async (request) => {
-  const response = await fetch(request.url, { method: request.method, headers: request.headers, body: JSON.stringify(request.body) });
-  return { status: response.status, body: await response.json() };
+  const response = await fetch(request.url, { method: request.method, headers: request.headers, body: JSON.stringify(request.body), signal: request.signal });
+  const text = await response.text();
+  return { status: response.status, body: parseResponseBody(text) };
 };
+
+function parseResponseBody(text: string): unknown {
+  if (text.length === 0) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { body: "[NON_JSON_RESPONSE]" };
+  }
+}
 
 async function hiddenPrompt(message: string): Promise<string | undefined> {
   const readline = await import("node:readline/promises");
