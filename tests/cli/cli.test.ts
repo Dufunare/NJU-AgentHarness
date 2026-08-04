@@ -93,14 +93,63 @@ describe("functional CLI", () => {
 
   test("credential set uses a hidden prompt and never writes the secret", async () => {
     let saved: string | undefined;
+    let promptMessage: string | undefined;
     const result = await execute(["provider", "credential", "set", "OPENAI_API_KEY"], {
-      prompt: { hidden: async () => "top-secret" },
+      prompt: { hidden: async (message) => { promptMessage = message; return "top-secret"; } },
       credentials: { set: async (_ref, secret) => { saved = secret; }, status: async () => ({ present: false }), clear: async () => undefined, get: async () => undefined },
     });
 
     expect(result.exitCode).toBe(0);
     expect(saved).toBe("top-secret");
+    expect(promptMessage).toBe("Enter provider credential:");
     expect(result.output).not.toContain("top-secret");
+  });
+
+  test("credential storage failures do not expose the entered secret", async () => {
+    const secret = "synthetic-secret";
+    const result = await execute(["provider", "credential", "set", "OPENAI_API_KEY"], {
+      prompt: { hidden: async () => secret },
+      credentials: { set: async () => { throw new Error(`keychain rejected ${secret}`); }, status: async () => ({ present: false }), clear: async () => undefined, get: async () => undefined },
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).not.toContain(secret);
+  });
+
+  test("credential status and clear use the credential store", async () => {
+    const calls: string[] = [];
+    const credentials = {
+      set: async () => undefined,
+      status: async (ref: string) => { calls.push(`status:${ref}`); return { present: true }; },
+      clear: async (ref: string) => { calls.push(`clear:${ref}`); },
+      get: async () => undefined,
+    };
+
+    const status = await execute(["provider", "credential", "status", "OPENAI_API_KEY"], { credentials });
+    const clear = await execute(["provider", "credential", "clear", "OPENAI_API_KEY"], { credentials });
+
+    expect(status.exitCode).toBe(0);
+    expect(clear.exitCode).toBe(0);
+    expect(calls).toEqual(["status:OPENAI_API_KEY", "clear:OPENAI_API_KEY"]);
+  });
+
+  test("provider check succeeds for scripted and configured credentials", async () => {
+    const scripted = await execute(["provider", "check", "--config", "demo.json"]);
+    const configured = await execute(["provider", "check", "--config", "demo.json"], {
+      loadConfig: async () => ({ ...config, llm: { provider: "openai_compatible", credentialRef: "OPENAI_API_KEY" } } as HarnessConfig),
+      credentials: { set: async () => undefined, status: async () => ({ present: true }), clear: async () => undefined, get: async () => undefined },
+    });
+
+    expect(scripted.exitCode).toBe(0);
+    expect(configured.exitCode).toBe(0);
+  });
+
+  test("unknown commands are usage errors while help succeeds", async () => {
+    const unknown = await execute(["definitely-not-a-command"]);
+    const help = await execute(["--help"]);
+
+    expect(unknown.exitCode).toBe(2);
+    expect(help.exitCode).toBe(0);
   });
 
   test("supports a version smoke command", async () => {

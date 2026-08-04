@@ -49,6 +49,7 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
   const dependencies: CliDependencies = { ...defaultDependencies(), ...overrides };
   const program = new Command();
   let actionExitCode = EXIT_SUCCESS;
+  let unknownCommand = false;
   program.name("harness").version("0.1.0").exitOverride();
   program.configureOutput({ writeOut: (message) => dependencies.output.write(message), writeErr: (message) => dependencies.output.write(message) });
 
@@ -122,8 +123,8 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
       await dependencies.credentials.set(ref, secret);
       dependencies.output.write("Credential stored.");
       return EXIT_SUCCESS;
-    } catch (error) {
-      return failure(dependencies.output, error);
+    } catch {
+      return credentialFailure(dependencies.output);
     }
   })(); });
   credential.command("status <ref>").action(async (ref: string) => { actionExitCode = await (async () => {
@@ -131,8 +132,8 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
       const status = await dependencies.credentials.status(ref);
       dependencies.output.write(status.present ? "Credential is available." : "Credential is missing.");
       return status.present ? EXIT_SUCCESS : EXIT_FAILURE;
-    } catch (error) {
-      return failure(dependencies.output, error);
+    } catch {
+      return credentialFailure(dependencies.output);
     }
   })(); });
   credential.command("clear <ref>").action(async (ref: string) => { actionExitCode = await (async () => {
@@ -140,8 +141,8 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
       await dependencies.credentials.clear(ref);
       dependencies.output.write("Credential cleared.");
       return EXIT_SUCCESS;
-    } catch (error) {
-      return failure(dependencies.output, error);
+    } catch {
+      return credentialFailure(dependencies.output);
     }
   })(); });
 
@@ -151,12 +152,15 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
   return {
     async run(argv) {
       let exitCode = EXIT_SUCCESS;
-      program.on("command:*", () => { exitCode = EXIT_USAGE; });
+      unknownCommand = false;
+      program.on("command:*", () => { unknownCommand = true; });
       try {
         await program.parseAsync(["node", "harness", ...argv], { from: "node" });
-        exitCode = actionExitCode;
+        if (argv.includes("--help") || argv.includes("-h")) return EXIT_SUCCESS;
+        exitCode = unknownCommand ? EXIT_USAGE : actionExitCode;
       } catch (error) {
-        if (error instanceof Error && "code" in error && (error as { code?: string }).code === "commander.version") return EXIT_SUCCESS;
+        if (argv.includes("--help") || argv.includes("-h")) return EXIT_SUCCESS;
+        if (error instanceof Error && "code" in error && ["commander.version", "commander.help"].includes((error as { code?: string }).code ?? "")) return EXIT_SUCCESS;
         if (error instanceof Error && "code" in error && (error as { code?: string }).code?.startsWith("commander.")) {
           return EXIT_USAGE;
         }
@@ -249,6 +253,7 @@ function isDemoScenarioName(value: string): value is DemoScenarioName {
 
 function writeJson(output: CliOutput, value: unknown): void { output.write(JSON.stringify(value, null, 2)); }
 function failure(output: CliOutput, error: unknown): number { output.write(`Error: ${error instanceof Error ? error.message : String(error)}`); return EXIT_FAILURE; }
+function credentialFailure(output: CliOutput): number { output.write("Error: Credential operation failed."); return EXIT_FAILURE; }
 function configurationError(output: CliOutput, error: unknown): number { output.write(`Configuration error: ${error instanceof Error ? error.message : String(error)}`); return EXIT_USAGE; }
 function usageError(output: CliOutput, message: string): number { output.write(`Usage error: ${message}`); return EXIT_USAGE; }
 
