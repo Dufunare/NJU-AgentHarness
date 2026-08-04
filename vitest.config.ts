@@ -8,14 +8,14 @@ export default defineConfig({
           name: "node",
           environment: "node",
           include: ["tests/**/*.test.ts"],
-          exclude: ["tests/web/webui.test.tsx", "tests/web/app/**/*.test.tsx"],
+          exclude: ["tests/web/webui.test.ts", "tests/web/webui.test.tsx", "tests/web/app/**/*.test.tsx"],
         },
       },
       {
         test: {
           name: "web",
           environment: "jsdom",
-          include: ["tests/web/webui.test.tsx", "tests/web/app/**/*.test.tsx"],
+          include: ["tests/web/webui.test.ts", "tests/web/webui.test.tsx", "tests/web/app/**/*.test.tsx"],
         },
       },
     ],
