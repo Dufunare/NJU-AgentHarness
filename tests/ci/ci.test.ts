@@ -43,4 +43,11 @@ describe("dual CI delivery gate", () => {
     expect(gitlabCi).toContain("DOCKER_TLS_CERTDIR: \"\"");
     expect(gitlabCi).toContain("Windows binary artifact production is covered by GitHub Actions");
   });
+
+  test("Vitest offline suite uses a single worker for deterministic local and CI execution", async () => {
+    const config = await readProjectFile("vitest.config.ts");
+
+    expect(config).toContain("fileParallelism: false");
+    expect(config).toContain("maxWorkers: 1");
+  });
 });
