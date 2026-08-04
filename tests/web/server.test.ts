@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { ApprovalRequestError } from "../../src/core/harnessCore.js";
 import { createServer } from "../../src/web/server.js";
 import type { DemoScenarioName, DemoScenarioResult, DemoSession } from "../../src/demos/scenarios.js";
 import type { RunResult, TraceEntry } from "../../src/types.js";
@@ -90,14 +91,39 @@ describe("Fastify web API", () => {
     expect(session.reject).toHaveBeenCalledWith(runResult.runId, "approval-123");
     await server.close();
   });
+
+  test("returns a structured conflict when approval uses a stale approvalId", async () => {
+    const session = demoSession({ approve: vi.fn(async () => { throw new ApprovalRequestError("approval_stale", "Approval generation mismatch."); }) });
+    const server = createServer({ runDemoScenario: vi.fn(), startDemoSession: vi.fn(async () => session) });
+    await server.inject({ method: "POST", url: "/api/run-demo", payload: { scenarioId: "approval-flow" } });
+
+    const response = await server.inject({ method: "POST", url: `/api/run/${runResult.runId}/approve`, payload: { approvalId: "stale-approval" } });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "approval_stale" });
+    await server.close();
+  });
+
+  test("returns a structured conflict when rejection uses a stale approvalId", async () => {
+    const session = demoSession({ reject: vi.fn(async () => { throw new ApprovalRequestError("approval_stale", "Approval generation mismatch."); }) });
+    const server = createServer({ runDemoScenario: vi.fn(), startDemoSession: vi.fn(async () => session) });
+    await server.inject({ method: "POST", url: "/api/run-demo", payload: { scenarioId: "approval-flow" } });
+
+    const response = await server.inject({ method: "POST", url: `/api/run/${runResult.runId}/reject`, payload: { approvalId: "stale-approval" } });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({ error: "approval_stale" });
+    await server.close();
+  });
 });
 
-function demoSession(): DemoSession {
+function demoSession(overrides: Partial<DemoSession> = {}): DemoSession {
   return {
     start: vi.fn(async () => runResult),
     readTrace: vi.fn(async () => traceEntries),
     approve: vi.fn(async () => runResult),
     reject: vi.fn(async () => runResult),
     dispose: vi.fn(async () => undefined),
+    ...overrides,
   };
 }

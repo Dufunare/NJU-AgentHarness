@@ -11,6 +11,7 @@ import {
   type DemoScenarioResult,
   type DemoSession,
 } from "../demos/scenarios.js";
+import { ApprovalRequestError } from "../core/harnessCore.js";
 import type { RunResult, TraceEntry } from "../types.js";
 
 const scenarioNames = ["guardrail-block", "feedback-correction", "no-progress", "approval-flow"] as const satisfies readonly DemoScenarioName[];
@@ -38,6 +39,9 @@ export function createServer(options: WebServerOptions = {}): FastifyInstance {
   }
 
   server.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ApprovalRequestError) {
+      return reply.code(approvalErrorStatus(error.code)).send({ error: error.code });
+    }
     if (typeof error === "object" && error !== null && "validation" in error) {
       return reply.code(400).send({ error: "invalid_request" });
     }
@@ -89,6 +93,20 @@ export function createServer(options: WebServerOptions = {}): FastifyInstance {
   });
 
   return server;
+}
+
+function approvalErrorStatus(code: ApprovalRequestError["code"]): 409 | 503 {
+  switch (code) {
+    case "approval_store_unavailable":
+    case "approval_snapshot_unavailable":
+      return 503;
+    case "approval_conflict":
+    case "approval_stale":
+    case "approval_not_pending":
+    case "approval_runtime_mismatch":
+    case "approval_provider_restore_failed":
+      return 409;
+  }
 }
 
 function isRunDemoBody(value: unknown): value is { scenarioId: DemoScenarioName } {
