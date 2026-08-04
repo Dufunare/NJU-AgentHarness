@@ -60,7 +60,7 @@ export function App() {
   const resolveApproval = async (operation: "approve" | "reject") => {
     const currentRun = run?.runResult;
     if (currentRun?.approvalId === undefined) return;
-    setStatus(`${operation}ing`);
+    setStatus(operation === "approve" ? "approving" : "rejecting");
     setError(undefined);
     try {
       const response = await request<RunResponse>(`/api/run/${currentRun.runId}/${operation}`, {
@@ -76,6 +76,7 @@ export function App() {
   };
 
   const pending = run?.runResult.status === "waiting_for_approval" && run.runResult.approvalId !== undefined;
+  const resolvingApproval = status === "approving" || status === "rejecting";
 
   return (
     <main style={styles.page}>
@@ -122,8 +123,8 @@ export function App() {
           <h2>Pending approval</h2>
           <p style={styles.summary}>Approval ID: {run.runResult.approvalId}</p>
           <div style={styles.controls}>
-            <button type="button" onClick={() => void resolveApproval("approve")}>Approve</button>
-            <button type="button" onClick={() => void resolveApproval("reject")}>Reject</button>
+            <button type="button" onClick={() => void resolveApproval("approve")} disabled={resolvingApproval}>Approve</button>
+            <button type="button" onClick={() => void resolveApproval("reject")} disabled={resolvingApproval}>Reject</button>
           </div>
         </section>
       )}

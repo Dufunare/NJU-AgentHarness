@@ -1,9 +1,14 @@
 import "@testing-library/jest-dom/vitest";
 import { createElement } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "../../src/web/app/App.js";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const runResponse = {
   runResult: {
@@ -45,6 +50,7 @@ const runResponse = {
     },
   ],
 };
+const pendingTraceEntry = runResponse.traceEntries[0]!;
 
 describe("WebUI", () => {
   test("runs a selected scenario and renders its pending approval state", async () => {
@@ -75,7 +81,72 @@ describe("WebUI", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
   });
+
+  test.each([
+    ["approve", "Approve", completedResponse("approved")],
+    ["reject", "Reject", completedResponse("rejected")],
+  ] as const)("sends the approval id and refreshes the trace after %s", async (operation, buttonName, resolution) => {
+    const resolutionResponse = deferred<Response>();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/scenarios") return jsonResponse({ scenarios: ["approval-flow"] });
+      if (url === "/api/run-demo") return jsonResponse(runResponse);
+      if (url === `/api/run/run-123/${operation}`) {
+        expect(init).toMatchObject({ method: "POST", body: JSON.stringify({ approvalId: "approval-123" }) });
+        return resolutionResponse.promise;
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(createElement(App));
+    await screen.findByRole("button", { name: "Run" });
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await screen.findByRole("button", { name: buttonName });
+
+    fireEvent.click(screen.getByRole("button", { name: buttonName }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      `/api/run/run-123/${operation}`,
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ approvalId: "approval-123" }) }),
+    ));
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
+
+    resolutionResponse.resolve(jsonResponse(resolution));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(resolution.runResult.status));
+    expect(screen.getByText(`Decision: ${resolution.traceEntries[0]?.decision?.message}`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
 });
+
+function completedResponse(status: "approved" | "rejected") {
+  return {
+    runResult: {
+      ...runResponse.runResult,
+      status: "completed",
+      stopReason: status === "approved" ? "completed" : "rejected",
+      summary: `Approval ${status}.`,
+      approvalId: undefined,
+    },
+    traceEntries: [{
+      ...pendingTraceEntry,
+      decision: {
+        ...pendingTraceEntry.decision,
+        message: `Approval ${status}.`,
+      },
+      approvalState: status,
+      stopReason: status === "approved" ? "completed" : "rejected",
+    }],
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  return { promise, resolve };
+}
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
