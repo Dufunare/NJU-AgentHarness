@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { FileApprovalStore } from "../approvals/approvalStore.js";
 import { FileRunSnapshotStore } from "../approvals/runSnapshotStore.js";
@@ -167,7 +169,19 @@ function createAllowlistedToolRegistry(allowedCommands: readonly string[]): Tool
 }
 
 function mockScriptDirectory(): string {
-  return path.resolve(process.cwd(), "examples", "mock-scripts");
+  let directory = path.dirname(fileURLToPath(import.meta.url));
+  while (true) {
+    const candidate = path.join(directory, "examples", "mock-scripts");
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+
+    const parent = path.dirname(directory);
+    if (parent === directory) {
+      throw new Error("Unable to locate bundled mock scripts.");
+    }
+    directory = parent;
+  }
 }
 
 class DemoFeedbackEngine implements FeedbackEngine {

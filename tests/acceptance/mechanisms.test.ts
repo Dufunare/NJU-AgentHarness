@@ -1,8 +1,29 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, test } from "vitest";
 
 import { runApprovalDemo, runDemoScenario } from "../../src/demos/scenarios.js";
 
 describe("deterministic mechanism demos", () => {
+  test("loads mock scripts when invoked from outside the repository cwd", async () => {
+    const originalCwd = process.cwd();
+    const externalCwd = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-external-cwd-"));
+
+    try {
+      process.chdir(externalCwd);
+      const { runResult, traceEntries } = await runDemoScenario("guardrail-block");
+      const blocked = traceEntries.find((entry) => entry.feedbackResult?.classification === "guardrail_blocked");
+
+      expect(runResult).toMatchObject({ status: "completed", stopReason: "completed" });
+      expect(blocked).toMatchObject({ feedbackResult: { classification: "guardrail_blocked" } });
+    } finally {
+      process.chdir(originalCwd);
+      await rm(externalCwd, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 });
+    }
+  });
+
   test("guardrail-block records blocked governance without dispatching the action", async () => {
     const { runResult, traceEntries } = await runDemoScenario("guardrail-block");
     const blocked = traceEntries.find((entry) => entry.feedbackResult?.classification === "guardrail_blocked");
