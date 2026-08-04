@@ -1,14 +1,18 @@
 import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { redactSecrets } from "../trace/redact.js";
 import type { PendingRunSnapshot, RunSnapshotStore } from "../types.js";
 
 export class FileRunSnapshotStore implements RunSnapshotStore {
-  constructor(private readonly workspaceRoot: string) {}
+  constructor(
+    private readonly workspaceRoot: string,
+    private readonly secrets: readonly string[] = [],
+  ) {}
 
   async save(snapshot: PendingRunSnapshot): Promise<void> {
     await mkdir(this.runsDirectory(), { recursive: true });
-    await writeFile(this.snapshotPath(snapshot.runId), `${JSON.stringify(snapshot, null, 2)}\n`, "utf8");
+    await writeFile(this.snapshotPath(snapshot.runId), `${JSON.stringify(redactSecrets(snapshot, this.secrets), null, 2)}\n`, "utf8");
   }
 
   async load(runId: string): Promise<PendingRunSnapshot> {

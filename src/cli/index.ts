@@ -224,8 +224,8 @@ async function createRealCore(config: HarnessConfig, credentials: CliCredentials
     : new OpenAICompatibleProvider({ ...config.llm, credentials: { [config.llm.credentialRef]: credential }, transport: fetchTransport });
   return new HarnessCore({
     config, llm, tools: createToolRegistry(), governance: createGovernanceEngine({ workspaceRoot: config.workspaceRoot, requireApprovalCommands: config.approvalPolicy.requireApprovalCommands }),
-    feedback: createFeedbackEngine({ noProgressThreshold: config.feedbackRetryPolicy.noProgressThreshold }), memory: new JsonMemoryStore(config.memory.path),
-    trace: new JsonTraceStore(config.trace.path, secrets), approvals: new FileApprovalStore(config.workspaceRoot), snapshots: new FileRunSnapshotStore(config.workspaceRoot),
+    feedback: createFeedbackEngine({ noProgressThreshold: config.feedbackRetryPolicy.noProgressThreshold }), memory: new JsonMemoryStore(config.memory.path, secrets),
+    trace: new JsonTraceStore(config.trace.path, secrets), approvals: new FileApprovalStore(config.workspaceRoot), snapshots: new FileRunSnapshotStore(config.workspaceRoot, secrets),
   });
 }
 
