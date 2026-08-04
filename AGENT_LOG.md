@@ -699,3 +699,34 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `4be2d88cf497987db5ef5994128285a8a2d4f8e5` (`feat: add credential store`).
   - `d94d82dc8636ec4ca419d92e5e3677673db650a1` (`fix: fall back when keychain unavailable`).
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 12 - Functional CLI
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `14d796be25de203a938db24a311acd63d319b609`.
+- Implementer: `Cicero` (`019fcbd8-30bb-7772-a30c-0f5f3dbcb683`).
+- Scope: Task 12 only, covering Commander CLI commands for run, demo, trace, config validation, provider check, credential set/status/clear, approval/rejection, version output, stable exit codes, and real module wiring with injectable test seams.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/cli/cli.test.ts` failed before `src/cli/index.ts` existed.
+  - GREEN: initial CLI tests passed with 9 tests; `npm.cmd run build:server` passed.
+- Task reviewer: `Boyle` (`019fcbe1-cc85-7902-9ba7-690c75252df5`) found two Important issues and two Minors: unknown commands exited 0, credential storage errors could echo a secret, help returned usage failure, and command-interface coverage was thin.
+- Fix round 1:
+  - Unknown commands return usage exit code 2.
+  - Credential command storage failures use generic output and do not echo submitted secrets.
+  - `--help` returns 0.
+  - Tests cover credential status/clear, successful provider checks, hidden prompt use, and command-interface exits.
+- Scoped re-reviewer: `Banach` (`019fcbe7-c83f-79f3-9ffa-3d59f879679f`) marked original findings addressed and found one new Important: positional `--help` after `--` could still force exit 0.
+- Fix round 2:
+  - Removed raw argv help detection so only Commander help/version exits are successful.
+  - Added regression for `run --config missing-config.json -- --help` preserving configuration failure exit 2.
+- Scoped re-reviewer: `Poincare` (`019fcbec-4c25-7ec3-8d78-b8a83d692366`) marked the fix ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 14 passed.
+  - `npm.cmd run build:server`: exit 0.
+  - `npm.cmd test`: exit 0, 175 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b` (`feat: add functional cli`).
+  - `ff6bcef63e6c06838a31aba48b6bba608d45b809` (`fix: harden cli exit and credential handling`).
+  - `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d` (`fix: preserve cli failures after option terminator`).
+- Manual/user modifications observed: none.

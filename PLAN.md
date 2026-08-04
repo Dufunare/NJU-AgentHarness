@@ -755,16 +755,20 @@ Task 11 review fix commit: `d94d82dc8636ec4ca419d92e5e3677673db650a1`. Fixes cov
 
 **Interfaces:** commands `harness run --config <path> "<goal>"`, `harness demo <scenario>`, `harness trace <run-id>`, `harness config validate --config <path>`, `harness provider check --config <path>`, `harness provider credential set/status/clear <ref>`, `harness approve <run-id> <approval-id>`, `harness reject <run-id> <approval-id>`.
 
-- [ ] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
-- [ ] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
-- [ ] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
-- [ ] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
-- [ ] Implement Commander commands wired to real modules.
-- [ ] Ensure `provider credential set` uses hidden input and never echoes the secret.
-- [ ] Ensure `trace` reads persisted trace by run id.
-- [ ] Add `--version` command and smoke behavior needed by Windows binary CI.
-- [ ] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
-- [ ] Commit: `feat: add functional cli`.
+- [x] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
+- [x] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
+- [x] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
+- [x] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
+- [x] Implement Commander commands wired to real modules.
+- [x] Ensure `provider credential set` uses hidden input and never echoes the secret.
+- [x] Ensure `trace` reads persisted trace by run id.
+- [x] Add `--version` command and smoke behavior needed by Windows binary CI.
+- [x] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
+- [x] Commit: `feat: add functional cli`.
+
+Task 12 completion commit: `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b`.
+
+Task 12 review fix commits: `ff6bcef63e6c06838a31aba48b6bba608d45b809`, `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d`. Fixes cover unknown-command exit code 2, secret-safe credential command errors, help exit semantics, credential status/clear/provider-check/hidden-prompt coverage, and preserving real command failures when `--help` is a positional argument after `--`.
 
 ## Task 13: Fastify Web API
 
