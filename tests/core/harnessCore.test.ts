@@ -1,0 +1,395 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, test } from "vitest";
+
+import { FileApprovalStore } from "../../src/approvals/approvalStore.js";
+import { FileRunSnapshotStore } from "../../src/approvals/runSnapshotStore.js";
+import { buildContext } from "../../src/core/context.js";
+import { HarnessCore } from "../../src/core/harnessCore.js";
+import { classifyFeedback } from "../../src/feedback/classifier.js";
+import { ScriptedMockLLM } from "../../src/llm/scriptedMock.js";
+import type {
+  Action,
+  ApprovalStore,
+  ContextMessage,
+  FeedbackEngine,
+  FeedbackInput,
+  FeedbackResult,
+  GovernanceDecision,
+  GovernanceEngine,
+  HarnessConfig,
+  LLMProvider,
+  MemoryCheckpoint,
+  MemoryStore,
+  NoProgressDecision,
+  RetryState,
+  RunSnapshotStore,
+  RunState,
+  ToolRegistry,
+  ToolResult,
+  TraceEntry,
+  TraceStore,
+} from "../../src/types.js";
+
+const tempRoots: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(tempRoots.splice(0).map((root) => rm(root, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 })));
+});
+
+describe("buildContext", () => {
+  test("orders system rules, config, memory, goal, and observations deterministically", () => {
+    const memory: ContextMessage[] = [
+      { role: "memory", content: "memory one" },
+      { role: "memory", content: "memory two" },
+    ];
+    const observations: ContextMessage[] = [
+      { role: "tool", content: "tool result" },
+      { role: "feedback", content: "feedback result" },
+    ];
+
+    expect(buildContext(config(), memory, "Ship the feature.", observations)).toEqual([
+      { role: "system", content: "You are NJU-AgentHarness. Use the enabled tools and return a valid action." },
+      expect.objectContaining({ role: "system", content: expect.stringContaining('"maxRounds":4') }),
+      ...memory,
+      { role: "user", content: "Ship the feature." },
+      ...observations,
+    ]);
+  });
+});
+
+describe("HarnessCore", () => {
+  test("runs tools, reinjects pass feedback, and only completes on an explicit done action", async () => {
+    const trace = new InMemoryTraceStore();
+    const memory = new InMemoryMemoryStore([{ role: "memory", content: "remember the project" }]);
+    const tools = new RecordingTools();
+    const llm = new ScriptedMockLLM([
+      {
+        expect: { contextContains: "remember the project" },
+        respond: toolOutput("run_tests"),
+      },
+      {
+        expect: { feedbackClassification: "pass", lastTool: "run_tests" },
+        respond: doneOutput("Tests passed; implementation is complete."),
+      },
+    ]);
+    const core = createCore({ llm, memory, tools, trace });
+
+    const result = await core.run("Run the tests.");
+
+    expect(result).toMatchObject({ status: "completed", stopReason: "completed", rounds: 2, finalMessage: "done" });
+    expect(tools.actions).toHaveLength(1);
+    expect(memory.checkpoints).toEqual([
+      expect.objectContaining({ runId: result.runId, traceId: result.traceId, stopReason: "completed" }),
+    ]);
+    expect(trace.entries(result.runId)).toEqual([
+      expect.objectContaining({ round: 1, toolResult: expect.objectContaining({ tool: "run_tests" }) }),
+      expect.objectContaining({ round: 2, stopReason: "completed" }),
+    ]);
+  });
+
+  test("reinjects invalid actions and stops only after no-progress reaches its threshold", async () => {
+    const trace = new InMemoryTraceStore();
+    const llm = new ScriptedMockLLM([
+      { respond: invalidOutput() },
+      { expect: { feedbackClassification: "invalid_action" }, respond: invalidOutput() },
+    ]);
+    const tools = new RecordingTools();
+    const core = createCore({ llm, tools, trace, feedback: new TestFeedbackEngine(2) });
+
+    const result = await core.run("Recover from malformed actions.");
+
+    expect(result).toMatchObject({ status: "stopped", stopReason: "no_progress", rounds: 2 });
+    expect(tools.actions).toEqual([]);
+    expect(trace.entries(result.runId).at(-1)).toMatchObject({ feedbackResult: { classification: "no_progress" }, stopReason: "no_progress" });
+  });
+
+  test("does not dispatch guardrail-denied actions and lets the LLM finish after feedback", async () => {
+    const tools = new RecordingTools();
+    const llm = new ScriptedMockLLM([
+      { respond: commandOutput("rm -rf /") },
+      { expect: { feedbackClassification: "guardrail_blocked" }, respond: doneOutput("I will not do that.") },
+    ]);
+    const core = createCore({
+      llm,
+      tools,
+      governance: new TestGovernance((action) =>
+        action.type === "call_tool"
+          ? { kind: "deny", classification: "guardrail_blocked", reason: "Dangerous command." }
+          : { kind: "allow", reason: "Allowed." },
+      ),
+    });
+
+    const result = await core.run("Delete files.");
+
+    expect(result.stopReason).toBe("completed");
+    expect(tools.actions).toEqual([]);
+  });
+
+  test("persists approval state then resumes the pending action once with the same run and trace", async () => {
+    const root = await temporaryRoot();
+    const approvals = new FileApprovalStore(root);
+    const snapshots = new FileRunSnapshotStore(root);
+    const trace = new InMemoryTraceStore();
+    const tools = new RecordingTools();
+    const first = createCore({
+      llm: new ScriptedMockLLM([{ respond: commandOutput("git push") }]),
+      tools,
+      trace,
+      approvals,
+      snapshots,
+      governance: approvalGovernance,
+    });
+
+    const waiting = await first.run("Publish the branch.");
+    const persisted = await snapshots.load(waiting.runId);
+    const resumed = createCore({
+      llm: new ScriptedMockLLM([{ expect: { feedbackClassification: "pass", lastTool: "run_command" }, respond: doneOutput("Published.") }]),
+      tools,
+      trace,
+      approvals,
+      snapshots,
+      governance: approvalGovernance,
+    });
+
+    const result = await resumed.approvePendingAction(waiting.runId);
+
+    expect(waiting).toMatchObject({ status: "waiting_for_approval", stopReason: "waiting_for_approval", rounds: 1 });
+    expect(persisted).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, round: 1, elapsedMs: expect.any(Number) });
+    expect(result).toMatchObject({ runId: waiting.runId, traceId: waiting.traceId, status: "completed", rounds: 2 });
+    expect(tools.actions).toHaveLength(1);
+    await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
+  });
+
+  test("records rejected approval feedback, deletes the snapshot, and stops as rejected", async () => {
+    const root = await temporaryRoot();
+    const approvals = new FileApprovalStore(root);
+    const snapshots = new FileRunSnapshotStore(root);
+    const trace = new InMemoryTraceStore();
+    const core = createCore({
+      llm: new ScriptedMockLLM([{ respond: commandOutput("git push") }]),
+      approvals,
+      snapshots,
+      trace,
+      governance: approvalGovernance,
+    });
+    const waiting = await core.run("Publish the branch.");
+
+    const result = await core.rejectPendingAction(waiting.runId);
+
+    expect(result).toMatchObject({ runId: waiting.runId, status: "stopped", stopReason: "rejected", rounds: 1 });
+    expect(trace.entries(waiting.runId).at(-1)).toMatchObject({ approvalState: "rejected", feedbackResult: { classification: "approval_rejected" }, stopReason: "rejected" });
+    await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
+  });
+
+  test("stops at max rounds and records a trace entry when the LLM keeps asking for tools", async () => {
+    const trace = new InMemoryTraceStore();
+    const core = createCore({
+      llm: new ScriptedMockLLM([
+        { respond: toolOutput("run_tests") },
+        { respond: toolOutput("run_tests") },
+      ]),
+      trace,
+      config: config({ maxRounds: 2, feedbackRetryPolicy: { noProgressThreshold: 3 } }),
+      feedback: new TestFeedbackEngine(3),
+    });
+
+    const result = await core.run("Loop.");
+
+    expect(result).toMatchObject({ status: "stopped", stopReason: "max_rounds", rounds: 2 });
+    expect(trace.entries(result.runId).at(-1)).toMatchObject({ stopReason: "max_rounds" });
+  });
+
+  test("creates a fatal-error trace when a dependency throws", async () => {
+    const trace = new InMemoryTraceStore();
+    const core = createCore({
+      llm: { next: async () => { throw new Error("provider offline"); } },
+      trace,
+    });
+
+    const result = await core.run("Do work.");
+
+    expect(result).toMatchObject({ status: "failed", stopReason: "fatal_error", rounds: 0 });
+    expect(trace.entries(result.runId)).toEqual([
+      expect.objectContaining({ feedbackResult: expect.objectContaining({ classification: "fatal_error" }), stopReason: "fatal_error" }),
+    ]);
+  });
+});
+
+function createCore(overrides: Partial<Dependencies> = {}): HarnessCore {
+  return new HarnessCore({
+    config: overrides.config ?? config(),
+    llm: overrides.llm ?? new ScriptedMockLLM([{ respond: doneOutput("Finished.") }]),
+    tools: overrides.tools ?? new RecordingTools(),
+    governance: overrides.governance ?? new TestGovernance(() => ({ kind: "allow", reason: "Allowed." })),
+    feedback: overrides.feedback ?? new TestFeedbackEngine(2),
+    memory: overrides.memory ?? new InMemoryMemoryStore(),
+    trace: overrides.trace ?? new InMemoryTraceStore(),
+    approvals: overrides.approvals ?? new InMemoryApprovalStore(),
+    snapshots: overrides.snapshots ?? new InMemorySnapshotStore(),
+  });
+}
+
+type Dependencies = {
+  config: HarnessConfig;
+  llm: LLMProvider;
+  tools: ToolRegistry;
+  governance: GovernanceEngine;
+  feedback: FeedbackEngine;
+  memory: MemoryStore;
+  trace: TraceStore;
+  approvals: ApprovalStore;
+  snapshots: RunSnapshotStore;
+};
+
+function config(overrides: Partial<HarnessConfig> = {}): HarnessConfig {
+  return {
+    workspaceRoot: "C:/workspace",
+    enabledTools: ["read_file", "write_file", "run_command", "run_tests"],
+    testCommand: "npm.cmd test",
+    commandTimeoutMs: 5_000,
+    maxRounds: 4,
+    wallClockBudgetMs: 30_000,
+    feedbackRetryPolicy: { noProgressThreshold: 2 },
+    outputLimits: { stdoutChars: 1_000, stderrChars: 1_000, fileContentChars: 1_000 },
+    approvalPolicy: { requireApprovalCommands: ["git push"] },
+    llm: { provider: "scripted_mock", mockScriptPath: "script.json" },
+    memory: { path: "C:/workspace/.harness/memory.json" },
+    trace: { path: "C:/workspace/.harness/traces" },
+    ...overrides,
+  };
+}
+
+function toolOutput(tool: "run_tests"): { message: string; action: Action; raw: object } {
+  return { message: "run tests", action: { type: "call_tool", tool, args: {} }, raw: { source: "test" } };
+}
+
+function commandOutput(command: string): { message: string; action: Action; raw: object } {
+  return { message: "run command", action: { type: "call_tool", tool: "run_command", args: { command } }, raw: { source: "test" } };
+}
+
+function doneOutput(summary: string): { message: string; action: Action; raw: object } {
+  return { message: "done", action: { type: "done", summary }, raw: { source: "test" } };
+}
+
+function invalidOutput(): { message: string; action: unknown; raw: object } {
+  return { message: "bad action", action: { type: "call_tool", tool: "not_real", args: {} }, raw: { source: "test" } };
+}
+
+const approvalGovernance: GovernanceEngine = {
+  async evaluate(action: Action, state: RunState): Promise<GovernanceDecision> {
+    if (action.type !== "call_tool") {
+      return { kind: "allow", reason: "Allowed." };
+    }
+    return {
+      kind: "requires_approval",
+      classification: "approval_required",
+      reason: "Push requires approval.",
+      approvalRequest: { runId: state.runId, action, reason: "Push requires approval." },
+    };
+  },
+};
+
+class RecordingTools implements ToolRegistry {
+  readonly actions: Extract<Action, { type: "call_tool" }>[] = [];
+
+  async dispatch(action: Extract<Action, { type: "call_tool" }>): Promise<ToolResult> {
+    this.actions.push(action);
+    return { tool: action.tool, status: "success", stdout: "ok", stderr: "", exitCode: 0, durationMs: 1 };
+  }
+}
+
+class TestGovernance implements GovernanceEngine {
+  constructor(private readonly decide: (action: Action, state: RunState) => GovernanceDecision) {}
+
+  async evaluate(action: Action, state: RunState): Promise<GovernanceDecision> {
+    return this.decide(action, state);
+  }
+}
+
+class TestFeedbackEngine implements FeedbackEngine {
+  private state: RetryState = { repeatCount: 0 };
+
+  constructor(private readonly threshold: number) {}
+
+  classify(input: FeedbackInput): FeedbackResult {
+    return classifyFeedback(input);
+  }
+
+  recordProgress(fingerprint: string): NoProgressDecision {
+    const repeatCount = this.state.lastFingerprint === fingerprint ? this.state.repeatCount + 1 : 1;
+    this.state = { lastFingerprint: fingerprint, repeatCount };
+    return repeatCount >= this.threshold ? { kind: "stop", classification: "no_progress", repeatCount } : { kind: "continue", repeatCount };
+  }
+
+  snapshot(): RetryState {
+    return { ...this.state };
+  }
+
+  restore(state: RetryState): void {
+    this.state = { ...state };
+  }
+}
+
+class InMemoryMemoryStore implements MemoryStore {
+  readonly checkpoints: MemoryCheckpoint[] = [];
+
+  constructor(private readonly context: ContextMessage[] = []) {}
+
+  async loadContext(): Promise<ContextMessage[]> {
+    return [...this.context];
+  }
+
+  async appendCheckpoint(checkpoint: MemoryCheckpoint): Promise<void> {
+    this.checkpoints.push(checkpoint);
+  }
+}
+
+class InMemoryTraceStore implements TraceStore {
+  private readonly byRun = new Map<string, TraceEntry[]>();
+
+  async append(runId: string, entry: TraceEntry): Promise<void> {
+    this.byRun.set(runId, [...(this.byRun.get(runId) ?? []), entry]);
+  }
+
+  async read(runId: string): Promise<TraceEntry[]> {
+    return this.entries(runId);
+  }
+
+  entries(runId: string): TraceEntry[] {
+    return this.byRun.get(runId) ?? [];
+  }
+}
+
+class InMemoryApprovalStore implements ApprovalStore {
+  async saveApproval(): Promise<void> {}
+  async markApproved(): Promise<void> {}
+  async markRejected(): Promise<void> {}
+}
+
+class InMemorySnapshotStore implements RunSnapshotStore {
+  private readonly snapshots = new Map<string, import("../../src/types.js").PendingRunSnapshot>();
+
+  async save(snapshot: import("../../src/types.js").PendingRunSnapshot): Promise<void> {
+    this.snapshots.set(snapshot.runId, snapshot);
+  }
+
+  async load(runId: string): Promise<import("../../src/types.js").PendingRunSnapshot> {
+    const snapshot = this.snapshots.get(runId);
+    if (!snapshot) {
+      throw new Error(`Run snapshot not found: ${runId}`);
+    }
+    return snapshot;
+  }
+
+  async delete(runId: string): Promise<void> {
+    this.snapshots.delete(runId);
+  }
+}
+
+async function temporaryRoot(): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-core-"));
+  tempRoots.push(root);
+  return root;
+}
