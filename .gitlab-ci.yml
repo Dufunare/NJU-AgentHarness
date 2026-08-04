@@ -1,0 +1,24 @@
+stages:
+  - test
+  - package
+
+default:
+  image: node:22-bookworm
+  before_script:
+    - npm ci
+
+unit-test:
+  stage: test
+  script:
+    - npm run ci:offline
+    - npm run demo:deterministic
+
+docker-build:
+  stage: package
+  image: docker:27
+  services:
+    - docker:27-dind
+  before_script: []
+  script:
+    - docker build -t nju-agent-harness-demo:gitlab .
+    - echo "Windows binary artifact production is covered by GitHub Actions when no NJU GitLab Windows runner is available."

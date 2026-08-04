@@ -835,3 +835,28 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `bb73fc4fed7a70be96c5c693e67b536b264d2ec9` (`chore: harden docker demo packaging`).
 - Accepted note: `.dockerignore` may later add uncommon credential bundle extensions such as `.p12` or `.pfx`; this is not required for V0.
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 17 - Dual CI and Final Delivery Gate
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `9181964`.
+- Scope: Task 17 only, covering GitHub Actions, NJU GitLab CI, README delivery sections, final CI/CD evidence placeholders, reflection skeleton, deterministic demo CI script, and final delivery gate documentation.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/ci tests/docs` failed with 6 expected failures because `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, and required README delivery sections were absent or incomplete.
+  - GREEN: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests after adding the delivery CI/docs surface.
+- Implementation notes:
+  - GitHub Actions runs `npm ci`, `npm run ci:offline`, deterministic demos, Docker build, and a Windows binary artifact job with smoke commands and artifact upload.
+  - NJU GitLab CI includes `unit-test`, calls the same offline and deterministic demo scripts, and documents that Windows artifact production is covered by GitHub Actions when no Windows runner is available.
+  - Final evidence fields remain explicitly `FINAL_DELIVERY_REQUIRED`; no external GitHub Actions, NJU GitLab, or Render URLs were invented.
+  - `REFLECTION.md` is a skeleton only and states that the 1500-2500 Chinese-character body must be student-authored.
+  - `vitest.config.ts` now disables file parallelism so full-suite command-timeout tests remain deterministic under CI load; harness behavior was not changed.
+- Verification:
+  - `npm.cmd test -- tests/ci tests/docs`: exit 0, 6 passed.
+  - `npm.cmd run demo:deterministic`: exit 0.
+  - `npm.cmd run build`: exit 0 with the known non-failing Vite outDir warning.
+  - `npm.cmd run ci:offline`: exit 0, 205 passed and 1 skipped.
+  - `npm.cmd run build:binary`: exit 0 and produced `artifacts/nju-agent-harness-win-x64.exe`.
+  - Binary `--version`: exit 0, `0.1.0`.
+  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block smoke.
+  - Docker runtime smoke was not executed because `docker` is not installed on this host.
+- Manual/user modifications observed: none.

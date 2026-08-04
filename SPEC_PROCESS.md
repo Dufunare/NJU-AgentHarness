@@ -380,3 +380,11 @@ Process state: Pre-Implementation Gate remains open until the human confirms the
 - SPEC/PLAN status: revised and approved for formal implementation.
 - Pre-Implementation Gate: closed.
 - Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
+
+## 2026-08-04 - Task 17 Delivery Gate Notes
+
+- Task 17 added dual CI definitions and delivery documentation without marking external evidence complete.
+- Final GitHub Actions URL, NJU GitLab URL or screenshot reference, final commit hash, statuses, Docker build status, and Render public WebUI URL remain `FINAL_DELIVERY_REQUIRED`.
+- The README public mock-only WebUI URL also remains `FINAL_DELIVERY_REQUIRED` until Render is actually deployed and verified.
+- The reflection file is only a skeleton; the final 1500-2500 Chinese-character body must be written by the student.
+- Local verification confirmed the offline test/build/demo/binary paths. Docker verification is deferred to an environment with Docker installed, and external GitHub Actions, NJU GitLab, and Render checks are final delivery actions rather than local Task 17 evidence.
