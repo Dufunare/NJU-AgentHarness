@@ -25,9 +25,9 @@ describe("Windows binary packaging", () => {
   });
 
   test("declares the keytar native addon as a package asset", async () => {
-    const script = await readProjectFile("scripts/build-binary.mjs");
+    const packageJson = JSON.parse(await readProjectFile("package.json")) as { pkg?: { assets?: string[] } };
 
-    expect(script).toMatch(/keytar[\\/]build[\\/]Release[\\/]keytar\.node/);
+    expect(packageJson.pkg?.assets).toContain("node_modules/keytar/build/Release/keytar.node");
   });
 
   test("lists the Windows CI binary smoke commands", async () => {
