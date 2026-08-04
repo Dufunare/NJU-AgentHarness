@@ -733,17 +733,21 @@ Task 10 review fix commit: `ad09b8bc21b4a233054344e50be218cee502b98e`. Fixes cov
 
 **Interfaces:** `CredentialStore.set(ref, secret)`, `CredentialStore.get(ref)`, `CredentialStore.status(ref)`, `CredentialStore.clear(ref)`; OS keychain adapter is lazy-loaded.
 
-- [ ] Write OS keychain contract test using a test double for set/status/get/clear.
-- [ ] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
-- [ ] Write environment fallback test for `OPENAI_API_KEY`-style source.
-- [ ] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
-- [ ] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
-- [ ] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
-- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
-- [ ] Implement credential resolution order: OS keychain, environment or `.env`, missing.
-- [ ] Add `.env` to `.gitignore` and `.env.example` with variable names only.
-- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
-- [ ] Commit: `feat: add credential store`.
+- [x] Write OS keychain contract test using a test double for set/status/get/clear.
+- [x] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
+- [x] Write environment fallback test for `OPENAI_API_KEY`-style source.
+- [x] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
+- [x] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
+- [x] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
+- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
+- [x] Implement credential resolution order: OS keychain, environment or `.env`, missing.
+- [x] Add `.env` to `.gitignore` and `.env.example` with variable names only.
+- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
+- [x] Commit: `feat: add credential store`.
+
+Task 11 completion commit: `4be2d88cf497987db5ef5994128285a8a2d4f8e5`.
+
+Task 11 review fix commit: `d94d82dc8636ec4ca419d92e5e3677673db650a1`. Fixes cover environment and `.env` fallback when keychain load/read fails, default native-module lazy-load coverage, and present/missing-only public credential status.
 
 ## Task 12: Functional CLI
 

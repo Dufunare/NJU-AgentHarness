@@ -674,3 +674,28 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `dc6e53e67a9eee323bab4b02e73d87b2317192e3` (`feat: add experimental openai provider`).
   - `ad09b8bc21b4a233054344e50be218cee502b98e` (`fix: normalize openai transport errors`).
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 11 - CredentialStore and First-Run Credential Flow
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `4961e594e4e22958ee5936c3115678d7e6142c8e`.
+- Implementer: `Plato` (`019fcbc7-6012-7c51-914a-746d98ffc122`).
+- Scope: Task 11 only, covering `CredentialStore`, lazy OS keychain adapter boundary, environment and `.env` fallbacks, and reusable first-run credential flow helpers for later CLI wiring.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/credentials/credentials.test.ts` failed before credential modules existed.
+  - GREEN: focused credential tests passed; `npm.cmd run ci:offline` passed with 159 tests and 1 skipped after initial implementation.
+- Task reviewer: `Goodall` (`019fcbcd-8f71-79d0-b15e-5370966af83a`) found three Important issues: fallback did not occur when keychain failed, lazy-load coverage only proved injected loader behavior, and public status exposed backing source.
+- Fix round 1:
+  - Keychain load/read failures now continue to environment and `.env` fallback.
+  - Default mock-only lazy-load coverage now fails if `osKeychain` or `keytar` import/initialize.
+  - Public credential status and first-run results expose only present/missing or required status, not backing source.
+- Scoped re-reviewer: `Pascal` (`019fcbd3-8988-7571-822e-f49595ede569`) marked all findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 161 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `4be2d88cf497987db5ef5994128285a8a2d4f8e5` (`feat: add credential store`).
+  - `d94d82dc8636ec4ca419d92e5e3677673db650a1` (`fix: fall back when keychain unavailable`).
+- Manual/user modifications observed: none.
