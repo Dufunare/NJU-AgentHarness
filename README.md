@@ -92,6 +92,8 @@ The Windows executable is unsigned. Windows SmartScreen or antivirus tools may w
 .\artifacts\nju-agent-harness-win-x64.exe provider credential status TEST_CREDENTIAL
 ```
 
+Expected smoke exits are `0` for `--version` and `config validate`, `4` for the guardrail-block demo denial, and `1` for a missing `TEST_CREDENTIAL` status check.
+
 Docker is an additional Linux x64 runtime and Render deployment path, not the primary artifact.
 
 ## Deployment

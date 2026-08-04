@@ -859,4 +859,12 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Binary `--version`: exit 0, `0.1.0`.
   - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block smoke.
   - Docker runtime smoke was not executed because `docker` is not installed on this host.
+- Task reviewer: `Bernoulli` (`019fcc6f-b4f7-7dd0-bc6e-b14f726d4794`) found one Important issue: Windows binary smoke did not check the `--version` and `config validate` exit codes, so later expected non-zero checks could mask failures.
+- Fix round 1:
+  - Added RED CI coverage for explicit `$LASTEXITCODE` assertions after every Windows binary smoke command.
+  - Added explicit GitHub Actions exit-code checks for `--version`, `config validate`, expected guardrail-block denial, and expected missing credential status.
+  - Added GitLab Docker-in-Docker connection variables and README documentation of expected smoke exit codes.
+  - Focused verification: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests; `git diff --check` passed with only CRLF warnings.
+- Commits:
+  - `fae9940939c24ce5c2c04837bd4c180d9fd7fce8` (`docs: add ci evidence and final delivery gate`).
 - Manual/user modifications observed: none.

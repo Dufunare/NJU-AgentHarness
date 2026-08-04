@@ -24,6 +24,10 @@ describe("dual CI delivery gate", () => {
     expect(workflow).toContain("harness --version");
     expect(workflow).toContain("harness demo guardrail-block");
     expect(workflow).toContain("harness provider credential status TEST_CREDENTIAL");
+    expect(workflow).toContain('if ($LASTEXITCODE -ne 0) { exit 1 } # --version');
+    expect(workflow).toContain('if ($LASTEXITCODE -ne 0) { exit 1 } # config validate');
+    expect(workflow).toContain('if ($LASTEXITCODE -ne 4) { exit 1 } # guardrail-block expected denial');
+    expect(workflow).toContain('if ($LASTEXITCODE -ne 1) { exit 1 } # missing TEST_CREDENTIAL expected absent');
     expect(workflow).toContain("docker build");
   });
 
@@ -35,6 +39,8 @@ describe("dual CI delivery gate", () => {
     expect(gitlabCi).toContain("npm run ci:offline");
     expect(gitlabCi).toContain("npm run demo:deterministic");
     expect(gitlabCi).toContain("docker build");
+    expect(gitlabCi).toContain("DOCKER_HOST: tcp://docker:2375");
+    expect(gitlabCi).toContain("DOCKER_TLS_CERTDIR: \"\"");
     expect(gitlabCi).toContain("Windows binary artifact production is covered by GitHub Actions");
   });
 });
