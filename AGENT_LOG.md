@@ -868,4 +868,11 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Commits:
   - `fae9940939c24ce5c2c04837bd4c180d9fd7fce8` (`docs: add ci evidence and final delivery gate`).
   - `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8` (`fix: harden delivery ci smoke checks`).
+- Final branch reviewer: `Avicenna` (`019fcc79-658b-77a1-92ff-58313408adb0`) found one Important issue: CLI composition resolved the OpenAI-compatible credential only for the provider, not for `JsonTraceStore`, allowing parsed LLM message/action strings containing the secret to be persisted without configured-secret redaction.
+- Final review fix round 1:
+  - Added RED CLI regression proving a real-provider credential echoed by the model leaked into persisted traces before the fix.
+  - Default CLI composition now resolves the provider secret through `CredentialStore` and passes the same secret list to `JsonTraceStore`; raw provider payload, parsed decision message, and parsed action summaries are redacted consistently.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts` passed with 26 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Final review fix commit:
+  - `f7dea6e31e6ff7ec92284518119d856d85eab996` (`fix: redact real provider secrets in cli traces`).
 - Manual/user modifications observed: none.
