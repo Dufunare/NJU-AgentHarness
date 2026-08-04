@@ -647,4 +647,4 @@ This log records the Superpowers-driven project process. It is process evidence,
 - Verification:
   - `git diff --check`: exit 0 with CRLF warnings only.
   - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
-- Docs-only commit: pending.
+- Docs-only commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488` (`docs: clarify approval crash tradeoff`).
