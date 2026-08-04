@@ -891,6 +891,7 @@ Final branch review fix commits:
 
 - `f7dea6e31e6ff7ec92284518119d856d85eab996`. Adds CLI regression coverage and composition wiring so an OpenAI-compatible provider credential is shared with `JsonTraceStore` redaction and cannot leak through parsed LLM messages/actions in persisted traces.
 - `52c2433206a65cf2aac768ad5d12e81950226c0e`. Extends the same configured-secret redaction to `JsonMemoryStore` checkpoints and `FileRunSnapshotStore` pending snapshots, with RED coverage for memory and approval snapshot persistence.
+- `df6e6003a0f52222b2c4663151cdf4f538d3a170`. Redacts CLI JSON `RunResult` output with the same resolved provider secret list and strengthens snapshot coverage so the secret is present in a persisted pending action before redaction.
 
 Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
 
