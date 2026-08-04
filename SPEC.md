@@ -370,7 +370,10 @@ Approved behavior:
 - A stale or duplicate approval request is a request-level error, not a fatal terminal event for the original run trace.
 - A duplicate approve or reject after the original run already completed or rejected returns a structured request-level `approval_not_pending` error. It must not execute the tool again, append `fatal_error`, or return a new random `traceId`.
 - If approval state is still pending but the snapshot is unavailable, approval resume returns a structured request-level `approval_snapshot_unavailable` error and leaves the existing approval state untouched.
-- V0's at-most-once tradeoff is limited to hard process crashes after snapshot consume and before or during approved-action dispatch; automatic operator recovery for that case is out of scope.
+- Ordinary exceptions and request-level approval errors must release the exclusive claim through the catch path. The crash tradeoff below applies only to hard process termination where cleanup code cannot run.
+- If a hard process crash happens after the exclusive claim is acquired and before snapshot consume, the snapshot and pending approval remain stored, but the leftover claim may require explicit operator cleanup before retry.
+- If a hard process crash happens after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics.
+- V0 does not implement claim leases, TTL, PID checks, or automatic stale-claim recovery.
 
 Rejected behavior:
 

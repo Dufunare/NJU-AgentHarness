@@ -564,7 +564,7 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `npm.cmd run ci:offline`: exit 0, 124 passed and 1 skipped.
   - `git diff --check 8ac71bcf01dbafd0c0104d412f74c3b626081412..HEAD`: exit 0.
 - Final scoped re-review by `Heisenberg` reported the stale-approval P1 addressed and no new Critical or Important breakage.
-- Residual note: crash-after-claim recovery is intentionally non-automatic in V0 to preserve at-most-once semantics; explicit operator recovery belongs to later delivery/documentation work.
+- Residual note: hard process termination after exclusive claim acquisition is intentionally non-automatic in V0. Before snapshot consume, the snapshot and pending approval remain stored but a leftover claim may need explicit operator cleanup before retry; after snapshot consume and before or during approved-action dispatch, the action is not replayed to preserve at-most-once semantics.
 - Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
 - Manual/user modifications observed: final review findings were provided by subagents; no direct file edits by the human were observed.
 
@@ -592,7 +592,7 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Snapshot consume failure is normalized as `approval_snapshot_unavailable`, preserves the pending approval state and snapshot, does not execute the action, and does not write fatal trace.
   - Runtime identity canonicalizes existing workspace and scripted mock paths with `realpathSync`; missing paths fall back to absolute lexical paths.
   - Relative scripted mock paths in runtime identity resolve from the canonical workspace root for direct `HarnessCore` composition.
-- V0 tradeoff: hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+- V0 tradeoff: hard process termination after exclusive claim acquisition is not automatically recovered. Before snapshot consume, snapshot and pending approval state remain but the leftover claim may require explicit operator cleanup; after snapshot consume and before or during approved-action dispatch, V0 does not replay the action in order to preserve at-most-once semantics.
 - Review-fix TDD evidence:
   - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts tests/acceptance/mechanisms.test.ts tests/feedback/engine.test.ts` failed before `src/feedback/engine.ts` and `startDemoSession()` existed.
   - Scoped-review RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed for approval status update failure after consume and symlinked runtime identity canonicalization.
@@ -621,7 +621,7 @@ This log records the Superpowers-driven project process. It is process evidence,
 - TDD evidence:
   - RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed with seven expected failures covering duplicate terminal approval/rejection, missing snapshot with pending approval, and the newly required runtime identity fields.
   - GREEN: `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests after the implementation fix.
-- V0 tradeoff restated: hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+- V0 tradeoff restated: ordinary exceptions and request-level errors release the claim through the catch path, but hard process termination after exclusive claim acquisition cannot run cleanup. If it occurs before snapshot consume, snapshot and pending approval state remain with a possibly stale claim requiring explicit operator cleanup; if it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action.
 - Scoped reviewer: `Lovelace` (`019fcb79-306a-7553-a0dc-6976ccfce9bc`) reported no Critical or Important findings. One Minor docs ordering issue was fixed so SPEC/PLAN describe approval-record validation before snapshot load.
 - Verification:
   - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
@@ -633,3 +633,18 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check`: exit 0 with CRLF warnings only.
 - Review-fix commit: `43257b595607db3425ae5da641511712d86dbd7b` (`fix: harden approval resume identity`).
 - Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+
+## 2026-08-04 - DOCS-ONLY - PR #4 Crash Tradeoff Clarification
+
+- Human instruction: code review has no new Critical or Important findings; perform only a docs-only tradeoff clarification before PR #4 enters merge gate.
+- Files changed: `SPEC.md`, `PLAN.md`, `AGENT_LOG.md`, and PR #4 description only.
+- Decision recorded:
+  - Ordinary exceptions and request-level approval errors still release the exclusive claim through the catch path.
+  - Hard process termination after exclusive claim acquisition is not automatically recovered in V0 because cleanup code cannot run.
+  - If hard termination happens before snapshot consume, snapshot and pending approval state remain stored, but a leftover claim may require explicit operator cleanup before retry.
+  - If hard termination happens after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action to preserve at-most-once semantics.
+  - Claim leases, TTL, PID checks, and automatic stale-claim recovery are out of scope for V0.
+- Verification:
+  - `git diff --check`: exit 0 with CRLF warnings only.
+  - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
+- Docs-only commit: pending.

@@ -702,6 +702,8 @@ PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fi
 
 PR #4 terminal approval/runtime identity review fix commit: `43257b595607db3425ae5da641511712d86dbd7b`. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
 
+PR #4 docs-only crash tradeoff clarification commit: pending. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
+
 ## Task 10: Experimental OpenAI-Compatible Provider
 
 **Files:** create `src/llm/openaiCompatible.ts`, `tests/provider/openaiCompatible.test.ts`.
