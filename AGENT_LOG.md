@@ -781,3 +781,31 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `fdace666c7f9522288a44a6a17e244f0e03fa214` (`fix: guard pending web approvals`).
 - Accepted note: Vite emits a non-failing warning because required `dist/web` output is outside the app root and is not emptied automatically.
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 15 - Windows Single-File Binary
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `a27d1e19769d3f4f337ba09bc9ede99357c5d759`.
+- Implementer: `Dalton` (`019fcc18-3bce-7731-8a9c-7672fd592ea4`).
+- Scope: Task 15 only, covering `@yao-pkg/pkg` Windows x64 binary packaging, `node22-win-x64`, output `artifacts/nju-agent-harness-win-x64.exe`, keytar native asset packaging, demo script assets, and future Windows CI smoke command list.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/packaging/binary.test.ts` failed before `scripts/build-binary.mjs` existed.
+  - Additional RED: binary `demo guardrail-block` smoke failed before mock script JSON assets were included in pkg assets.
+  - GREEN: packaging tests passed; `npm.cmd run build:binary` produced the Windows x64 executable; binary `--version` and `demo guardrail-block` smokes passed.
+- Task reviewer: `Dirac` (`019fcc2d-88f4-7eb0-88ac-10ae895ef8d0`) found one Important issue: native-addon coverage matched a comment instead of real `package.json` `pkg.assets`.
+- Fix round 1:
+  - Packaging test now parses `package.json` and asserts the real `pkg.assets` includes `node_modules/keytar/build/Release/keytar.node`.
+- Scoped re-reviewer: `Lorentz` (`019fcc35-fdf2-7f21-8aff-037f64a463b5`) marked the finding ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/packaging/binary.test.ts`: exit 0, 3 passed.
+  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 195 passed and 1 skipped.
+  - `npm.cmd run build:binary`: exit 0 after permitting pkg runtime/cache download.
+  - Binary `--version`: exit 0, `0.1.0`.
+  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block scenario.
+- Accepted environment limitation: credential set/status/clear smoke was blocked by this host's Windows keychain logon-session error, reproduced outside the binary; this was reviewed as an environment limitation, not a pkg-specific failure. Future interactive Windows CI should run the listed credential lifecycle smoke.
+- Commits:
+  - `066c1890e69c80dbac938f443a1729b1e2af1cc1` (`chore: add windows binary packaging`).
+  - `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb` (`test: verify keytar packaging asset`).
+- Manual/user modifications observed: none.

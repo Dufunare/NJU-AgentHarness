@@ -819,16 +819,20 @@ Task 14 review fix commit: `fdace666c7f9522288a44a6a17e244f0e03fa214`. Fixes cov
 
 **Interfaces:** `npm run build:binary` creates `artifacts/nju-agent-harness-win-x64.exe`.
 
-- [ ] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
-- [ ] Write test requiring package config or build script to include keytar `.node` native asset handling.
-- [ ] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
-- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
-- [ ] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
-- [ ] Configure keytar/native addon asset handling for the package tool.
-- [ ] Ensure mock-only commands do not eagerly load keytar.
-- [ ] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
-- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
-- [ ] Commit: `chore: add windows binary packaging`.
+- [x] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
+- [x] Write test requiring package config or build script to include keytar `.node` native asset handling.
+- [x] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
+- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
+- [x] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
+- [x] Configure keytar/native addon asset handling for the package tool.
+- [x] Ensure mock-only commands do not eagerly load keytar.
+- [x] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
+- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
+- [x] Commit: `chore: add windows binary packaging`.
+
+Task 15 completion commit: `066c1890e69c80dbac938f443a1729b1e2af1cc1`.
+
+Task 15 review fix commit: `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`. Fixes keytar native-addon packaging coverage so the test parses real `package.json` `pkg.assets` instead of matching build-script comments.
 
 ## Task 16: Docker and Render Public Demo Path
 
