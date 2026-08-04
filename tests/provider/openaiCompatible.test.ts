@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { parseAgentResponse } from "../../src/llm/actionParser.js";
 import { OpenAICompatibleProvider, OpenAICompatibleProviderError, type OpenAICompatibleRequest } from "../../src/llm/openaiCompatible.js";
@@ -54,29 +54,41 @@ describe("OpenAICompatibleProvider", () => {
   });
 
   test("normalizes non-success responses without leaking credentials", async () => {
-    const llm = provider(async () => ({ status: 500, body: { error: { message: "upstream failed" } } }));
+    const llm = provider(async () => ({ status: 500, body: { error: { message: `upstream failed: ${credential}` } } }));
 
     await expect(llm.next(input)).rejects.toMatchObject({ name: "OpenAICompatibleProviderError", code: "http" });
     await expect(llm.next(input)).rejects.not.toThrow(credential);
   });
 
   test("normalizes transport failures without leaking credentials", async () => {
-    const llm = provider(async () => Promise.reject(new Error("socket closed")));
+    const llm = provider(async () => Promise.reject(new OpenAICompatibleProviderError("transport", `socket closed: ${credential}`)));
 
     await expect(llm.next(input)).rejects.toMatchObject({ name: "OpenAICompatibleProviderError", code: "transport" });
     await expect(llm.next(input)).rejects.not.toThrow(credential);
   });
 
   test("uses a fixed timeout error when transport does not settle", async () => {
-    const llm = provider(async () => new Promise(() => undefined), 1);
+    vi.useFakeTimers();
+    const llm = provider(async () => new Promise(() => undefined));
 
-    await expect(llm.next(input)).rejects.toEqual(new OpenAICompatibleProviderError("timeout", "OpenAI-compatible request timed out."));
+    try {
+      const expectedTimeout = expect(llm.next(input)).rejects.toEqual(
+        new OpenAICompatibleProviderError("timeout", "OpenAI-compatible request timed out."),
+      );
+      await vi.advanceTimersByTimeAsync(50);
+
+      await expectedTimeout;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("rejects a completion without a message or action", async () => {
-    const llm = provider(async () => completion(JSON.stringify({ message: "Missing action." })));
+    const missingAction = provider(async () => completion(JSON.stringify({ message: "Missing action." })));
+    const missingMessage = provider(async () => completion(JSON.stringify({ action: { type: "done", summary: "Missing message." } })));
 
-    await expect(llm.next(input)).rejects.toEqual(new OpenAICompatibleProviderError("response", "OpenAI-compatible response is missing message or action."));
+    await expect(missingAction.next(input)).rejects.toEqual(new OpenAICompatibleProviderError("response", "OpenAI-compatible response is missing message or action."));
+    await expect(missingMessage.next(input)).rejects.toEqual(new OpenAICompatibleProviderError("response", "OpenAI-compatible response is missing message or action."));
   });
 
   test("keeps invalid action JSON raw for parseAgentResponse", async () => {

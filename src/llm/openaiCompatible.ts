@@ -57,7 +57,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
         this.options.timeoutMs,
       );
     } catch (error) {
-      if (error instanceof OpenAICompatibleProviderError) {
+      if (error instanceof OpenAICompatibleProviderError && error.code === "timeout") {
         throw error;
       }
       throw new OpenAICompatibleProviderError("transport", "OpenAI-compatible transport request failed.");
