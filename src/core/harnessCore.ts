@@ -294,8 +294,13 @@ export class HarnessCore {
       runtimeConfigIdentity: HarnessCore.runtimeConfigIdentity(this.dependencies.config),
       providerState: this.providerState(),
     };
-    await this.dependencies.approvals.saveApproval(approvalRequest);
     await this.dependencies.snapshots.save(snapshot);
+    try {
+      await this.dependencies.approvals.saveApproval(approvalRequest);
+    } catch (error) {
+      await this.dependencies.snapshots.delete(active.runId);
+      throw error;
+    }
     await this.appendTrace(active, {
       round: active.round,
       decision,

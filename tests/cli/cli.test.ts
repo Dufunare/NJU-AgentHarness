@@ -248,14 +248,14 @@ describe("functional CLI", () => {
           message: {
             content: JSON.stringify({
               message: `need approval ${secret}`,
-              action: { type: "call_tool", tool: "run_command", args: { command: `echo needs-approval ${secret}` } },
+      action: { type: "call_tool", tool: "run_command", args: { command: "echo needs-approval" } },
             }),
           },
         }],
       }),
     }));
 
-    const result = await executeWithDefaultComposition(["run", "--config", configPath, "publish"]);
+    const result = await executeWithDefaultComposition(["run", "--config", configPath, `publish ${secret}`]);
 
     const run = JSON.parse(result.output) as RunResult;
     const traceText = await readFile(path.join(workspace, ".harness", "traces", `${run.runId}.json`), "utf8");
