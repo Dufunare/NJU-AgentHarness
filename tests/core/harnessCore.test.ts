@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { FileApprovalStore } from "../../src/approvals/approvalStore.js";
 import { FileRunSnapshotStore } from "../../src/approvals/runSnapshotStore.js";
@@ -35,6 +35,7 @@ import type {
 const tempRoots: string[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(tempRoots.splice(0).map((root) => rm(root, { force: true, maxRetries: 5, recursive: true, retryDelay: 50 })));
 });
 
@@ -96,11 +97,14 @@ describe("HarnessCore", () => {
       { expect: { feedbackClassification: "invalid_action" }, respond: invalidOutput() },
     ]);
     const tools = new RecordingTools();
-    const core = createCore({ llm, tools, trace, feedback: new TestFeedbackEngine(2) });
+    const feedback = new TestFeedbackEngine(2);
+    const core = createCore({ llm, tools, trace, feedback });
 
     const result = await core.run("Recover from malformed actions.");
 
     expect(result).toMatchObject({ status: "stopped", stopReason: "no_progress", rounds: 2 });
+    expect(feedback.inputs).toContainEqual(expect.objectContaining({ terminal: { kind: "no_progress" } }));
+    expect(result).toHaveProperty("finalMessage");
     expect(tools.actions).toEqual([]);
     expect(trace.entries(result.runId).at(-1)).toMatchObject({ feedbackResult: { classification: "no_progress" }, stopReason: "no_progress" });
   });
@@ -167,18 +171,22 @@ describe("HarnessCore", () => {
     const approvals = new FileApprovalStore(root);
     const snapshots = new FileRunSnapshotStore(root);
     const trace = new InMemoryTraceStore();
+    const feedback = new TestFeedbackEngine(2);
     const core = createCore({
       llm: new ScriptedMockLLM([{ respond: commandOutput("git push") }]),
       approvals,
       snapshots,
       trace,
       governance: approvalGovernance,
+      feedback,
     });
     const waiting = await core.run("Publish the branch.");
 
     const result = await core.rejectPendingAction(waiting.runId);
 
     expect(result).toMatchObject({ runId: waiting.runId, status: "stopped", stopReason: "rejected", rounds: 1 });
+    expect(feedback.inputs).toContainEqual(expect.objectContaining({ terminal: { kind: "approval_rejected" } }));
+    expect(result).toHaveProperty("finalMessage");
     expect(trace.entries(waiting.runId).at(-1)).toMatchObject({ approvalState: "rejected", feedbackResult: { classification: "approval_rejected" }, stopReason: "rejected" });
     await expect(snapshots.load(waiting.runId)).rejects.toThrow(/not found/i);
   });
@@ -203,17 +211,67 @@ describe("HarnessCore", () => {
 
   test("creates a fatal-error trace when a dependency throws", async () => {
     const trace = new InMemoryTraceStore();
+    const feedback = new TestFeedbackEngine(2);
     const core = createCore({
       llm: { next: async () => { throw new Error("provider offline"); } },
       trace,
+      feedback,
     });
 
     const result = await core.run("Do work.");
 
     expect(result).toMatchObject({ status: "failed", stopReason: "fatal_error", rounds: 0 });
+    expect(feedback.inputs).toContainEqual(expect.objectContaining({ terminal: { kind: "fatal_error", message: "provider offline" } }));
+    expect(result).toHaveProperty("finalMessage");
     expect(trace.entries(result.runId)).toEqual([
       expect.objectContaining({ feedbackResult: expect.objectContaining({ classification: "fatal_error" }), stopReason: "fatal_error" }),
     ]);
+  });
+
+  test("restores the exact retry state and preserves the elapsed budget after approval", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-04T00:00:01.000Z"));
+    const snapshots = new InMemorySnapshotStore();
+    const feedback = new TestFeedbackEngine(2);
+    const tools = new RecordingTools();
+    const runId = "resume-budget";
+    const retryState: RetryState = { lastFingerprint: "saved-fingerprint", repeatCount: 7 };
+    await snapshots.save({
+      runId,
+      goal: "Resume within the original budget.",
+      round: 1,
+      context: [{ role: "user", content: "Resume within the original budget." }],
+      pendingAction: { type: "call_tool", tool: "run_command", args: { command: "git push" } },
+      elapsedMs: 100,
+      retryState,
+      traceId: "trace-resume-budget",
+      providerConfigRef: "scripted_mock",
+    });
+    const core = createCore({
+      config: config({ wallClockBudgetMs: 100 }),
+      feedback,
+      snapshots,
+      tools,
+    });
+
+    const result = await core.approvePendingAction(runId);
+
+    expect(feedback.restoredStates).toEqual([retryState]);
+    expect(tools.actions).toHaveLength(1);
+    expect(result).toMatchObject({ status: "stopped", stopReason: "wall_clock_budget_exceeded", rounds: 1 });
+  });
+
+  test("stops deterministically before calling the LLM when the wall-clock budget is exhausted", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-04T00:00:01.000Z"));
+    const llm = { next: vi.fn<LLMProvider["next"]>() };
+    const core = createCore({ llm, config: config({ wallClockBudgetMs: 0 }) });
+
+    const result = await core.run("Do not start work after the budget expires.");
+
+    expect(result).toMatchObject({ status: "stopped", stopReason: "wall_clock_budget_exceeded", rounds: 0 });
+    expect(result).toHaveProperty("finalMessage");
+    expect(llm.next).not.toHaveBeenCalled();
   });
 });
 
@@ -310,10 +368,13 @@ class TestGovernance implements GovernanceEngine {
 
 class TestFeedbackEngine implements FeedbackEngine {
   private state: RetryState = { repeatCount: 0 };
+  readonly inputs: FeedbackInput[] = [];
+  readonly restoredStates: RetryState[] = [];
 
   constructor(private readonly threshold: number) {}
 
   classify(input: FeedbackInput): FeedbackResult {
+    this.inputs.push(input);
     return classifyFeedback(input);
   }
 
@@ -328,6 +389,7 @@ class TestFeedbackEngine implements FeedbackEngine {
   }
 
   restore(state: RetryState): void {
+    this.restoredStates.push({ ...state });
     this.state = { ...state };
   }
 }

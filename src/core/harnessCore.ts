@@ -84,15 +84,18 @@ export class HarnessCore {
       const feedback = this.classifyToolFeedback(snapshot.pendingAction, toolResult);
       active.context.push(toolMessage(toolResult), feedbackMessage(feedback));
       const progress = this.dependencies.feedback.recordProgress(feedback.fingerprint);
+      const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(snapshot.pendingAction, { kind: "no_progress" }) : feedback;
       await this.appendTrace(active, {
         round: active.round,
         toolResult,
-        feedbackResult: progress.kind === "stop" ? noProgressFeedback(feedback) : feedback,
+        feedbackResult: finalFeedback,
         approvalState: "approved",
         ...(progress.kind === "stop" ? { stopReason: "no_progress" as const } : {}),
       });
 
-      const result = progress.kind === "stop" ? await this.stop(active, "no_progress") : await this.continueRun(active);
+      const result = progress.kind === "stop"
+        ? await this.stop(active, "no_progress", finalFeedback)
+        : await this.continueRun(active);
       await this.dependencies.snapshots.delete(runId);
       return result;
     } catch (error) {
@@ -113,7 +116,7 @@ export class HarnessCore {
       await this.dependencies.approvals.markRejected(runId);
       const snapshot = await this.dependencies.snapshots.load(runId);
       active = activeFromSnapshot(snapshot);
-      const feedback = approvalRejectedFeedback(snapshot.pendingAction);
+      const feedback = this.classifyTerminalFeedback(snapshot.pendingAction, { kind: "approval_rejected" });
       active.context.push(feedbackMessage(feedback));
       await this.appendTrace(active, {
         round: active.round,
@@ -150,7 +153,7 @@ export class HarnessCore {
         const feedback = this.dependencies.feedback.classify({ action });
         active.context.push(feedbackMessage(feedback));
         const progress = this.dependencies.feedback.recordProgress(feedback.fingerprint);
-        const finalFeedback = progress.kind === "stop" ? noProgressFeedback(feedback) : feedback;
+        const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(action, { kind: "no_progress" }) : feedback;
         await this.appendTrace(active, {
           round: active.round,
           decision,
@@ -179,7 +182,7 @@ export class HarnessCore {
       const feedback = this.classifyToolFeedback(action, toolResult);
       active.context.push(toolMessage(toolResult), feedbackMessage(feedback));
       const progress = this.dependencies.feedback.recordProgress(feedback.fingerprint);
-      const finalFeedback = progress.kind === "stop" ? noProgressFeedback(feedback) : feedback;
+      const finalFeedback = progress.kind === "stop" ? this.classifyTerminalFeedback(action, { kind: "no_progress" }) : feedback;
       await this.appendTrace(active, {
         round: active.round,
         decision,
@@ -235,6 +238,10 @@ export class HarnessCore {
     });
   }
 
+  private classifyTerminalFeedback(action: Action, terminal: import("../types.js").FeedbackTerminal): FeedbackResult {
+    return this.dependencies.feedback.classify({ action, terminal });
+  }
+
   private guardStop(active: ActiveRun): GuardStopReason | undefined {
     if (active.round >= this.dependencies.config.maxRounds) {
       return "max_rounds";
@@ -245,9 +252,9 @@ export class HarnessCore {
     return undefined;
   }
 
-  private async stop(active: ActiveRun, stopReason: GuardStopReason): Promise<RunResult> {
+  private async stop(active: ActiveRun, stopReason: GuardStopReason, feedback?: FeedbackResult): Promise<RunResult> {
     await this.appendTrace(active, { round: active.round, stopReason });
-    return this.result(active, "stopped", stopReason, summaryForStop(stopReason));
+    return this.result(active, "stopped", stopReason, feedback?.summary ?? summaryForStop(stopReason));
   }
 
   private async complete(active: ActiveRun, decision: AgentDecision): Promise<RunResult> {
@@ -258,7 +265,7 @@ export class HarnessCore {
 
   private async fatal(active: ActiveRun, error: unknown): Promise<RunResult> {
     const message = error instanceof Error ? error.message : "Unexpected fatal error.";
-    const feedback = fatalErrorFeedback(message);
+    const feedback = this.classifyTerminalFeedback({ type: "invalid", reason: "Fatal error.", raw: null }, { kind: "fatal_error", message });
     try {
       await this.appendTrace(active, { round: active.round, feedbackResult: feedback, stopReason: "fatal_error" });
     } catch {
@@ -292,7 +299,7 @@ export class HarnessCore {
       stopReason,
       rounds: active.round,
       traceId: active.traceId,
-      ...(finalMessage === undefined ? {} : { finalMessage }),
+      finalMessage,
       summary,
     };
   }
@@ -323,39 +330,6 @@ function toolMessage(toolResult: ToolResult): ContextMessage {
 
 function feedbackMessage(feedback: FeedbackResult): ContextMessage {
   return { role: "feedback", content: JSON.stringify(feedback) };
-}
-
-function noProgressFeedback(feedback: FeedbackResult): FeedbackResult {
-  return {
-    ...feedback,
-    classification: "no_progress",
-    severity: "warning",
-    summary: "Repeated action produced no progress.",
-    retryRecommendation: "stop",
-    contextMessage: "NO_PROGRESS: Repeated action produced no progress.",
-  };
-}
-
-function approvalRejectedFeedback(action: Extract<Action, { type: "call_tool" }>): FeedbackResult {
-  return {
-    classification: "approval_rejected",
-    severity: "error",
-    summary: "Approval was rejected.",
-    retryRecommendation: "stop",
-    contextMessage: "APPROVAL_REJECTED: Approval was rejected.",
-    fingerprint: `approval_rejected:${JSON.stringify(action)}`,
-  };
-}
-
-function fatalErrorFeedback(message: string): FeedbackResult {
-  return {
-    classification: "fatal_error",
-    severity: "error",
-    summary: message,
-    retryRecommendation: "stop",
-    contextMessage: `FATAL_ERROR: ${message}`,
-    fingerprint: `fatal_error:${message}`,
-  };
 }
 
 function summaryForStop(stopReason: GuardStopReason): string {

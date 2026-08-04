@@ -1,10 +1,7 @@
 import { buildFingerprint } from "./fingerprint.js";
 import type { FeedbackClassification, FeedbackInput, FeedbackResult } from "../types.js";
 
-export type FeedbackClassifierInput = FeedbackInput & {
-  approvalRejected?: boolean;
-  noProgress?: boolean;
-};
+export type FeedbackClassifierInput = FeedbackInput;
 
 const behavior: Record<FeedbackClassification, Pick<FeedbackResult, "severity" | "retryRecommendation">> = {
   pass: { severity: "info", retryRecommendation: "continue" },
@@ -34,11 +31,8 @@ export function classifyFeedback(input: FeedbackClassifierInput): FeedbackResult
 }
 
 function classify(input: FeedbackClassifierInput): FeedbackClassification {
-  if (input.noProgress) {
-    return "no_progress";
-  }
-  if (input.approvalRejected) {
-    return "approval_rejected";
+  if (input.terminal !== undefined) {
+    return input.terminal.kind;
   }
   if (input.governanceDecision?.kind === "deny") {
     return "guardrail_blocked";
@@ -76,6 +70,9 @@ function summaryFor(classification: FeedbackClassification, input: FeedbackClass
   }
   if (classification === "no_progress") {
     return "Repeated action produced no progress.";
+  }
+  if (classification === "fatal_error") {
+    return input.terminal?.kind === "fatal_error" ? input.terminal.message : "Unexpected fatal error.";
   }
   return "Action completed.";
 }

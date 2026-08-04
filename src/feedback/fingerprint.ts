@@ -1,6 +1,6 @@
-import type { Action, FeedbackInput, SensorReport, ToolResult } from "../types.js";
+import type { Action, FeedbackInput, FeedbackTerminal, SensorReport, ToolResult } from "../types.js";
 
-export type FingerprintInput = Pick<FeedbackInput, "action" | "toolResult" | "sensorReport"> & {
+export type FingerprintInput = Pick<FeedbackInput, "action" | "toolResult" | "sensorReport" | "terminal"> & {
   runId?: string;
   timestamp?: string;
   traceId?: string;
@@ -11,7 +11,12 @@ export function buildFingerprint(input: FingerprintInput): string {
     action: normalizeAction(input.action),
     toolResult: input.toolResult === undefined ? undefined : normalizeToolResult(input.toolResult),
     sensorReport: input.sensorReport === undefined ? undefined : normalizeSensorReport(input.sensorReport),
+    terminal: input.terminal === undefined ? undefined : normalizeTerminal(input.terminal),
   });
+}
+
+function normalizeTerminal(terminal: FeedbackTerminal): unknown {
+  return terminal.kind === "fatal_error" ? { kind: terminal.kind, message: normalizeText(terminal.message) } : terminal;
 }
 
 function normalizeAction(action: Action): unknown {

@@ -152,7 +152,13 @@ export type FeedbackInput = {
   toolResult?: ToolResult;
   governanceDecision?: GovernanceDecision;
   sensorReport?: SensorReport;
+  terminal?: FeedbackTerminal;
 };
+
+export type FeedbackTerminal =
+  | { kind: "no_progress" }
+  | { kind: "approval_rejected" }
+  | { kind: "fatal_error"; message: string };
 
 export type NoProgressDecision =
   | { kind: "continue"; repeatCount: number }
@@ -178,7 +184,7 @@ export type RunResult = {
   stopReason: RunStopReason;
   rounds: number;
   traceId: string;
-  finalMessage?: string;
+  finalMessage: string | undefined;
   summary: string;
 };
 
