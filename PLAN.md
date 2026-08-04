@@ -896,6 +896,8 @@ Final branch review fix commits:
 
 Pre-PR review fix commit: `f66325439eeb6e72a574c6b23c6713a07ad28831`. Fixes OpenAI-compatible timeout cancellation with `AbortSignal`, default fetch transport classification for non-JSON HTTP errors, and fail-closed handling for secret-bearing pending approval executable state so raw secrets are not persisted and redacted placeholder actions are not later executed.
 
+Pre-PR scoped review fix commit: `5ed0d2e416d741882fb5f6fbae232b251d7b1496`. Fixes the snapshot-only secret ordering gap by saving/verifying the resumable snapshot before writing the approval record and rolling back snapshots if approval persistence fails.
+
 Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
 
 ## Self-Review Checklist

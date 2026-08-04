@@ -923,4 +923,11 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `npm.cmd run typecheck`: exit 0.
 - Implementation fix commit:
   - `f66325439eeb6e72a574c6b23c6713a07ad28831` (`fix: harden provider timeout and pending secret safety`).
+- Scoped reviewer: `Gauss` (`019fcd0a-ce1b-7970-88ae-e3fcb439aa9b`) found one Important issue: when the provider secret appeared only in snapshot-only fields such as saved context, `waitForApproval()` could save an approval record before snapshot persistence failed.
+- Fix round 1:
+  - Added RED coverage where the configured secret appears in the pending run goal/context while the approval action and reason remain safe.
+  - `waitForApproval()` now saves/verifies the snapshot before writing the approval record, and deletes the snapshot if later approval persistence fails.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts` passed with 18 tests; `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests; `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts` passed with 8 tests.
+- Scoped review fix commit:
+  - `5ed0d2e416d741882fb5f6fbae232b251d7b1496` (`fix: prevent partial pending approval persistence`).
 - Manual/user modifications observed: none.
