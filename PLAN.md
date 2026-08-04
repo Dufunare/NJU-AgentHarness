@@ -776,18 +776,22 @@ Task 12 review fix commits: `ff6bcef63e6c06838a31aba48b6bba608d45b809`, `340b1af
 
 **Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve` with `approvalId` in the request body, `POST /api/run/:id/reject` with `approvalId` in the request body, `GET /healthz`.
 
-- [ ] Write `/healthz` test expecting status 200 and no credential/provider initialization.
-- [ ] Write scenarios endpoint test expecting only predefined scenario ids.
-- [ ] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
-- [ ] Write run lookup test expecting trace lookup by `runId`.
-- [ ] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
-- [ ] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
-- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
-- [ ] Implement `createServer()` with dependency injection for demo/core services.
-- [ ] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
-- [ ] Serve static WebUI files from `dist/web` when present.
-- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
-- [ ] Commit: `feat: add web api`.
+- [x] Write `/healthz` test expecting status 200 and no credential/provider initialization.
+- [x] Write scenarios endpoint test expecting only predefined scenario ids.
+- [x] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
+- [x] Write run lookup test expecting trace lookup by `runId`.
+- [x] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
+- [x] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
+- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
+- [x] Implement `createServer()` with dependency injection for demo/core services.
+- [x] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
+- [x] Serve static WebUI files from `dist/web` when present.
+- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
+- [x] Commit: `feat: add web api`.
+
+Task 13 completion commits: `1d4854fab5cccd012814a9ea3917be5f93748178`, `1c962b5`.
+
+Task 13 review fix commit: `5634b606f837e5990dd42773ef3dbf42d1fc2641`. Fixes cover structured `ApprovalRequestError` HTTP mapping for approve/reject and removal of an accidentally tracked `.superpowers/sdd/` scratch artifact.
 
 ## Task 14: React WebUI
 

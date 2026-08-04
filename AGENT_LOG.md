@@ -730,3 +730,28 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `ff6bcef63e6c06838a31aba48b6bba608d45b809` (`fix: harden cli exit and credential handling`).
   - `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d` (`fix: preserve cli failures after option terminator`).
 - Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 13 - Fastify Web API
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `fafe29f38f8456b5e488e7677dfb7d3f79d73ba9`.
+- Implementer: `Erdos` (`019fcbef-e8f0-7a61-93d0-9d4fcd41de15`).
+- Scope: Task 13 only, covering Fastify `createServer()`, `/healthz`, scenario listing, mock demo runs, run trace lookup, approval/reject endpoints with public `approvalId`, public-demo input rejection, static serving from `dist/web` when present, and `start.ts`.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts` failed before `src/web/server.ts` existed.
+  - GREEN: focused web tests passed with 12 tests; `npm.cmd run build:server` passed.
+- Task reviewer: `Kepler` (`019fcbfa-0bc3-7e80-a39a-481a5f44a3f8`) found two Important issues: structured approval errors were hidden as HTTP 500 and `.superpowers/sdd/PLAN/task-13-report.md` had been committed.
+- Fix round 1:
+  - Approval request errors now map to stable public error codes and 409 or 503 responses.
+  - The accidentally tracked SDD scratch artifact was removed from the repository through a normal commit while the local ignored report remains available.
+- Scoped re-reviewer: `Socrates` (`019fcc00-5417-79f2-9a0a-bb30abbc2a6b`) marked both findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts`: exit 0, 14 passed.
+  - `npm.cmd run build:server`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 189 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `1d4854fab5cccd012814a9ea3917be5f93748178` (`feat: add web api`).
+  - `1c962b5` (`docs: add task 13 report`).
+  - `5634b606f837e5990dd42773ef3dbf42d1fc2641` (`fix: expose approval errors`).
+- Manual/user modifications observed: none.
