@@ -1,4 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { createCli, type CliDependencies } from "../../src/cli/index.js";
 import type { HarnessConfig, RunResult, TraceEntry } from "../../src/types.js";
@@ -7,6 +11,10 @@ const config = { llm: { provider: "scripted_mock" }, trace: { path: "traces" } }
 const completed: RunResult = {
   runId: "run-1", status: "completed", stopReason: "completed", rounds: 1, traceId: "trace-1", finalMessage: "Finished", summary: "Finished",
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("functional CLI", () => {
   test("run loads config and executes the core", async () => {
@@ -166,6 +174,48 @@ describe("functional CLI", () => {
     expect(result.exitCode).toBe(0);
     expect(result.output).toContain("0.1.0");
   });
+
+  test("redacts the resolved real-provider credential from persisted traces", async () => {
+    const workspace = await mkdtemp(path.join(os.tmpdir(), "harness-cli-redaction-"));
+    const secret = "real-provider-secret";
+    const configPath = path.join(workspace, "harness.config.json");
+    await writeFile(configPath, JSON.stringify({
+      workspaceRoot: workspace,
+      enabledTools: ["read_file", "write_file", "run_command", "run_tests"],
+      testCommand: "npm test",
+      commandTimeoutMs: 1000,
+      maxRounds: 2,
+      wallClockBudgetMs: 5000,
+      feedbackRetryPolicy: { noProgressThreshold: 2 },
+      outputLimits: { stdoutChars: 8000, stderrChars: 8000, fileContentChars: 16000 },
+      approvalPolicy: { requireApprovalCommands: [] },
+      llm: { provider: "openai_compatible", baseUrl: "https://llm.example/v1", model: "test-model", credentialRef: "OPENAI_API_KEY", timeoutMs: 1000 },
+      memory: { path: ".harness/memory.json" },
+      trace: { path: ".harness/traces" },
+    }), "utf8");
+    vi.stubEnv("OPENAI_API_KEY", secret);
+    vi.stubGlobal("fetch", async () => ({
+      status: 200,
+      json: async () => ({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              message: `model echoed ${secret}`,
+              action: { type: "done", summary: `done without ${secret}` },
+            }),
+          },
+        }],
+      }),
+    }));
+
+    const result = await executeWithDefaultComposition(["run", "--config", configPath, "finish"]);
+
+    const runId = (JSON.parse(result.output) as RunResult).runId;
+    const traceText = await readFile(path.join(workspace, ".harness", "traces", `${runId}.json`), "utf8");
+    expect(result.exitCode).toBe(0);
+    expect(traceText).not.toContain(secret);
+    expect(traceText).toContain("[REDACTED]");
+  });
 });
 
 async function execute(argv: string[], overrides: Partial<CliDependencies> = {}): Promise<{ exitCode: number; output: string }> {
@@ -190,4 +240,15 @@ function core(overrides: Partial<Awaited<ReturnType<CliDependencies["createCore"
     rejectPendingAction: async () => completed,
     ...overrides,
   };
+}
+
+async function executeWithDefaultComposition(argv: string[], overrides: Partial<CliDependencies> = {}): Promise<{ exitCode: number; output: string }> {
+  const lines: string[] = [];
+  const cli = createCli({
+    output: { write: (line) => lines.push(line) },
+    prompt: { hidden: async () => undefined },
+    ...overrides,
+  });
+  const exitCode = await cli.run(argv);
+  return { exitCode, output: lines.join("\n") };
 }

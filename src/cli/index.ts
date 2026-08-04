@@ -22,13 +22,14 @@ import type { HarnessConfig, RunResult, TraceEntry } from "../types.js";
 type CliCore = Pick<HarnessCore, "run" | "approvePendingAction" | "rejectPendingAction">;
 type CliCredentials = Pick<CredentialStore, "set" | "status" | "clear" | "get">;
 type CliTraceStore = Pick<JsonTraceStore, "read">;
+type MaybePromise<T> = T | Promise<T>;
 
 export type CliOutput = { write(message: string): void };
 
 export type CliDependencies = {
   loadConfig: (configPath: string) => Promise<HarnessConfig>;
   createCore: (config: HarnessConfig) => Promise<CliCore>;
-  createTraceStore: (config: HarnessConfig) => CliTraceStore;
+  createTraceStore: (config: HarnessConfig) => MaybePromise<CliTraceStore>;
   credentials: CliCredentials;
   prompt: CredentialPrompt;
   output: CliOutput;
@@ -61,7 +62,7 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
       const core = await dependencies.createCore(config);
       const result = await core.run(goal);
       writeJson(dependencies.output, result);
-      return resultExitCode(result, await dependencies.createTraceStore(config).read(result.runId));
+      return resultExitCode(result, await (await dependencies.createTraceStore(config)).read(result.runId));
     }); });
 
   program
@@ -88,7 +89,7 @@ export function createCli(overrides: Partial<CliDependencies> = {}): HarnessCli 
     .command("trace <runId>")
     .option("--config <path>", "configuration file", defaultConfigPath)
     .action(async (runId: string, options: { config: string }) => { actionExitCode = await runWithConfig(dependencies, options.config, async (config) => {
-      writeJson(dependencies.output, await dependencies.createTraceStore(config).read(runId));
+      writeJson(dependencies.output, await (await dependencies.createTraceStore(config)).read(runId));
       return EXIT_SUCCESS;
     }); });
 
@@ -180,7 +181,7 @@ function addApprovalCommand(
     async (runId: string, approvalId: string, options: { config: string }) => { setExitCode(await runWithConfig(dependencies, options.config, async (config) => {
       const result = await (await dependencies.createCore(config))[method](runId, approvalId);
       writeJson(dependencies.output, result);
-      return resultExitCode(result, await dependencies.createTraceStore(config).read(runId));
+      return resultExitCode(result, await (await dependencies.createTraceStore(config)).read(runId));
     })); },
   );
 }
@@ -200,7 +201,7 @@ function defaultDependencies(): CliDependencies {
   return {
     loadConfig,
     createCore: (config) => createRealCore(config, credentials),
-    createTraceStore: (config) => new JsonTraceStore(config.trace.path),
+    createTraceStore: async (config) => new JsonTraceStore(config.trace.path, await credentialSecrets(config, credentials)),
     credentials,
     prompt: { hidden: hiddenPrompt },
     output: { write: (message) => process.stdout.write(`${message}\n`) },
@@ -216,14 +217,24 @@ async function ensureCredential(config: HarnessConfig, dependencies: CliDependen
 }
 
 async function createRealCore(config: HarnessConfig, credentials: CliCredentials): Promise<HarnessCore> {
+  const secrets = await credentialSecrets(config, credentials);
+  const credential = secrets[0];
   const llm = config.llm.provider === "scripted_mock"
     ? new ScriptedMockLLM(JSON.parse(await readFile(config.llm.mockScriptPath, "utf8")) as ScriptedMockStep[])
-    : new OpenAICompatibleProvider({ ...config.llm, credentials: { [config.llm.credentialRef]: await credentials.get(config.llm.credentialRef) }, transport: fetchTransport });
+    : new OpenAICompatibleProvider({ ...config.llm, credentials: { [config.llm.credentialRef]: credential }, transport: fetchTransport });
   return new HarnessCore({
     config, llm, tools: createToolRegistry(), governance: createGovernanceEngine({ workspaceRoot: config.workspaceRoot, requireApprovalCommands: config.approvalPolicy.requireApprovalCommands }),
     feedback: createFeedbackEngine({ noProgressThreshold: config.feedbackRetryPolicy.noProgressThreshold }), memory: new JsonMemoryStore(config.memory.path),
-    trace: new JsonTraceStore(config.trace.path), approvals: new FileApprovalStore(config.workspaceRoot), snapshots: new FileRunSnapshotStore(config.workspaceRoot),
+    trace: new JsonTraceStore(config.trace.path, secrets), approvals: new FileApprovalStore(config.workspaceRoot), snapshots: new FileRunSnapshotStore(config.workspaceRoot),
   });
+}
+
+async function credentialSecrets(config: HarnessConfig, credentials: CliCredentials): Promise<string[]> {
+  if (config.llm.provider !== "openai_compatible") {
+    return [];
+  }
+  const credential = await credentials.get(config.llm.credentialRef);
+  return credential ? [credential] : [];
 }
 
 const fetchTransport: OpenAICompatibleTransport = async (request) => {
