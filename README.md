@@ -59,6 +59,16 @@ V0 is mock-first. Tests, CI, mechanism demos, and public-demo mode use `Scripted
 
 Credentials for optional real-provider experiments are resolved through `CredentialStore`: OS keychain first, environment fallback, and `.env` development fallback with plaintext-risk warnings. Secrets must not be committed, printed, traced, or placed in harness config.
 
+Manage provider credentials through the CLI:
+
+```sh
+harness provider credential set <ref>      # hidden input, stores in OS keychain
+harness provider credential status <ref>   # reports present/missing, never the secret
+harness provider credential clear <ref>    # removes the stored credential
+```
+
+Config stores only `credentialRef`, never raw keys. OS keychain is the preferred store; environment variables and `.env` files are fallbacks. `.env` files are plaintext and carry a plaintext-risk warning.
+
 ## Testing
 
 ```sh
@@ -122,7 +132,11 @@ The smoke script checks `/healthz` and invokes the predefined `guardrail-block` 
 
 ## CI and Delivery Evidence
 
-GitHub Actions and NJU GitLab CI both call `npm run ci:offline` and `npm run demo:deterministic`. GitHub Actions also builds and uploads `nju-agent-harness-win-x64.exe`; CI includes a Docker build path. Final external evidence is tracked in `docs/verification/ci.md` and must be filled with real run URLs, commit hashes, artifact names, final statuses, Docker status, and Render URL before final delivery.
+**GitHub Actions** runs `npm run ci:offline`, `npm run demo:deterministic`, Docker build, Windows x64 binary build, Windows binary smoke, and artifact upload.
+
+**NJU GitLab CI** runs a `unit-test` job that calls the same `npm run ci:offline` and `npm run demo:deterministic`. NJU GitLab shared runners do not support privileged Docker-in-Docker, so Docker build is covered by GitHub Actions instead.
+
+Final external evidence is tracked in `docs/verification/ci.md` and must be filled with real run URLs, commit hashes, artifact names, final statuses, Docker status, and Render URL before final delivery.
 
 ## Third-party Dependencies and Licenses
 

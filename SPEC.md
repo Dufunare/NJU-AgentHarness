@@ -833,8 +833,10 @@ Requirements:
 - Both CI definitions call the same npm scripts.
 - CI runs deterministic mechanism demos.
 - GitHub Actions includes a `windows-latest` job that builds the Windows x64 binary artifact.
-- GitLab CI runs the same offline tests and Docker build path; if no Windows runner is available, GitLab documents that Windows binary artifact production is covered by GitHub Actions.
-- CI builds the Docker image.
+- GitHub Actions runs offline tests, deterministic demos, Docker build, Windows x64 binary build, and artifact upload.
+- `.gitlab-ci.yml` includes a job named `unit-test` that runs the same offline tests and deterministic demos.
+- NJU GitLab shared runners do not support privileged Docker-in-Docker; Docker build is covered by GitHub Actions instead.
+- Windows binary artifact production is covered by GitHub Actions.
 - CI does not access real LLM APIs.
 - CI does not require real credentials.
 - CI/CD run URLs, commit hashes, artifact names, and final statuses are recorded in delivery documentation.

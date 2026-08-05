@@ -70,6 +70,20 @@ Additional observed output:
 * Guardrail reason: `Workspace-external recursive deletion is denied.`
 * Missing credential result: `Credential is missing.`
 
+## NJU GitLab Pipeline Evidence
+
+The NJU GitLab shared runner does not support privileged Docker-in-Docker. The `.gitlab-ci.yml` `unit-test` job runs only the course-required offline test gate and deterministic demos. Docker build is covered by GitHub Actions (see above).
+
+| Evidence                                | Value                   | Notes                                                                               |
+| --------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| NJU GitLab project                      | `Funare/nju-agentharness` |                                                                                    |
+| `.gitlab-ci.yml` tested commit          | `b7102c9`               | Pushed to `nju/feature/delivery`; same commit as GitHub `origin/feature/delivery`. |
+| NJU GitLab pipeline URL                 | FINAL_DELIVERY_REQUIRED | Requires human to capture from NJU GitLab web UI.                                   |
+| `unit-test` job status                  | FINAL_DELIVERY_REQUIRED | Must be PASS.                                                                       |
+| `unit-test` commands                    | `npm ci`, `npm run ci:offline`, `npm run demo:deterministic` |                                                                                     |
+| GitLab DinD                            | NOT USED                | Shared runner lacks privileged capability; Docker build is on GitHub Actions.       |
+| GitHub and GitLab commit match          | `b7102c9` matches       | Both `origin/feature/delivery` and `nju/feature/delivery` point to `b7102c9`.       |
+
 ## Final Cross-Platform Delivery Evidence
 
 The entries below are not yet complete.
@@ -113,10 +127,14 @@ Completed:
 * Windows binary smoke inside GitHub Actions
 * Windows artifact upload
 * Downloaded Windows artifact smoke on an independent Windows environment
+* NJU GitLab `unit-test` job definition (offline tests + deterministic demos)
+* GitLab DinD removal (shared runner constraint)
+* `feature/delivery` commit `b7102c9` pushed to both GitHub and NJU GitLab
 
 Pending:
 
-* NJU GitLab final pipeline
+* NJU GitLab pipeline URL (requires human to capture from web UI)
+* NJU GitLab `unit-test` PASS verification
 * Render public mock-only deployment
 * Render `/healthz` verification
 * Render predefined public demo verification

@@ -902,6 +902,34 @@ Pre-PR CI stability fix commit: `d14c213ada457c16c3822b0b244f0a9264df87f6`. Adds
 
 Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
 
+## 2026-08-05 — Task 17 Post-Completion: GitLab DinD Removal and Contract Sync
+
+**Background:** The original Task 17 plan required GitLab CI to include a Docker build job using `docker:27-dind`. The fix commit `0e7e35d` added `DOCKER_HOST` and `DOCKER_TLS_CERTDIR` variables for this purpose.
+
+**Runtime finding:** When the NJU GitLab shared runner executed the Docker-in-Docker job, the DinD service failed with a mount permission denied error. The Docker daemon did not listen on port 2375/2376. This was not a Dockerfile build failure — the Dockerfile itself is correct and builds successfully on GitHub Actions. The root cause was that the NJU GitLab shared runner lacked the `privileged` capability required for DinD.
+
+**Human decision (2026-08-05):** Remove the DinD job from `.gitlab-ci.yml`. The GitLab scope is contracted to the course-required `unit-test` job running `npm ci`, `npm run ci:offline`, and `npm run demo:deterministic`. Docker build, Windows binary build/smoke, and artifact upload remain on GitHub Actions.
+
+**Contract RED/GREEN verification:**
+- RED: `tests/ci/ci.test.ts` asserted that `.gitlab-ci.yml` does NOT contain `docker:27-dind` or `DOCKER_HOST` — this test already passed after the GitLab CI was simplified in commit `ae2a74f`.
+- GREEN: The same test continues to pass. The test now verifies the real intent: GitLab runs `unit-test` with offline tests and demos; Docker build is covered by GitHub Actions.
+
+**Documentation sync scope:**
+- `.gitlab-ci.yml`: Removed unused `package` stage, kept only `test` stage with `unit-test`.
+- `SPEC.md` §15: Revised to state that GitHub Actions covers Docker build; NJU GitLab shared runners do not support privileged DinD.
+- `README.md`: Revised CI section to explicitly describe platform responsibilities.
+- `tests/ci/ci.test.ts`: Contract already aligned with the new reality.
+- `PLAN.md` (this section): Records the decision and its rationale.
+- `SPEC_PROCESS.md`: Records the post-spec revision.
+- `AGENT_LOG.md`: Records the operational log.
+
+**Remaining pending:**
+- Render deployment and final evidence commit.
+- Student-authored `REFLECTION.md` body.
+- Final GitHub Actions and NJU GitLab pipelines for the final delivery commit.
+
+Task 17 is not marked as fully complete because the external evidence items listed above are still pending.
+
 ## Self-Review Checklist
 
 - Spec coverage: every V0 requirement in `SPEC.md` maps to one or more tasks above.

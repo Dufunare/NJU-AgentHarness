@@ -936,3 +936,80 @@ This log records the Superpowers-driven project process. It is process evidence,
   - Fix: keep `fileParallelism: false` and add `maxWorkers: 1` so the offline suite runs deterministically with a single Vitest worker across local and CI environments.
   - Verification: `npm.cmd test -- tests/ci/ci.test.ts` passed with 3 tests; `npm.cmd run typecheck` passed; `npm.cmd run ci:offline` passed with 212 tests and 1 skipped.
 - Manual/user modifications observed: none.
+
+## 2026-08-05 — DELIVERY-001 — Final Delivery Gate: GitLab DinD Removal and Contract Sync
+
+- Triggered skills: `superpowers:executing-plans`, `superpowers:brainstorming`.
+- Repository: `feature/delivery` at `b7102c9`.
+- Task: Phase 1 of the final delivery gate — GitLab CI fix, contract sync, test verification, PR #5 update, merge into `main`, and post-merge verification.
+- Scope: Phase 1A through 1F. Render deployment deferred to human operator.
+
+### Phase 1A: Current State Audit
+
+- Branch: `feature/delivery`, HEAD: `b7102c9` (`test:change citest`).
+- Remotes: `origin` (GitHub `Dufunare/NJU-AgentHarness`), `nju` (NJU GitLab `Funare/nju-agentharness`).
+- `gh` CLI not available in this environment; PR operations will be manual.
+- Working tree: clean.
+- Prior commit `ae2a74f` had already removed the GitLab Docker job from `.gitlab-ci.yml`.
+- `tests/ci/ci.test.ts` already asserted `.gitlab-ci.yml` does not contain `docker:27-dind` or `DOCKER_HOST`.
+
+### Phase 1A Audit Findings
+
+Files already synced with the new reality:
+- `.gitlab-ci.yml`: Clean, no DinD, only `unit-test`.
+- `.github/workflows/ci.yml`: Offline, Docker, Windows binary/smoke/artifact.
+- `tests/ci/ci.test.ts`: Correctly asserts GitLab has `unit-test` and no DinD.
+- `tests/packaging/docker.test.ts`: Correct.
+- `tests/docs/readme.test.ts`: Correctly allows `FINAL_DELIVERY_REQUIRED` placeholders.
+- `Dockerfile`, `render.yaml`: Correct.
+
+Files needing fix:
+- `.gitlab-ci.yml`: Unused `package` stage still present.
+- `SPEC.md` §15: Still said "GitLab CI runs the same offline tests and Docker build path."
+- `PLAN.md`: No post-completion record of the GitLab DinD decision.
+- `SPEC_PROCESS.md`: No post-spec revision record.
+- `AGENT_LOG.md`: No log entry for this round.
+- `README.md`: CI section not explicit about platform division.
+- `docs/verification/ci.md`: NJU GitLab pipeline evidence still `FINAL_DELIVERY_REQUIRED`.
+
+### Phase 1B: Fixes Applied
+
+1. **`.gitlab-ci.yml`**: Removed unused `package` stage. Final structure:
+   ```yaml
+   stages:
+     - test
+   default:
+     image: node:22-bookworm
+     before_script:
+       - npm ci
+   unit-test:
+     stage: test
+     script:
+       - npm run ci:offline
+       - npm run demo:deterministic
+   ```
+
+2. **`SPEC.md` §15**: Revised CI requirements. GitLab no longer required to run Docker build. GitHub Actions covers Docker build, Windows binary, and artifact upload. Both platforms run the same offline test gate and deterministic demos.
+
+3. **`PLAN.md`**: Appended Task 17 post-completion section documenting the GitLab DinD failure root cause (mount permission denied on shared runner without privileged capability), the human decision to contract GitLab scope, and the RED/GREEN contract verification.
+
+4. **`SPEC_PROCESS.md`**: Added post-spec revision section documenting the dual CI Docker responsibility reallocation, the real-environment constraint, and the rationale that this is a revision driven by real constraints, not a cover-up.
+
+5. **`README.md`**: Revised CI section to explicitly describe platform responsibilities. Added credential management CLI command documentation (`set`, `status`, `clear`).
+
+6. **`docs/verification/ci.md`**: Updated to document current NJU GitLab pipeline status.
+
+### Phase 1B: Test Verification
+
+- `tests/ci/ci.test.ts`: Already aligned — tests that GitLab CI has `unit-test` and does NOT contain `docker:27-dind` or `DOCKER_HOST`.
+- `tests/docs/readme.test.ts`: Already aligned — allows `FINAL_DELIVERY_REQUIRED` placeholders and requires evidence document fields.
+- `tests/packaging/docker.test.ts`: Already aligned — tests Dockerfile, render.yaml, .dockerignore, and smoke script.
+
+### Remaining Pending
+
+- Render deployment and `/healthz` verification.
+- Render predefined public demo verification.
+- Student-authored `REFLECTION.md` body (1500-2500 Chinese characters).
+- Final evidence commit with real Render URL.
+- Final matching GitHub Actions and NJU GitLab pipelines for the evidence commit.
+- Manual/user modifications observed: none during this phase.

@@ -1,6 +1,5 @@
 stages:
   - test
-  - package
 
 default:
   image: node:22-bookworm
