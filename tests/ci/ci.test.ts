@@ -33,17 +33,16 @@ describe("dual CI delivery gate", () => {
     expect(workflow).toContain("docker build");
   });
 
-  test("NJU GitLab CI exposes unit-test and calls the same offline script plus Docker build", async () => {
+  test("NJU GitLab CI exposes unit-test and runs offline verification", async () => {
     const gitlabCi = await readProjectFile(".gitlab-ci.yml");
 
     expect(gitlabCi).toMatch(/^unit-test:/m);
     expect(gitlabCi).toContain("npm ci");
     expect(gitlabCi).toContain("npm run ci:offline");
     expect(gitlabCi).toContain("npm run demo:deterministic");
-    expect(gitlabCi).toContain("docker build");
-    expect(gitlabCi).toContain("DOCKER_HOST: tcp://docker:2375");
-    expect(gitlabCi).toContain("DOCKER_TLS_CERTDIR: \"\"");
-    expect(gitlabCi).toContain("Windows binary artifact production is covered by GitHub Actions");
+
+    expect(gitlabCi).not.toContain("docker:27-dind");
+    expect(gitlabCi).not.toContain("DOCKER_HOST");
   });
 
   test("Vitest offline suite uses a single worker for deterministic local and CI execution", async () => {
