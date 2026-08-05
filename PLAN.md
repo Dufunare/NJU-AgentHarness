@@ -982,6 +982,29 @@ Task 17 is not marked as fully complete because the external evidence items list
 
 **Remaining pending:**
 - Student-authored `REFLECTION.md` body.
-- NJU GitLab pipeline URL capture.
-- Final evidence commit with all `FINAL_DELIVERY_REQUIRED` cleared.
-- Final GitHub Actions + NJU GitLab CI both PASS on evidence commit.
+- Final GitHub Actions + NJU GitLab CI both PASS on reflection commit.
+
+## 2026-08-05 — Final Evidence Closeout
+
+**PR #6:** Merged as `07e7976942f54db3e0206bde6c1608474b9e92d9` (merge commit).
+
+**Final evidence reconciliation (this task):**
+- GitHub Actions run #30994601454: PASS (all 3 jobs).
+- NJU GitLab pipeline #317991: PASS (unit-test PASS).
+- GitHub Release 1.0: verified, asset `nju-agent-harness-win-x64.exe` (76,950,832 bytes, SHA-256 `B23EA583...`).
+- Render deploy SHA: `07e7976...` (human-confirmed from Dashboard).
+- Render status: live.
+- `origin/main` = `nju/main` = `07e7976...` — commit match confirmed.
+
+**Cleanup:**
+- Removed all stale placeholder markers from delivery documents.
+- Updated `docs/verification/ci.md` with runtime-verified candidate evidence.
+- Updated `docs/verification/render.md` with deploy SHA and live status.
+- Updated `docs/verification/final-checklist.md` with real PR count, CI URLs, Release asset, Render SHA.
+- Fixed README provider check description (mock readiness, not network reachability).
+- Fixed README config table (flat `llm` fields, not nested `llm.openaiCompatible`).
+- Fixed README credentialRef description (exact key, not `<REF>_API_KEY` transformation).
+- Added evaluator/submission links table to README.
+- Added `tests/docs/finalEvidence.test.ts` with 20 assertions covering all evidence documents.
+
+**Verification:** Full test suite passes, typecheck passes, demo passes, build passes, binary builds.
