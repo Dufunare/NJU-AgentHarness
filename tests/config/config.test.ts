@@ -348,13 +348,13 @@ describe("example config is runnable", () => {
   });
 
   test("full harness run completes with the example config", async () => {
-    const { execSync } = await import("node:child_process");
+    const { createCli } = await import("../../src/cli/index.js");
     const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
     const configPath = path.join(root, "harness.config.example.json");
-    const result = execSync(
-      `node ${path.join(root, "dist", "src", "cli", "index.js")} run "Inspect the project README" --config ${configPath}`,
-      { cwd: root, encoding: "utf8", timeout: 30000 },
-    );
-    expect(result).toContain("completed");
+
+    const cli = createCli();
+    const exitCode = await cli.run(["run", "Inspect the project README", "--config", configPath]);
+
+    expect(exitCode).toBe(0);
   });
 });
