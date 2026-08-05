@@ -237,7 +237,8 @@ describe("command tools", () => {
       "setTimeout(() => {}, 2000);",
     ].join("");
 
-    const result = await registry.dispatch({ type: "call_tool", tool: "run_command", args: { command: `node -e ${JSON.stringify(script)} ${JSON.stringify(markerPath)}` } }, config);
+    const escapedScript = JSON.stringify(script).replace(/`/g, '\\`');
+    const result = await registry.dispatch({ type: "call_tool", tool: "run_command", args: { command: `node -e ${escapedScript} ${JSON.stringify(markerPath)}` } }, config);
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(result.status).toBe("timeout");

@@ -380,3 +380,34 @@ Process state: Pre-Implementation Gate remains open until the human confirms the
 - SPEC/PLAN status: revised and approved for formal implementation.
 - Pre-Implementation Gate: closed.
 - Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
+
+## 2026-08-04 - Task 17 Delivery Gate Notes
+
+- Task 17 added dual CI definitions and delivery documentation without marking external evidence complete.
+- Final GitHub Actions URL, NJU GitLab URL or screenshot reference, final commit hash, statuses, Docker build status, and Render public WebUI URL remain `FINAL_DELIVERY_REQUIRED`.
+- The README public mock-only WebUI URL also remains `FINAL_DELIVERY_REQUIRED` until Render is actually deployed and verified.
+- The reflection file is only a skeleton; the final 1500-2500 Chinese-character body must be written by the student.
+- Local verification confirmed the offline test/build/demo/binary paths. Docker verification is deferred to an environment with Docker installed, and external GitHub Actions, NJU GitLab, and Render checks are final delivery actions rather than local Task 17 evidence.
+
+## 2026-08-05 — Post-Spec Revision: Dual CI Docker Responsibility Reallocation
+
+**Trigger:** Real-environment execution revealed that the NJU GitLab shared runner does not support privileged Docker-in-Docker. The original SPEC §15 required GitLab CI to run a Docker build path alongside the same offline tests. The actual runner environment caused the DinD service to fail with mount permission denied, and the Docker daemon never listened on the expected port.
+
+**Revision:** SPEC §15 no longer requires GitLab to build Docker. The revised requirements are:
+
+- GitHub Actions runs offline tests, deterministic demos, Docker build, Windows x64 binary build, Windows binary smoke, and artifact upload.
+- NJU GitLab runs a `unit-test` job with `npm ci`, `npm run ci:offline`, and `npm run demo:deterministic`.
+- NJU GitLab shared runners do not support privileged DinD; Docker build is covered by GitHub Actions instead.
+
+**Rationale:** This is a revision driven by real environment constraints, not an attempt to mask a failure. The Dockerfile is real and builds successfully on GitHub Actions (see `docs/verification/ci.md`). The course requirement for dual CI is still met — both platforms run the same offline test gate and deterministic demos. The Docker build path is preserved on the platform that can actually execute it.
+
+**Human confirmation:** The human reviewed and approved this revision on 2026-08-05.
+
+**Documents updated:**
+- `SPEC.md` §15 (CI Requirements)
+- `.gitlab-ci.yml` (removed unused `package` stage)
+- `PLAN.md` (Task 17 post-completion notes)
+- `README.md` (CI section)
+- `docs/verification/ci.md` (NJU GitLab evidence)
+- `SPEC_PROCESS.md` (this section)
+- `AGENT_LOG.md` (operational log)

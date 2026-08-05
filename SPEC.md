@@ -255,7 +255,7 @@ Boundary conditions:
 - Each scripted step may include input assertions such as `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
 - A scripted step returns its raw scripted `respond` output only when its input assertions match the current context; otherwise the mock fails the test.
 - `ScriptedMockLLM` does not bypass the parser; mock and real provider outputs both flow through `parseAgentResponse`.
-- Experimental OpenAI-compatible Provider supports only single-turn non-streaming requests, fixed timeout, and basic error normalization.
+- Experimental OpenAI-compatible Provider supports only single-turn non-streaming requests, fixed timeout with request abort, and basic error normalization.
 
 Example mock step:
 
@@ -282,7 +282,9 @@ Example mock step:
 Errors:
 
 - Mock assertion mismatch is a test failure.
-- Provider timeout and transport failures are normalized.
+- Provider timeout aborts the in-flight transport through `AbortSignal` and reports a stable timeout error.
+- HTTP non-success responses are classified as HTTP errors even when the response body is not JSON; response bodies and credentials are not echoed in the normalized error.
+- Successful malformed provider responses are classified as response errors.
 - Real provider behavior is not used for CI online tests.
 
 ### 9.3 Tool Dispatch
@@ -353,6 +355,8 @@ Persistence:
 - Resumable run snapshots are stored under `.harness/runs/<run-id>.json`.
 - A snapshot contains `runId`, `approvalId`, `goal`, `round`, `context`, `pendingAction`, required `elapsedMs`, `retryState`, `traceId`, provider/config identifiers, a no-secret runtime config identity, and optional provider state.
 - Runtime config identity covers canonical workspace root, enabled tools, test command, command timeout, max rounds, wall-clock budget, feedback retry policy, output limits, approval policy, canonical memory path, canonical trace path, provider type, and provider non-secret configuration such as scripted mock path or real provider base URL/model/timeout/credential reference.
+- `credentialRef` is non-secret identity metadata and must remain available for runtime identity comparison.
+- If a configured provider secret appears in pending executable approval state, including the approval action, reason, saved context, or resumable snapshot fields, V0 fails closed before persisting approval or snapshot state. It does not store the raw secret, does not persist an executable `[REDACTED]` replacement, does not attempt later credential substitution, and does not execute the pending action.
 - Existing paths in runtime identity are canonicalized by resolving the nearest existing parent with realpath and appending the unresolved suffix. Relative scripted mock, memory, and trace paths are resolved from the canonical workspace root for direct `HarnessCore` composition.
 - Approval resume validates the current runtime config identity before consuming the snapshot or executing the pending action.
 
@@ -829,8 +833,10 @@ Requirements:
 - Both CI definitions call the same npm scripts.
 - CI runs deterministic mechanism demos.
 - GitHub Actions includes a `windows-latest` job that builds the Windows x64 binary artifact.
-- GitLab CI runs the same offline tests and Docker build path; if no Windows runner is available, GitLab documents that Windows binary artifact production is covered by GitHub Actions.
-- CI builds the Docker image.
+- GitHub Actions runs offline tests, deterministic demos, Docker build, Windows x64 binary build, and artifact upload.
+- `.gitlab-ci.yml` includes a job named `unit-test` that runs the same offline tests and deterministic demos.
+- NJU GitLab shared runners do not support privileged Docker-in-Docker; Docker build is covered by GitHub Actions instead.
+- Windows binary artifact production is covered by GitHub Actions.
 - CI does not access real LLM APIs.
 - CI does not require real credentials.
 - CI/CD run URLs, commit hashes, artifact names, and final statuses are recorded in delivery documentation.

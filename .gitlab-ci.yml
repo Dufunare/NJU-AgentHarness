@@ -1,0 +1,15 @@
+stages:
+  - test
+
+default:
+  image: node:22-bookworm
+  before_script:
+    - npm ci
+
+unit-test:
+  stage: test
+  script:
+    - npm run ci:offline
+    - npm run demo:deterministic
+
+

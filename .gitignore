@@ -58,7 +58,7 @@ junit.xml
 *.crt
 
 secrets/
-credentials/
+/credentials/
 
 
 # =========================

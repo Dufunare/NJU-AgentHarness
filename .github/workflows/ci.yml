@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline:
+    name: Offline tests and demos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci:offline
+      - run: npm run demo:deterministic
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci:offline
+      - run: docker build -t nju-agent-harness-demo:ci .
+
+  windows-binary:
+    name: Windows binary artifact
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci:offline
+      - run: npm run build:binary
+      - name: Smoke Windows binary
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          # Binary equivalents: harness --version; harness demo guardrail-block; harness provider credential status TEST_CREDENTIAL
+          .\artifacts\nju-agent-harness-win-x64.exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 } # --version
+          .\artifacts\nju-agent-harness-win-x64.exe config validate --config harness.config.example.json
+          if ($LASTEXITCODE -ne 0) { exit 1 } # config validate
+          .\artifacts\nju-agent-harness-win-x64.exe demo guardrail-block
+          if ($LASTEXITCODE -ne 4) { exit 1 } # guardrail-block expected denial
+          .\artifacts\nju-agent-harness-win-x64.exe provider credential status TEST_CREDENTIAL
+          $credentialStatusExitCode = $LASTEXITCODE
+          if ($credentialStatusExitCode -ne 1) { Write-Error "Expected missing credential exit code 1, got $credentialStatusExitCode"; exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nju-agent-harness-win-x64
+          path: artifacts/nju-agent-harness-win-x64.exe

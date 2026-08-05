@@ -1,0 +1,43 @@
+# Dependencies are installed for the target Linux image.
+node_modules/
+
+# Version-control metadata and local environment files.
+.git/
+.env
+.env.*
+
+# Credentials and secret material.
+secrets/
+credentials/
+*.key
+*.pem
+*.crt
+
+# Local runtime state and generated artifacts.
+.harness/
+runs/
+traces/
+workspace/
+dist/
+build/
+out/
+artifacts/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Local tooling, caches, logs, and test artifacts.
+.docker/
+.vscode/
+.idea/
+.worktrees/
+.superpowers/
+.agents/
+.codex/
+.cache/
+.vite/
+coverage/
+test-results/
+*.log
+*.tmp

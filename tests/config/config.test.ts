@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile, mkdir, symlink } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile, mkdir, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -9,9 +9,27 @@ import type { HarnessConfigInput } from "../../src/types.js";
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-config-"));
+  const rawDir = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-config-"));
+  const dir = await realpath(rawDir);
   tempDirs.push(dir);
   return dir;
+}
+
+/**
+ * Canonicalize an existing path so test expectations match the
+ * realpath(…) canonicalization performed by `loadConfig`.
+ *
+ * On Windows `mkdtemp()` may return an 8.3 short-name alias
+ * (e.g. `C:\\Users\\RUNNER~1\\…`) while `realpath()` resolves to the
+ * full name (`C:\\Users\\runneradmin\\…`).  This helper ensures test
+ * expected values use the same canonical form as the implementation.
+ *
+ * The path MUST already exist — canonical() calls realpath() directly
+ * so a missing path fails the test rather than silently falling back
+ * to path.resolve() (which does NOT resolve 8.3 short names).
+ */
+async function canonical(existingPath: string): Promise<string> {
+  return realpath(existingPath);
 }
 
 afterEach(async () => {
@@ -44,11 +62,14 @@ async function writeConfig(dir: string, input: unknown): Promise<string> {
 
 describe("loadConfig", () => {
   test("normalizes a valid scripted mock config relative to the config directory", async () => {
-    const configDir = await makeTempDir();
-    await mkdir(path.join(configDir, "workspace"), { recursive: true });
-    const configPath = await writeConfig(configDir, validInput());
+    const rawConfigDir = await makeTempDir();
+    await mkdir(path.join(rawConfigDir, "workspace"), { recursive: true });
+    const configPath = await writeConfig(rawConfigDir, validInput());
 
     const config = await loadConfig(configPath);
+
+    const configDir = await canonical(rawConfigDir);
+    const workspace = await canonical(path.join(configDir, "workspace"));
 
     expect(config.testCommand).toBe("npm test");
     expect(config.outputLimits).toEqual({
@@ -56,19 +77,20 @@ describe("loadConfig", () => {
       stderrChars: 8000,
       fileContentChars: 16000,
     });
-    expect(config.workspaceRoot).toBe(path.join(configDir, "workspace"));
+    expect(config.workspaceRoot).toBe(workspace);
     expect(config.llm).toEqual({
       provider: "scripted_mock",
       mockScriptPath: path.join(configDir, "examples", "mock-script.json"),
     });
-    expect(config.memory.path).toBe(path.join(configDir, "workspace", ".harness", "memory.json"));
-    expect(config.trace.path).toBe(path.join(configDir, "workspace", ".harness", "traces"));
+    expect(config.memory.path).toBe(path.join(workspace, ".harness", "memory.json"));
+    expect(config.trace.path).toBe(path.join(workspace, ".harness", "traces"));
   });
 
   test("defaults omitted memory and trace paths inside the canonical workspace", async () => {
     const configDir = await makeTempDir();
-    const workspace = path.join(configDir, "workspace");
-    await mkdir(workspace, { recursive: true });
+    const workspaceRaw = path.join(configDir, "workspace");
+    await mkdir(workspaceRaw, { recursive: true });
+    const workspace = await canonical(workspaceRaw);
     const input = validInput();
     delete input.memory;
     delete input.trace;
@@ -81,10 +103,10 @@ describe("loadConfig", () => {
   });
 
   test("resolves explicit relative memory and trace paths from the config directory and requires workspace containment", async () => {
-    const configDir = await makeTempDir();
-    await mkdir(path.join(configDir, "project"), { recursive: true });
+    const rawConfigDir = await makeTempDir();
+    await mkdir(path.join(rawConfigDir, "project"), { recursive: true });
     const configPath = await writeConfig(
-      configDir,
+      rawConfigDir,
       validInput({
         workspaceRoot: "project",
         memory: { path: "project/state/memory.json" },
@@ -94,15 +116,17 @@ describe("loadConfig", () => {
 
     const config = await loadConfig(configPath);
 
+    const configDir = await canonical(rawConfigDir);
     expect(config.memory.path).toBe(path.join(configDir, "project", "state", "memory.json"));
     expect(config.trace.path).toBe(path.join(configDir, "project", "state", "traces"));
   });
 
   test("resolves explicit runtime paths through a symlinked config directory to the canonical workspace", async () => {
     const tempRoot = await makeTempDir();
-    const realProject = path.join(tempRoot, "real-project");
+    const realProjectRaw = path.join(tempRoot, "real-project");
+    await mkdir(realProjectRaw, { recursive: true });
+    const realProject = await canonical(realProjectRaw);
     const linkedProject = path.join(tempRoot, "linked-project");
-    await mkdir(realProject, { recursive: true });
     try {
       await symlink(realProject, linkedProject, "junction");
     } catch {
@@ -122,6 +146,46 @@ describe("loadConfig", () => {
     expect(config.workspaceRoot).toBe(realProject);
     expect(config.memory.path).toBe(path.join(realProject, ".harness", "memory.json"));
     expect(config.trace.path).toBe(path.join(realProject, ".harness", "traces"));
+  });
+
+  test("uses canonical realpath for workspace and config-derived paths (Windows 8.3 short-name regression)", async () => {
+    // On Windows CI runners mkdtemp() may return an 8.3 short-name alias
+    // (e.g. C:\\Users\\RUNNER~1\\…).  loadConfig calls realpath() on the
+    // config file and workspace, so every returned path must use the
+    // canonical form.  This test creates a directory through a symlink
+    // (a reliable way to get two different names for the same filesystem
+    // location on any platform) and asserts that loadConfig normalises
+    // everything to the canonical real path.
+    const tempRoot = await makeTempDir();
+    const realDirRaw = path.join(tempRoot, "real");
+    await mkdir(realDirRaw, { recursive: true });
+    const realDir = await canonical(realDirRaw);
+    const linkDir = path.join(tempRoot, "link");
+    try {
+      await symlink(realDir, linkDir, "junction");
+    } catch {
+      return; // symlink not supported on this platform — skip
+    }
+
+    const configPath = await writeConfig(
+      linkDir,
+      validInput({
+        workspaceRoot: ".",
+        memory: { path: ".harness/memory.json" },
+        trace: { path: ".harness/traces" },
+      }),
+    );
+
+    const config = await loadConfig(configPath);
+
+    // All paths must resolve to the canonical realDir, never the linkDir.
+    expect(config.workspaceRoot).toBe(realDir);
+    expect(config.memory.path).toBe(path.join(realDir, ".harness", "memory.json"));
+    expect(config.trace.path).toBe(path.join(realDir, ".harness", "traces"));
+    expect(config.llm).toMatchObject({ provider: "scripted_mock" });
+    if (config.llm.provider === "scripted_mock") {
+      expect(config.llm.mockScriptPath).toBe(path.join(realDir, "examples", "mock-script.json"));
+    }
   });
 
   test("rejects explicit runtime paths that point through a symlinked config directory outside the canonical workspace", async () => {

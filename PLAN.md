@@ -702,7 +702,7 @@ PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fi
 
 PR #4 terminal approval/runtime identity review fix commit: `43257b595607db3425ae5da641511712d86dbd7b`. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
 
-PR #4 docs-only crash tradeoff clarification commit: pending. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
+PR #4 docs-only crash tradeoff clarification commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488`. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
 
 ## Task 10: Experimental OpenAI-Compatible Provider
 
@@ -710,18 +710,22 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** `new OpenAICompatibleProvider({ baseUrl, model, credentialRef, timeoutMs, credentials, transport }): LLMProvider`; returns `LlmOutput`, not `AgentDecision`.
 
-- [ ] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
-- [ ] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
-- [ ] Write transport-error test: transport rejects and provider returns normalized error type.
-- [ ] Write timeout test: fake clock or timeout transport produces fixed timeout error.
-- [ ] Write empty-response test: missing message/action becomes normalized provider error.
-- [ ] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
-- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
-- [ ] Implement single-turn non-streaming request conversion.
-- [ ] Implement response conversion to `LlmOutput`.
-- [ ] Implement fixed timeout and basic error normalization.
-- [ ] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
-- [ ] Commit: `feat: add experimental openai provider`.
+- [x] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
+- [x] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
+- [x] Write transport-error test: transport rejects and provider returns normalized error type.
+- [x] Write timeout test: fake clock or timeout transport produces fixed timeout error.
+- [x] Write empty-response test: missing message/action becomes normalized provider error.
+- [x] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
+- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
+- [x] Implement single-turn non-streaming request conversion.
+- [x] Implement response conversion to `LlmOutput`.
+- [x] Implement fixed timeout and basic error normalization.
+- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
+- [x] Commit: `feat: add experimental openai provider`.
+
+Task 10 completion commit: `dc6e53e67a9eee323bab4b02e73d87b2317192e3`.
+
+Task 10 review fix commit: `ad09b8bc21b4a233054344e50be218cee502b98e`. Fixes cover credential-bearing HTTP and transport failure tests, deterministic fake-timer timeout coverage, missing-message response coverage, and normalization of provider-shaped transport errors without secret leakage.
 
 ## Task 11: CredentialStore and First-Run Credential Flow
 
@@ -729,17 +733,21 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** `CredentialStore.set(ref, secret)`, `CredentialStore.get(ref)`, `CredentialStore.status(ref)`, `CredentialStore.clear(ref)`; OS keychain adapter is lazy-loaded.
 
-- [ ] Write OS keychain contract test using a test double for set/status/get/clear.
-- [ ] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
-- [ ] Write environment fallback test for `OPENAI_API_KEY`-style source.
-- [ ] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
-- [ ] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
-- [ ] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
-- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
-- [ ] Implement credential resolution order: OS keychain, environment or `.env`, missing.
-- [ ] Add `.env` to `.gitignore` and `.env.example` with variable names only.
-- [ ] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
-- [ ] Commit: `feat: add credential store`.
+- [x] Write OS keychain contract test using a test double for set/status/get/clear.
+- [x] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
+- [x] Write environment fallback test for `OPENAI_API_KEY`-style source.
+- [x] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
+- [x] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
+- [x] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
+- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
+- [x] Implement credential resolution order: OS keychain, environment or `.env`, missing.
+- [x] Add `.env` to `.gitignore` and `.env.example` with variable names only.
+- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
+- [x] Commit: `feat: add credential store`.
+
+Task 11 completion commit: `4be2d88cf497987db5ef5994128285a8a2d4f8e5`.
+
+Task 11 review fix commit: `d94d82dc8636ec4ca419d92e5e3677673db650a1`. Fixes cover environment and `.env` fallback when keychain load/read fails, default native-module lazy-load coverage, and present/missing-only public credential status.
 
 ## Task 12: Functional CLI
 
@@ -747,16 +755,20 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** commands `harness run --config <path> "<goal>"`, `harness demo <scenario>`, `harness trace <run-id>`, `harness config validate --config <path>`, `harness provider check --config <path>`, `harness provider credential set/status/clear <ref>`, `harness approve <run-id> <approval-id>`, `harness reject <run-id> <approval-id>`.
 
-- [ ] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
-- [ ] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
-- [ ] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
-- [ ] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
-- [ ] Implement Commander commands wired to real modules.
-- [ ] Ensure `provider credential set` uses hidden input and never echoes the secret.
-- [ ] Ensure `trace` reads persisted trace by run id.
-- [ ] Add `--version` command and smoke behavior needed by Windows binary CI.
-- [ ] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
-- [ ] Commit: `feat: add functional cli`.
+- [x] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
+- [x] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
+- [x] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
+- [x] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
+- [x] Implement Commander commands wired to real modules.
+- [x] Ensure `provider credential set` uses hidden input and never echoes the secret.
+- [x] Ensure `trace` reads persisted trace by run id.
+- [x] Add `--version` command and smoke behavior needed by Windows binary CI.
+- [x] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
+- [x] Commit: `feat: add functional cli`.
+
+Task 12 completion commit: `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b`.
+
+Task 12 review fix commits: `ff6bcef63e6c06838a31aba48b6bba608d45b809`, `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d`. Fixes cover unknown-command exit code 2, secret-safe credential command errors, help exit semantics, credential status/clear/provider-check/hidden-prompt coverage, and preserving real command failures when `--help` is a positional argument after `--`.
 
 ## Task 13: Fastify Web API
 
@@ -764,18 +776,22 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve` with `approvalId` in the request body, `POST /api/run/:id/reject` with `approvalId` in the request body, `GET /healthz`.
 
-- [ ] Write `/healthz` test expecting status 200 and no credential/provider initialization.
-- [ ] Write scenarios endpoint test expecting only predefined scenario ids.
-- [ ] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
-- [ ] Write run lookup test expecting trace lookup by `runId`.
-- [ ] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
-- [ ] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
-- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
-- [ ] Implement `createServer()` with dependency injection for demo/core services.
-- [ ] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
-- [ ] Serve static WebUI files from `dist/web` when present.
-- [ ] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
-- [ ] Commit: `feat: add web api`.
+- [x] Write `/healthz` test expecting status 200 and no credential/provider initialization.
+- [x] Write scenarios endpoint test expecting only predefined scenario ids.
+- [x] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
+- [x] Write run lookup test expecting trace lookup by `runId`.
+- [x] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
+- [x] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
+- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
+- [x] Implement `createServer()` with dependency injection for demo/core services.
+- [x] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
+- [x] Serve static WebUI files from `dist/web` when present.
+- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
+- [x] Commit: `feat: add web api`.
+
+Task 13 completion commits: `1d4854fab5cccd012814a9ea3917be5f93748178`, `1c962b5`.
+
+Task 13 review fix commit: `5634b606f837e5990dd42773ef3dbf42d1fc2641`. Fixes cover structured `ApprovalRequestError` HTTP mapping for approve/reject and removal of an accidentally tracked `.superpowers/sdd/` scratch artifact.
 
 ## Task 14: React WebUI
 
@@ -783,15 +799,19 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** WebUI calls the Fastify API only; it has no direct provider, filesystem, or tool logic.
 
-- [ ] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
-- [ ] Run `npm test -- tests/web/webui.test.ts`; expected failure.
-- [ ] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
-- [ ] Create `src/web/app/index.html` with a single `root` element.
-- [ ] Create `main.tsx` using React `createRoot`.
-- [ ] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
-- [ ] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
-- [ ] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
-- [ ] Commit: `feat: add webui screen`.
+- [x] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
+- [x] Run `npm test -- tests/web/webui.test.ts`; expected failure.
+- [x] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
+- [x] Create `src/web/app/index.html` with a single `root` element.
+- [x] Create `main.tsx` using React `createRoot`.
+- [x] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
+- [x] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
+- [x] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
+- [x] Commit: `feat: add webui screen`.
+
+Task 14 completion commit: `3cca93e32bca75d39ced4edb8fd4a7f3101a0936`.
+
+Task 14 review fix commit: `fdace666c7f9522288a44a6a17e244f0e03fa214`. Fixes cover disabling approve/reject controls while either approval request is in flight and RTL coverage for approve/reject API calls with public `approvalId` plus refreshed status/trace.
 
 ## Task 15: Windows Single-File Binary
 
@@ -799,16 +819,20 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** `npm run build:binary` creates `artifacts/nju-agent-harness-win-x64.exe`.
 
-- [ ] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
-- [ ] Write test requiring package config or build script to include keytar `.node` native asset handling.
-- [ ] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
-- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
-- [ ] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
-- [ ] Configure keytar/native addon asset handling for the package tool.
-- [ ] Ensure mock-only commands do not eagerly load keytar.
-- [ ] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
-- [ ] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
-- [ ] Commit: `chore: add windows binary packaging`.
+- [x] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
+- [x] Write test requiring package config or build script to include keytar `.node` native asset handling.
+- [x] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
+- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
+- [x] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
+- [x] Configure keytar/native addon asset handling for the package tool.
+- [x] Ensure mock-only commands do not eagerly load keytar.
+- [x] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
+- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
+- [x] Commit: `chore: add windows binary packaging`.
+
+Task 15 completion commit: `066c1890e69c80dbac938f443a1729b1e2af1cc1`.
+
+Task 15 review fix commit: `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`. Fixes keytar native-addon packaging coverage so the test parses real `package.json` `pkg.assets` instead of matching build-script comments.
 
 ## Task 16: Docker and Render Public Demo Path
 
@@ -816,15 +840,21 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** Docker image builds from source and starts Web service on `$PORT`; Render uses mock-only mode.
 
-- [ ] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
-- [ ] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
-- [ ] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
-- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
-- [ ] Implement Dockerfile using Node 22 Linux x64 image.
-- [ ] Implement `render.yaml` for a single-instance mock-only Web service.
-- [ ] Document Render deployment steps and the final README URL replacement requirement.
-- [ ] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
-- [ ] Commit: `chore: add docker render path`.
+- [x] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
+- [x] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
+- [x] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
+- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
+- [x] Implement Dockerfile using Node 22 Linux x64 image.
+- [x] Implement `render.yaml` for a single-instance mock-only Web service.
+- [x] Document Render deployment steps and the final README URL replacement requirement.
+- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
+- [x] Commit: `chore: add docker render path`.
+
+Task 16 commit: `9e4a5be73de15c42329730bfede6dcca98810905`. Adds Docker source build, Render mock-only service config, deterministic packaging tests, smoke script, and README deployment instructions.
+
+Task 16 review fix commit: `bb73fc4fed7a70be96c5c693e67b536b264d2ec9`. Adds restrictive `.dockerignore` coverage for host dependencies, local secrets, runtime state, trace/build/artifact output, VCS metadata, and local tooling caches; hardens `scripts/docker-smoke.sh` with bounded `/healthz` readiness and exact HTTP 200 verification.
+
+Task 16 review: clean after scoped re-review. Remaining non-blocking note: `.dockerignore` can later expand uncommon credential bundle extensions, but current V0 secret/runtime/build exclusion requirements are met.
 
 ## Task 17: Dual CI, README, Evidence, and Final Delivery Gate
 
@@ -832,16 +862,16 @@ PR #4 docs-only crash tradeoff clarification commit: pending. The current file-c
 
 **Interfaces:** GitHub Actions, NJU GitLab CI with `unit-test`, final delivery evidence doc, README delivery sections, and student reflection skeleton.
 
-- [ ] Write CI tests requiring GitHub Actions to run `npm ci`, `npm run ci:offline`, deterministic demos, Windows binary smoke commands, binary artifact upload, and Docker build.
-- [ ] Write CI tests requiring `.gitlab-ci.yml` to contain job `unit-test` and call the same `npm run ci:offline` script.
-- [ ] Write README tests for project summary, installation, running, WebUI, distribution, directory structure, security boundaries, deployment URL, third-party dependencies/licenses, unsigned binary warning, and CI evidence links.
-- [ ] Write delivery-doc tests requiring `docs/verification/ci.md` fields for GitHub Actions URL, NJU GitLab pipeline URL or screenshot reference, commit hash, final status, Windows binary artifact name, Docker build status, and Render URL.
-- [ ] Run `npm test -- tests/ci tests/docs`; expected failure.
-- [ ] Add GitHub Actions and `.gitlab-ci.yml` using `npm ci` and `npm run ci:offline`.
-- [ ] Add `docs/verification/ci.md` with empty fields that must be filled during final delivery.
-- [ ] Update README with direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and a public mock-only WebUI URL field that cannot remain pending at final delivery.
-- [ ] Create `REFLECTION.md` skeleton only, clearly stating that the 1500-2500 Chinese-character body must be student-authored.
-- [ ] Add Final Delivery Gate instructions: push to GitHub and NJU GitLab, wait for final pipelines, record real run URLs and commit hashes, download and run Windows artifact, deploy Render, verify `/healthz`, run predefined public mock demo, write real URL into README, write real CI data into `docs/verification/ci.md`, and confirm student-authored `REFLECTION.md`.
+- [x] Write CI tests requiring GitHub Actions to run `npm ci`, `npm run ci:offline`, deterministic demos, Windows binary smoke commands, binary artifact upload, and Docker build.
+- [x] Write CI tests requiring `.gitlab-ci.yml` to contain job `unit-test` and call the same `npm run ci:offline` script.
+- [x] Write README tests for project summary, installation, running, WebUI, distribution, directory structure, security boundaries, deployment URL, third-party dependencies/licenses, unsigned binary warning, and CI evidence links.
+- [x] Write delivery-doc tests requiring `docs/verification/ci.md` fields for GitHub Actions URL, NJU GitLab pipeline URL or screenshot reference, commit hash, final status, Windows binary artifact name, Docker build status, and Render URL.
+- [x] Run `npm test -- tests/ci tests/docs`; expected failure.
+- [x] Add GitHub Actions and `.gitlab-ci.yml` using `npm ci` and `npm run ci:offline`.
+- [x] Add `docs/verification/ci.md` with empty fields that must be filled during final delivery.
+- [x] Update README with direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and a public mock-only WebUI URL field that cannot remain pending at final delivery.
+- [x] Create `REFLECTION.md` skeleton only, clearly stating that the 1500-2500 Chinese-character body must be student-authored.
+- [x] Add Final Delivery Gate instructions: push to GitHub and NJU GitLab, wait for final pipelines, record real run URLs and commit hashes, download and run Windows artifact, deploy Render, verify `/healthz`, run predefined public mock demo, write real URL into README, write real CI data into `docs/verification/ci.md`, and confirm student-authored `REFLECTION.md`.
 - [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, all mechanism demos, and final public deployment checks. Final public deployment checks must pass before Task 17 is marked complete.
 - [ ] After final delivery evidence is real, commit it:
 
@@ -851,7 +881,54 @@ git commit -m "docs: record final delivery evidence"
 ```
 
 - [ ] Confirm the final GitHub Actions and NJU GitLab pipelines correspond to the final delivery evidence commit and both pass.
-- [ ] Commit: `docs: add ci evidence and final delivery gate`.
+- [x] Commit: `docs: add ci evidence and final delivery gate`.
+
+Task 17 commit: `fae9940939c24ce5c2c04837bd4c180d9fd7fce8`. Adds dual CI configs, deterministic demo script, README delivery sections, final evidence placeholders, reflection skeleton, CI/docs tests, and a CI stability setting for full-suite Vitest.
+
+Task 17 review fix commit: `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8`. Adds RED coverage and workflow checks for Windows binary smoke exit codes, plus GitLab Docker-in-Docker connection variables and README smoke exit expectations.
+
+Final branch review fix commits:
+
+- `f7dea6ef2c60d95291490352da15a15b5c299248`. Adds CLI regression coverage and composition wiring so an OpenAI-compatible provider credential is shared with `JsonTraceStore` redaction and cannot leak through parsed LLM messages/actions in persisted traces.
+- `52c2433952ce995dbb7ad76684c5031087e1bf8d`. Extends the same configured-secret redaction to `JsonMemoryStore` checkpoints and `FileRunSnapshotStore` pending snapshots, with RED coverage for memory and approval snapshot persistence.
+- `df6e60099e9fa16385b3065015141137a090eb3c`. Redacts CLI JSON `RunResult` output with the same resolved provider secret list and strengthens snapshot coverage so the secret is present in a persisted pending action before redaction.
+- `dbf55e71d9d0d834694c85c64e2247ea700ab34f`. Redacts persisted approval records with the same configured secret list and narrows field-name redaction so non-secret `credentialRef` runtime identity remains resumable.
+
+Pre-PR review fix commit: `f66325439eeb6e72a574c6b23c6713a07ad28831`. Fixes OpenAI-compatible timeout cancellation with `AbortSignal`, default fetch transport classification for non-JSON HTTP errors, and fail-closed handling for secret-bearing pending approval executable state so raw secrets are not persisted and redacted placeholder actions are not later executed.
+
+Pre-PR scoped review fix commit: `5ed0d2e416d741882fb5f6fbae232b251d7b1496`. Fixes the snapshot-only secret ordering gap by saving/verifying the resumable snapshot before writing the approval record and rolling back snapshots if approval persistence fails.
+
+Pre-PR CI stability fix commit: `d14c213ada457c16c3822b0b244f0a9264df87f6`. Adds RED CI configuration coverage requiring the Vitest offline suite to run with one worker, then sets `maxWorkers: 1` so the slow jsdom WebUI project does not intermittently starve the server tests during full-suite local and CI execution.
+
+Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
+
+## 2026-08-05 — Task 17 Post-Completion: GitLab DinD Removal and Contract Sync
+
+**Background:** The original Task 17 plan required GitLab CI to include a Docker build job using `docker:27-dind`. The fix commit `0e7e35d` added `DOCKER_HOST` and `DOCKER_TLS_CERTDIR` variables for this purpose.
+
+**Runtime finding:** When the NJU GitLab shared runner executed the Docker-in-Docker job, the DinD service failed with a mount permission denied error. The Docker daemon did not listen on port 2375/2376. This was not a Dockerfile build failure — the Dockerfile itself is correct and builds successfully on GitHub Actions. The root cause was that the NJU GitLab shared runner lacked the `privileged` capability required for DinD.
+
+**Human decision (2026-08-05):** Remove the DinD job from `.gitlab-ci.yml`. The GitLab scope is contracted to the course-required `unit-test` job running `npm ci`, `npm run ci:offline`, and `npm run demo:deterministic`. Docker build, Windows binary build/smoke, and artifact upload remain on GitHub Actions.
+
+**Contract RED/GREEN verification:**
+- RED: `tests/ci/ci.test.ts` asserted that `.gitlab-ci.yml` does NOT contain `docker:27-dind` or `DOCKER_HOST` — this test already passed after the GitLab CI was simplified in commit `ae2a74f`.
+- GREEN: The same test continues to pass. The test now verifies the real intent: GitLab runs `unit-test` with offline tests and demos; Docker build is covered by GitHub Actions.
+
+**Documentation sync scope:**
+- `.gitlab-ci.yml`: Removed unused `package` stage, kept only `test` stage with `unit-test`.
+- `SPEC.md` §15: Revised to state that GitHub Actions covers Docker build; NJU GitLab shared runners do not support privileged DinD.
+- `README.md`: Revised CI section to explicitly describe platform responsibilities.
+- `tests/ci/ci.test.ts`: Contract already aligned with the new reality.
+- `PLAN.md` (this section): Records the decision and its rationale.
+- `SPEC_PROCESS.md`: Records the post-spec revision.
+- `AGENT_LOG.md`: Records the operational log.
+
+**Remaining pending:**
+- Render deployment and final evidence commit.
+- Student-authored `REFLECTION.md` body.
+- Final GitHub Actions and NJU GitLab pipelines for the final delivery commit.
+
+Task 17 is not marked as fully complete because the external evidence items listed above are still pending.
 
 ## Self-Review Checklist
 

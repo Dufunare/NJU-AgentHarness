@@ -47,6 +47,20 @@ describe("FileApprovalStore", () => {
 
     await expect(store.loadApproval(request.runId)).resolves.toEqual({ status: "pending", request });
   });
+
+  test("rejects configured secret values instead of persisting approval records", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileApprovalStore(workspaceRoot, ["raw-provider-secret"]);
+    const request: ApprovalRequest = {
+      runId: "run-secret-approval",
+      approvalId: "approval-secret",
+      action: { type: "call_tool", tool: "run_command", args: { command: "echo raw-provider-secret" } },
+      reason: "Approval needs raw-provider-secret but credentialRef is safe metadata.",
+    };
+
+    await expect(store.saveApproval(request)).rejects.toThrow("Secret-bearing pending approval state cannot be persisted.");
+    await expect(readFile(path.join(workspaceRoot, ".harness", "approvals", "run-secret-approval.json"), "utf8")).rejects.toThrow(/ENOENT/);
+  });
 });
 
 describe("FileRunSnapshotStore", () => {
@@ -102,6 +116,28 @@ describe("FileRunSnapshotStore", () => {
     await store.acquireClaim(snapshot.runId);
     await expect(store.consume(snapshot.runId, snapshot.approvalId)).resolves.toEqual(snapshot);
     await store.releaseClaim(snapshot.runId);
+  });
+
+  test("rejects configured secret values while preserving credentialRef runtime identity for ordinary snapshots", async () => {
+    const workspaceRoot = await makeWorkspace();
+    const store = new FileRunSnapshotStore(workspaceRoot, ["raw-provider-secret"]);
+    const snapshot: PendingRunSnapshot = {
+      ...pendingSnapshot(),
+      pendingAction: { type: "call_tool", tool: "run_command", args: { command: "echo raw-provider-secret" } },
+      runtimeConfigIdentity: {
+        ...pendingSnapshot().runtimeConfigIdentity,
+        llm: { provider: "openai_compatible", baseUrl: "https://llm.example/v1", model: "test-model", credentialRef: "OPENAI_API_KEY", timeoutMs: 1000 },
+      },
+    };
+
+    await expect(store.save(snapshot)).rejects.toThrow("Secret-bearing pending approval state cannot be persisted.");
+    await expect(readFile(path.join(workspaceRoot, ".harness", "runs", "run-snapshot.json"), "utf8")).rejects.toThrow(/ENOENT/);
+
+    const ordinary = { ...snapshot, pendingAction: { type: "call_tool" as const, tool: "run_command" as const, args: { command: "echo safe" } } };
+    await store.save(ordinary);
+
+    const loaded = await store.load(ordinary.runId);
+    expect(loaded.runtimeConfigIdentity.llm).toMatchObject({ credentialRef: "OPENAI_API_KEY" });
   });
 });
 

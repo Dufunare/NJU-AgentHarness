@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { redactSecrets } from "../trace/redact.js";
+import { assertNoConfiguredSecrets } from "../trace/secretPolicy.js";
 import type { ApprovalRequest, ApprovalStore } from "../types.js";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected";
@@ -11,9 +13,13 @@ export type StoredApproval = {
 };
 
 export class FileApprovalStore implements ApprovalStore {
-  constructor(private readonly workspaceRoot: string) {}
+  constructor(
+    private readonly workspaceRoot: string,
+    private readonly secrets: readonly string[] = [],
+  ) {}
 
   async saveApproval(request: ApprovalRequest): Promise<void> {
+    assertNoConfiguredSecrets(request, this.secrets);
     await this.write(request.runId, { status: "pending", request });
   }
 
@@ -40,7 +46,7 @@ export class FileApprovalStore implements ApprovalStore {
 
   private async write(runId: string, approval: StoredApproval): Promise<void> {
     await mkdir(this.approvalsDirectory(), { recursive: true });
-    await writeFile(this.approvalPath(runId), `${JSON.stringify(approval, null, 2)}\n`, "utf8");
+    await writeFile(this.approvalPath(runId), `${JSON.stringify(redactSecrets(approval, this.secrets), null, 2)}\n`, "utf8");
   }
 
   private approvalsDirectory(): string {

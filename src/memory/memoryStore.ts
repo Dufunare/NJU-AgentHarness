@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { redactSecrets } from "../trace/redact.js";
 import type { ContextMessage, MemoryCheckpoint, MemoryStore as MemoryStoreContract } from "../types.js";
 
 type MemoryDocument = {
@@ -13,7 +14,10 @@ const emptyMemory = (): MemoryDocument => ({ project_notes: [], checkpoints: [] 
 export class JsonMemoryStore implements MemoryStoreContract {
   private appendChain: Promise<void> = Promise.resolve();
 
-  constructor(private readonly memoryPath: string) {}
+  constructor(
+    private readonly memoryPath: string,
+    private readonly secrets: readonly string[] = [],
+  ) {}
 
   async loadContext(): Promise<ContextMessage[]> {
     const memory = await this.readMemory();
@@ -55,7 +59,7 @@ export class JsonMemoryStore implements MemoryStoreContract {
 
   private async writeMemory(memory: MemoryDocument): Promise<void> {
     await mkdir(path.dirname(this.memoryPath), { recursive: true });
-    await writeFile(this.memoryPath, `${JSON.stringify(memory)}\n`, "utf8");
+    await writeFile(this.memoryPath, `${JSON.stringify(redactSecrets(memory, this.secrets))}\n`, "utf8");
   }
 }
 

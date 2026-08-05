@@ -648,3 +648,368 @@ This log records the Superpowers-driven project process. It is process evidence,
   - `git diff --check`: exit 0 with CRLF warnings only.
   - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
 - Docs-only commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488` (`docs: clarify approval crash tradeoff`).
+
+## 2026-08-04 - Task 10 - Experimental OpenAI-Compatible Provider
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `30b08d8a48b0c1748b2e2712ab07c907e0abdd2c`.
+- Implementer: `Rawls` (`019fcbb1-3b67-7e50-a3f7-445c02a235c3`).
+- Scope: Task 10 only, covering an experimental OpenAI-compatible `LLMProvider` with injected mock HTTP transport, single-turn non-streaming request conversion, response conversion to `LlmOutput`, fixed timeout, and basic normalized errors.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` failed before `src/llm/openaiCompatible.ts` existed.
+  - GREEN: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` passed with 6 tests; `npm.cmd run typecheck` passed.
+- Task reviewer: `Ampere` (`019fcbbb-dd39-7ea2-81bd-57b7d9653218`) found no Critical findings and one Important test-quality issue: secret-leak tests did not inject credential-bearing failures.
+- Fix round 1:
+  - Added credential-bearing HTTP and transport failure fixtures.
+  - Normalized provider-shaped transport errors without preserving credential-bearing messages.
+  - Replaced timing-dependent timeout coverage with fake timers.
+  - Expanded malformed response coverage to include missing `message` as well as missing `action`.
+- Scoped re-reviewer: `Halley` (`019fcbc2-d41c-7b40-a07e-01676f641c33`) marked all findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `git diff --check`: exit 0.
+  - `npm.cmd test`: exit 0, 153 passed and 1 skipped.
+- Commits:
+  - `dc6e53e67a9eee323bab4b02e73d87b2317192e3` (`feat: add experimental openai provider`).
+  - `ad09b8bc21b4a233054344e50be218cee502b98e` (`fix: normalize openai transport errors`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 11 - CredentialStore and First-Run Credential Flow
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `4961e594e4e22958ee5936c3115678d7e6142c8e`.
+- Implementer: `Plato` (`019fcbc7-6012-7c51-914a-746d98ffc122`).
+- Scope: Task 11 only, covering `CredentialStore`, lazy OS keychain adapter boundary, environment and `.env` fallbacks, and reusable first-run credential flow helpers for later CLI wiring.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/credentials/credentials.test.ts` failed before credential modules existed.
+  - GREEN: focused credential tests passed; `npm.cmd run ci:offline` passed with 159 tests and 1 skipped after initial implementation.
+- Task reviewer: `Goodall` (`019fcbcd-8f71-79d0-b15e-5370966af83a`) found three Important issues: fallback did not occur when keychain failed, lazy-load coverage only proved injected loader behavior, and public status exposed backing source.
+- Fix round 1:
+  - Keychain load/read failures now continue to environment and `.env` fallback.
+  - Default mock-only lazy-load coverage now fails if `osKeychain` or `keytar` import/initialize.
+  - Public credential status and first-run results expose only present/missing or required status, not backing source.
+- Scoped re-reviewer: `Pascal` (`019fcbd3-8988-7571-822e-f49595ede569`) marked all findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 161 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `4be2d88cf497987db5ef5994128285a8a2d4f8e5` (`feat: add credential store`).
+  - `d94d82dc8636ec4ca419d92e5e3677673db650a1` (`fix: fall back when keychain unavailable`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 12 - Functional CLI
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `14d796be25de203a938db24a311acd63d319b609`.
+- Implementer: `Cicero` (`019fcbd8-30bb-7772-a30c-0f5f3dbcb683`).
+- Scope: Task 12 only, covering Commander CLI commands for run, demo, trace, config validation, provider check, credential set/status/clear, approval/rejection, version output, stable exit codes, and real module wiring with injectable test seams.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/cli/cli.test.ts` failed before `src/cli/index.ts` existed.
+  - GREEN: initial CLI tests passed with 9 tests; `npm.cmd run build:server` passed.
+- Task reviewer: `Boyle` (`019fcbe1-cc85-7902-9ba7-690c75252df5`) found two Important issues and two Minors: unknown commands exited 0, credential storage errors could echo a secret, help returned usage failure, and command-interface coverage was thin.
+- Fix round 1:
+  - Unknown commands return usage exit code 2.
+  - Credential command storage failures use generic output and do not echo submitted secrets.
+  - `--help` returns 0.
+  - Tests cover credential status/clear, successful provider checks, hidden prompt use, and command-interface exits.
+- Scoped re-reviewer: `Banach` (`019fcbe7-c83f-79f3-9ffa-3d59f879679f`) marked original findings addressed and found one new Important: positional `--help` after `--` could still force exit 0.
+- Fix round 2:
+  - Removed raw argv help detection so only Commander help/version exits are successful.
+  - Added regression for `run --config missing-config.json -- --help` preserving configuration failure exit 2.
+- Scoped re-reviewer: `Poincare` (`019fcbec-4c25-7ec3-8d78-b8a83d692366`) marked the fix ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 14 passed.
+  - `npm.cmd run build:server`: exit 0.
+  - `npm.cmd test`: exit 0, 175 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b` (`feat: add functional cli`).
+  - `ff6bcef63e6c06838a31aba48b6bba608d45b809` (`fix: harden cli exit and credential handling`).
+  - `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d` (`fix: preserve cli failures after option terminator`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 13 - Fastify Web API
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `fafe29f38f8456b5e488e7677dfb7d3f79d73ba9`.
+- Implementer: `Erdos` (`019fcbef-e8f0-7a61-93d0-9d4fcd41de15`).
+- Scope: Task 13 only, covering Fastify `createServer()`, `/healthz`, scenario listing, mock demo runs, run trace lookup, approval/reject endpoints with public `approvalId`, public-demo input rejection, static serving from `dist/web` when present, and `start.ts`.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts` failed before `src/web/server.ts` existed.
+  - GREEN: focused web tests passed with 12 tests; `npm.cmd run build:server` passed.
+- Task reviewer: `Kepler` (`019fcbfa-0bc3-7e80-a39a-481a5f44a3f8`) found two Important issues: structured approval errors were hidden as HTTP 500 and `.superpowers/sdd/PLAN/task-13-report.md` had been committed.
+- Fix round 1:
+  - Approval request errors now map to stable public error codes and 409 or 503 responses.
+  - The accidentally tracked SDD scratch artifact was removed from the repository through a normal commit while the local ignored report remains available.
+- Scoped re-reviewer: `Socrates` (`019fcc00-5417-79f2-9a0a-bb30abbc2a6b`) marked both findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts`: exit 0, 14 passed.
+  - `npm.cmd run build:server`: exit 0.
+  - `npm.cmd run ci:offline`: exit 0, 189 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `1d4854fab5cccd012814a9ea3917be5f93748178` (`feat: add web api`).
+  - `1c962b5` (`docs: add task 13 report`).
+  - `5634b606f837e5990dd42773ef3dbf42d1fc2641` (`fix: expose approval errors`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 14 - React WebUI
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `e68607ef0c951cf7efaf29aa5d3a9d051c1da271`.
+- Implementer: `Linnaeus` (`019fcc04-f165-7773-a85f-2b51cd2f4cfe`).
+- Scope: Task 14 only, covering Vite React entrypoint, one operational API-backed WebUI screen, scenario selection, run display, trace rows, feedback classification, stop reason, and pending approve/reject controls.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/web/webui.test.ts` failed before `src/web/app/App.tsx` existed.
+  - GREEN: focused WebUI test passed; `npm.cmd run build:web` and `npm.cmd run typecheck` passed.
+- Task reviewer: `Descartes` (`019fcc0e-41fc-77b3-b288-60f660338101`) found two Important issues: approval controls stayed enabled in flight, and tests did not click approve/reject or verify API requests and refreshed state.
+- Fix round 1:
+  - Approve/reject controls are disabled while either approval request is in flight.
+  - React Testing Library tests click approve and reject, assert `approvalId` request payloads, and verify refreshed status/trace.
+- Scoped re-reviewer: `Kuhn` (`019fcc13-cecb-74c3-845a-ec45908a6158`) marked both findings ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/web/webui.test.ts`: exit 0, 3 passed.
+  - `npm.cmd run build:web`: exit 0 with non-failing Vite `outDir` warning.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 192 passed and 1 skipped.
+  - `git diff --check`: exit 0.
+- Commits:
+  - `3cca93e32bca75d39ced4edb8fd4a7f3101a0936` (`feat: add webui screen`).
+  - `fdace666c7f9522288a44a6a17e244f0e03fa214` (`fix: guard pending web approvals`).
+- Accepted note: Vite emits a non-failing warning because required `dist/web` output is outside the app root and is not emptied automatically.
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 15 - Windows Single-File Binary
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `a27d1e19769d3f4f337ba09bc9ede99357c5d759`.
+- Implementer: `Dalton` (`019fcc18-3bce-7731-8a9c-7672fd592ea4`).
+- Scope: Task 15 only, covering `@yao-pkg/pkg` Windows x64 binary packaging, `node22-win-x64`, output `artifacts/nju-agent-harness-win-x64.exe`, keytar native asset packaging, demo script assets, and future Windows CI smoke command list.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/packaging/binary.test.ts` failed before `scripts/build-binary.mjs` existed.
+  - Additional RED: binary `demo guardrail-block` smoke failed before mock script JSON assets were included in pkg assets.
+  - GREEN: packaging tests passed; `npm.cmd run build:binary` produced the Windows x64 executable; binary `--version` and `demo guardrail-block` smokes passed.
+- Task reviewer: `Dirac` (`019fcc2d-88f4-7eb0-88ac-10ae895ef8d0`) found one Important issue: native-addon coverage matched a comment instead of real `package.json` `pkg.assets`.
+- Fix round 1:
+  - Packaging test now parses `package.json` and asserts the real `pkg.assets` includes `node_modules/keytar/build/Release/keytar.node`.
+- Scoped re-reviewer: `Lorentz` (`019fcc35-fdf2-7f21-8aff-037f64a463b5`) marked the finding ADDRESSED and found no new Critical or Important breakage.
+- Verification:
+  - `npm.cmd test -- tests/packaging/binary.test.ts`: exit 0, 3 passed.
+  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
+  - `npm.cmd run typecheck`: exit 0.
+  - `npm.cmd test`: exit 0, 195 passed and 1 skipped.
+  - `npm.cmd run build:binary`: exit 0 after permitting pkg runtime/cache download.
+  - Binary `--version`: exit 0, `0.1.0`.
+  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block scenario.
+- Accepted environment limitation: credential set/status/clear smoke was blocked by this host's Windows keychain logon-session error, reproduced outside the binary; this was reviewed as an environment limitation, not a pkg-specific failure. Future interactive Windows CI should run the listed credential lifecycle smoke.
+- Commits:
+  - `066c1890e69c80dbac938f443a1729b1e2af1cc1` (`chore: add windows binary packaging`).
+  - `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb` (`test: verify keytar packaging asset`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 16 - Docker and Render Public Demo Path
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `9e163b77d1f4f5e1aa18a382c6d77cab3f8053f5`.
+- Implementer: `Pauli` (`019fcc3a-1a51-70c2-8c66-7576f61bd261`).
+- Scope: Task 16 only, covering Docker source build, Web service startup on `$PORT`, `MOCK_ONLY=true`, `render.yaml` public-demo service configuration, Docker smoke script, and README Docker/Render instructions.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/packaging/docker.test.ts` failed before Docker/Render packaging files existed.
+  - GREEN: packaging tests passed after adding Dockerfile, Render config, smoke script, and README deployment guidance.
+- Task reviewer: `Ptolemy` (`019fcc52-aa61-7db1-aedb-b5678fd7e4b8`) found one Important issue: Docker `COPY . .` had no `.dockerignore`, so local secrets, host dependencies, runtime traces/state, and build artifacts could be copied into the image. Reviewer also noted a Minor smoke-script improvement for exact `/healthz` 200 and bounded readiness.
+- Fix round 1:
+  - Added `.dockerignore` exclusions for `.git`, host `node_modules`, `.env*`, credential stores, key/certificate files, runtime `.harness` state, trace/build/artifact output, and local tooling caches.
+  - Hardened `scripts/docker-smoke.sh` with a bounded 30-attempt readiness loop and exact HTTP 200 `/healthz` check before exercising the predefined demo API.
+- Scoped re-reviewer: `Euler` (`019fcc5f-03ae-7f23-ae2d-b3472262afd9`) found no Critical or Important findings and confirmed both previous findings fixed.
+- Verification:
+  - `npm.cmd test -- tests/packaging/docker.test.ts`: exit 0, 4 passed.
+  - Focused Web suite: exit 0, 18 passed.
+  - `npm.cmd run build`: exit 0.
+  - `npm.cmd run typecheck`: exit 0.
+  - Docker build/run smoke was not executed locally because Docker/POSIX `sh` was unavailable in this environment; the smoke path is covered by deterministic packaging tests and remains a Task 17 final delivery verification item.
+- Commits:
+  - `9e4a5be73de15c42329730bfede6dcca98810905` (`chore: add docker render path`).
+  - `bb73fc4fed7a70be96c5c693e67b536b264d2ec9` (`chore: harden docker demo packaging`).
+- Accepted note: `.dockerignore` may later add uncommon credential bundle extensions such as `.p12` or `.pfx`; this is not required for V0.
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Task 17 - Dual CI and Final Delivery Gate
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `9181964`.
+- Scope: Task 17 only, covering GitHub Actions, NJU GitLab CI, README delivery sections, final CI/CD evidence placeholders, reflection skeleton, deterministic demo CI script, and final delivery gate documentation.
+- TDD evidence:
+  - RED: `npm.cmd test -- tests/ci tests/docs` failed with 6 expected failures because `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, and required README delivery sections were absent or incomplete.
+  - GREEN: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests after adding the delivery CI/docs surface.
+- Implementation notes:
+  - GitHub Actions runs `npm ci`, `npm run ci:offline`, deterministic demos, Docker build, and a Windows binary artifact job with smoke commands and artifact upload.
+  - NJU GitLab CI includes `unit-test`, calls the same offline and deterministic demo scripts, and documents that Windows artifact production is covered by GitHub Actions when no Windows runner is available.
+  - Final evidence fields remain explicitly `FINAL_DELIVERY_REQUIRED`; no external GitHub Actions, NJU GitLab, or Render URLs were invented.
+  - `REFLECTION.md` is a skeleton only and states that the 1500-2500 Chinese-character body must be student-authored.
+  - `vitest.config.ts` now disables file parallelism so full-suite command-timeout tests remain deterministic under CI load; harness behavior was not changed.
+- Verification:
+  - `npm.cmd test -- tests/ci tests/docs`: exit 0, 6 passed.
+  - `npm.cmd run demo:deterministic`: exit 0.
+  - `npm.cmd run build`: exit 0 with the known non-failing Vite outDir warning.
+  - `npm.cmd run ci:offline`: exit 0, 205 passed and 1 skipped.
+  - `npm.cmd run build:binary`: exit 0 and produced `artifacts/nju-agent-harness-win-x64.exe`.
+  - Binary `--version`: exit 0, `0.1.0`.
+  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block smoke.
+  - Docker runtime smoke was not executed because `docker` is not installed on this host.
+- Task reviewer: `Bernoulli` (`019fcc6f-b4f7-7dd0-bc6e-b14f726d4794`) found one Important issue: Windows binary smoke did not check the `--version` and `config validate` exit codes, so later expected non-zero checks could mask failures.
+- Fix round 1:
+  - Added RED CI coverage for explicit `$LASTEXITCODE` assertions after every Windows binary smoke command.
+  - Added explicit GitHub Actions exit-code checks for `--version`, `config validate`, expected guardrail-block denial, and expected missing credential status.
+  - Added GitLab Docker-in-Docker connection variables and README documentation of expected smoke exit codes.
+  - Focused verification: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests; `git diff --check` passed with only CRLF warnings.
+- Commits:
+  - `fae9940939c24ce5c2c04837bd4c180d9fd7fce8` (`docs: add ci evidence and final delivery gate`).
+  - `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8` (`fix: harden delivery ci smoke checks`).
+- Final branch reviewer: `Avicenna` (`019fcc79-658b-77a1-92ff-58313408adb0`) found one Important issue: CLI composition resolved the OpenAI-compatible credential only for the provider, not for `JsonTraceStore`, allowing parsed LLM message/action strings containing the secret to be persisted without configured-secret redaction.
+- Final review fix round 1:
+  - Added RED CLI regression proving a real-provider credential echoed by the model leaked into persisted traces before the fix.
+  - Default CLI composition now resolves the provider secret through `CredentialStore` and passes the same secret list to `JsonTraceStore`; raw provider payload, parsed decision message, and parsed action summaries are redacted consistently in trace persistence.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts` passed with 26 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Scoped re-reviewer: `Newton` (`019fcc82-d4ae-7261-8130-920dd765005a`) found one follow-up Important issue: the same parsed real-provider secret could still persist in memory checkpoints and approval snapshots.
+- Final review fix round 2:
+  - Extended configured-secret redaction to `JsonMemoryStore` and `FileRunSnapshotStore`.
+  - Added RED coverage proving credentials are redacted from `.harness/memory.json` and `.harness/runs/<runId>.json` pending approval snapshots.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Scoped re-reviewer: `Jason` (`019fcc89-aed9-7b51-b652-32146e6fcb62`) found two further Important issues: CLI `RunResult` output could still print parsed provider secrets, and the pending snapshot test did not prove a model-controlled persisted-field leak.
+- Final review fix round 3:
+  - CLI `run` and approval JSON output now redacts with the same resolved provider secret list before writing to terminal output.
+  - Pending snapshot regression now places the secret inside the persisted pending action command, proving snapshot-store redaction covers model-controlled persisted fields.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Scoped re-reviewer: `Averroes` (`019fcc8e-d091-7001-aac1-0d27f04e5438`) found two further Important issues: approval records still persisted model-controlled secrets, and field-name redaction hid non-secret `credentialRef`, breaking OpenAI-compatible approval resume runtime identity.
+- Final review fix round 4:
+  - Added RED coverage for approval record redaction and snapshot `credentialRef` preservation.
+  - `FileApprovalStore` now redacts configured secret values, and field-name redaction no longer treats `credentialRef` metadata as a secret field.
+  - Focused verification: `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts tests/cli/cli.test.ts tests/trace/trace.test.ts tests/provider/openaiCompatible.test.ts tests/memory/memory.test.ts` passed with 40 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
+- Final review fix commit:
+  - `f7dea6ef2c60d95291490352da15a15b5c299248` (`fix: redact real provider secrets in cli traces`).
+  - `52c2433952ce995dbb7ad76684c5031087e1bf8d` (`fix: redact provider secrets from runtime stores`).
+  - `df6e60099e9fa16385b3065015141137a090eb3c` (`fix: redact provider secrets from cli output`).
+  - `dbf55e71d9d0d834694c85c64e2247ea700ab34f` (`fix: redact approval records without breaking identity`).
+- Manual/user modifications observed: none.
+
+## 2026-08-04 - Delivery Pre-PR Review Fix
+
+- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
+- Baseline: `ea143945c98fdd5e140939afead3640a1d2a331b`.
+- Scope: final pre-PR review-fix loop only.
+- SHA correction:
+  - Verified `f7dea6e` as `f7dea6ef2c60d95291490352da15a15b5c299248`.
+  - Verified `52c2433` as `52c2433952ce995dbb7ad76684c5031087e1bf8d`.
+  - Verified `df6e600` as `df6e60099e9fa16385b3065015141137a090eb3c`.
+  - Verified `dbf55e7` as `dbf55e71d9d0d834694c85c64e2247ea700ab34f`.
+- TDD evidence:
+  - RED provider test proved timeout did not pass or abort an `AbortSignal`.
+  - RED CLI/default transport test proved a non-JSON HTTP 500 was misclassified as transport failure.
+  - RED CLI tests proved secret-bearing pending executable state was being persisted as a redacted command and ordinary real-provider approval resume still needed explicit protection.
+- Fixes:
+  - `OpenAICompatibleRequest` now carries `signal`; each provider call owns an `AbortController`, and timeout aborts the in-flight transport.
+  - Default fetch transport forwards `signal`, reads body text safely, tolerates non-JSON error bodies, and preserves HTTP status classification.
+  - Pending approval state containing configured provider secret values fails closed before approval/snapshot persistence; V0 does not persist or execute `[REDACTED]` replacement actions.
+  - Non-secret `credentialRef` remains available as runtime identity metadata.
+- Focused verification:
+  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
+  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 18 passed.
+  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 8 passed.
+  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
+  - `npm.cmd test -- tests/trace/trace.test.ts tests/memory/memory.test.ts`: exit 0, 10 passed.
+  - `npm.cmd run typecheck`: exit 0.
+- Implementation fix commit:
+  - `f66325439eeb6e72a574c6b23c6713a07ad28831` (`fix: harden provider timeout and pending secret safety`).
+- Scoped reviewer: `Gauss` (`019fcd0a-ce1b-7970-88ae-e3fcb439aa9b`) found one Important issue: when the provider secret appeared only in snapshot-only fields such as saved context, `waitForApproval()` could save an approval record before snapshot persistence failed.
+- Fix round 1:
+  - Added RED coverage where the configured secret appears in the pending run goal/context while the approval action and reason remain safe.
+  - `waitForApproval()` now saves/verifies the snapshot before writing the approval record, and deletes the snapshot if later approval persistence fails.
+  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts` passed with 18 tests; `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests; `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts` passed with 8 tests.
+- Scoped review fix commit:
+  - `5ed0d2e416d741882fb5f6fbae232b251d7b1496` (`fix: prevent partial pending approval persistence`).
+- Full-suite stability fix:
+  - Observed `npm.cmd run ci:offline` fail once after focused tests passed because the slow jsdom WebUI project could not start a worker before timeout and one web server health check starved under full-suite load.
+  - RED: `npm.cmd test -- tests/ci/ci.test.ts` failed until `vitest.config.ts` explicitly set `maxWorkers: 1`.
+  - Fix: keep `fileParallelism: false` and add `maxWorkers: 1` so the offline suite runs deterministically with a single Vitest worker across local and CI environments.
+  - Verification: `npm.cmd test -- tests/ci/ci.test.ts` passed with 3 tests; `npm.cmd run typecheck` passed; `npm.cmd run ci:offline` passed with 212 tests and 1 skipped.
+- Manual/user modifications observed: none.
+
+## 2026-08-05 — DELIVERY-001 — Final Delivery Gate: GitLab DinD Removal and Contract Sync
+
+- Triggered skills: `superpowers:executing-plans`, `superpowers:brainstorming`.
+- Repository: `feature/delivery` at `b7102c9`.
+- Task: Phase 1 of the final delivery gate — GitLab CI fix, contract sync, test verification, PR #5 update, merge into `main`, and post-merge verification.
+- Scope: Phase 1A through 1F. Render deployment deferred to human operator.
+
+### Phase 1A: Current State Audit
+
+- Branch: `feature/delivery`, HEAD: `b7102c9` (`test:change citest`).
+- Remotes: `origin` (GitHub `Dufunare/NJU-AgentHarness`), `nju` (NJU GitLab `Funare/nju-agentharness`).
+- `gh` CLI not available in this environment; PR operations will be manual.
+- Working tree: clean.
+- Prior commit `ae2a74f` had already removed the GitLab Docker job from `.gitlab-ci.yml`.
+- `tests/ci/ci.test.ts` already asserted `.gitlab-ci.yml` does not contain `docker:27-dind` or `DOCKER_HOST`.
+
+### Phase 1A Audit Findings
+
+Files already synced with the new reality:
+- `.gitlab-ci.yml`: Clean, no DinD, only `unit-test`.
+- `.github/workflows/ci.yml`: Offline, Docker, Windows binary/smoke/artifact.
+- `tests/ci/ci.test.ts`: Correctly asserts GitLab has `unit-test` and no DinD.
+- `tests/packaging/docker.test.ts`: Correct.
+- `tests/docs/readme.test.ts`: Correctly allows `FINAL_DELIVERY_REQUIRED` placeholders.
+- `Dockerfile`, `render.yaml`: Correct.
+
+Files needing fix:
+- `.gitlab-ci.yml`: Unused `package` stage still present.
+- `SPEC.md` §15: Still said "GitLab CI runs the same offline tests and Docker build path."
+- `PLAN.md`: No post-completion record of the GitLab DinD decision.
+- `SPEC_PROCESS.md`: No post-spec revision record.
+- `AGENT_LOG.md`: No log entry for this round.
+- `README.md`: CI section not explicit about platform division.
+- `docs/verification/ci.md`: NJU GitLab pipeline evidence still `FINAL_DELIVERY_REQUIRED`.
+
+### Phase 1B: Fixes Applied
+
+1. **`.gitlab-ci.yml`**: Removed unused `package` stage. Final structure:
+   ```yaml
+   stages:
+     - test
+   default:
+     image: node:22-bookworm
+     before_script:
+       - npm ci
+   unit-test:
+     stage: test
+     script:
+       - npm run ci:offline
+       - npm run demo:deterministic
+   ```
+
+2. **`SPEC.md` §15**: Revised CI requirements. GitLab no longer required to run Docker build. GitHub Actions covers Docker build, Windows binary, and artifact upload. Both platforms run the same offline test gate and deterministic demos.
+
+3. **`PLAN.md`**: Appended Task 17 post-completion section documenting the GitLab DinD failure root cause (mount permission denied on shared runner without privileged capability), the human decision to contract GitLab scope, and the RED/GREEN contract verification.
+
+4. **`SPEC_PROCESS.md`**: Added post-spec revision section documenting the dual CI Docker responsibility reallocation, the real-environment constraint, and the rationale that this is a revision driven by real constraints, not a cover-up.
+
+5. **`README.md`**: Revised CI section to explicitly describe platform responsibilities. Added credential management CLI command documentation (`set`, `status`, `clear`).
+
+6. **`docs/verification/ci.md`**: Updated to document current NJU GitLab pipeline status.
+
+### Phase 1B: Test Verification
+
+- `tests/ci/ci.test.ts`: Already aligned — tests that GitLab CI has `unit-test` and does NOT contain `docker:27-dind` or `DOCKER_HOST`.
+- `tests/docs/readme.test.ts`: Already aligned — allows `FINAL_DELIVERY_REQUIRED` placeholders and requires evidence document fields.
+- `tests/packaging/docker.test.ts`: Already aligned — tests Dockerfile, render.yaml, .dockerignore, and smoke script.
+
+### Remaining Pending
+
+- Render deployment and `/healthz` verification.
+- Render predefined public demo verification.
+- Student-authored `REFLECTION.md` body (1500-2500 Chinese characters).
+- Final evidence commit with real Render URL.
+- Final matching GitHub Actions and NJU GitLab pipelines for the evidence commit.
+- Manual/user modifications observed: none during this phase.
