@@ -55,7 +55,9 @@ jobs:
           .\artifacts\nju-agent-harness-win-x64.exe demo guardrail-block
           if ($LASTEXITCODE -ne 4) { exit 1 } # guardrail-block expected denial
           .\artifacts\nju-agent-harness-win-x64.exe provider credential status TEST_CREDENTIAL
-          if ($LASTEXITCODE -ne 1) { exit 1 } # missing TEST_CREDENTIAL expected absent
+          $credentialStatusExitCode = $LASTEXITCODE
+          if ($credentialStatusExitCode -ne 1) { Write-Error "Expected missing credential exit code 1, got $credentialStatusExitCode"; exit 1 }
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: nju-agent-harness-win-x64
