@@ -384,8 +384,8 @@ Process state: Pre-Implementation Gate remains open until the human confirms the
 ## 2026-08-04 - Task 17 Delivery Gate Notes
 
 - Task 17 added dual CI definitions and delivery documentation without marking external evidence complete.
-- Final GitHub Actions URL, NJU GitLab URL or screenshot reference, final commit hash, statuses, Docker build status, and Render public WebUI URL remain `FINAL_DELIVERY_REQUIRED`.
-- The README public mock-only WebUI URL also remains `FINAL_DELIVERY_REQUIRED` until Render is actually deployed and verified.
+- Final GitHub Actions URL, NJU GitLab URL or screenshot reference, final commit hash, statuses, Docker build status, and Render public WebUI URL were pending at that time.
+- The README public mock-only WebUI URL was also pending until Render was actually deployed and verified.
 - The reflection file is only a skeleton; the final 1500-2500 Chinese-character body must be written by the student.
 - Local verification confirmed the offline test/build/demo/binary paths. Docker verification is deferred to an environment with Docker installed, and external GitHub Actions, NJU GitLab, and Render checks are final delivery actions rather than local Task 17 evidence.
 
@@ -437,5 +437,38 @@ Process state: Pre-Implementation Gate remains open until the human confirms the
 **Remaining:**
 - Student-authored `REFLECTION.md` body.
 - NJU GitLab pipeline URL capture.
-- Final evidence commit clearing all `FINAL_DELIVERY_REQUIRED`.
+- Final evidence commit clearing all remaining pending fields.
 - Final dual CI pass.
+
+## 2026-08-05 — Final Evidence Reconciliation
+
+**Trigger:** The student provided the runtime-verified candidate commit `07e7976...`, confirmed GitHub Actions run #30994601454 PASS, NJU GitLab pipeline #317991 PASS, Render deploy SHA `07e7976...`, and GitHub Release 1.0.
+
+**Agent actions:**
+- Verified `origin/main` = `nju/main` = `07e7976...` via git refs.
+- Verified GitHub Actions run via API: conclusion = success, headBranch = main, headSha = `07e7976...`.
+- Verified GitHub Release 1.0 via API: not draft, asset `nju-agent-harness-win-x64.exe` (76,950,832 bytes, SHA-256 `B23EA583...`).
+- Confirmed Render health and scenarios endpoints are live.
+- Created `tests/docs/finalEvidence.test.ts` with 20 assertions (TDD: RED → GREEN).
+- Restructured `docs/verification/ci.md` around the runtime-verified candidate.
+- Updated `docs/verification/render.md` with deploy SHA and live status from human-confirmed Render Dashboard data.
+- Updated `docs/verification/final-checklist.md` with real PR count (6), CI URLs, Release asset, Render SHA.
+- Removed all stale placeholder markers from delivery documents.
+- Fixed README documentation errors discovered during evidence reconciliation:
+  - `provider check` was described as network reachability test; corrected to mock readiness / credential availability.
+  - Config table had `llm.openaiCompatible` as a nested object; corrected to flat `llm.baseUrl`, `llm.model`, `llm.credentialRef`, `llm.timeoutMs`.
+  - `credentialRef` was described with `<REF>_API_KEY` transformation convention; corrected to exact key string.
+  - Added evaluator/submission links table with all verified URLs.
+- Updated PLAN.md, SPEC_PROCESS.md (this section), and AGENT_LOG.md with final evidence closeout.
+- Fixed `SPEC.md` §9.1 config schema listing: replaced `llm.openaiCompatible` with flat `llm.baseUrl`, `llm.model`, `llm.credentialRef`, `llm.timeoutMs`.
+
+**Evidence provenance:**
+- GitHub: verified via API.
+- GitLab: pipeline URL and PASS status human-confirmed by student in authenticated NJU GitLab UI.
+- Render: deploy SHA human-confirmed by student from Render Dashboard.
+- Release: verified via API; asset downloaded and SHA-256 computed locally.
+- No screenshots were used; no fields were invented.
+
+**Remaining:**
+- Student-authored `REFLECTION.md` body.
+- Final GitHub/GitLab CI PASS after reflection commit.

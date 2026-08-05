@@ -119,25 +119,27 @@ describe("final delivery evidence documents", () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
 
     for (const label of [
-      "Verified GitHub Delivery Evidence",
-      "GitHub Actions run URL",
-      "Tested commit",
-      "NJU GitLab pipeline URL or screenshot reference",
-      "Final delivery commit hash",
-      "Final GitHub Actions status",
-      "GitHub Actions artifact name",
+      "Runtime-Verified Delivery Candidate",
+      "Candidate commit",
+      "GitHub Actions Job Evidence",
+      "NJU GitLab Pipeline Evidence",
+      "Release and Windows Artifact Evidence",
+      "commit match",
       "Docker build",
-      "Render public WebUI URL",
+      "Render public WebUI",
     ]) {
       expect(evidence).toContain(label);
     }
 
-    // Render evidence is real, not placeholder
+    // Real URLs and SHA are present
+    expect(evidence).toContain("https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454");
+    expect(evidence).toContain("https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991");
     expect(evidence).toContain("https://nju-agentharness-demo.onrender.com/");
-    expect(evidence).toMatch(/Render.*PASS/);
+    expect(evidence).toContain("07e7976942f54db3e0206bde6c1608474b9e92d9");
+    expect(evidence).toMatch(/Render.*PASS|Render.*live/);
 
     // Still warns against invented evidence
-    expect(evidence).toContain("must not be replaced with invented URLs");
+    expect(evidence).toContain("no fields were invented");
   });
 
   test("keeps the reflection body student-authored", async () => {
