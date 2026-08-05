@@ -9,7 +9,8 @@ import type { HarnessConfigInput } from "../../src/types.js";
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-config-"));
+  const rawDir = await mkdtemp(path.join(os.tmpdir(), "nju-agent-harness-config-"));
+  const dir = await realpath(rawDir);
   tempDirs.push(dir);
   return dir;
 }
@@ -22,13 +23,13 @@ async function makeTempDir(): Promise<string> {
  * (e.g. `C:\\Users\\RUNNER~1\\…`) while `realpath()` resolves to the
  * full name (`C:\\Users\\runneradmin\\…`).  This helper ensures test
  * expected values use the same canonical form as the implementation.
+ *
+ * The path MUST already exist — canonical() calls realpath() directly
+ * so a missing path fails the test rather than silently falling back
+ * to path.resolve() (which does NOT resolve 8.3 short names).
  */
 async function canonical(existingPath: string): Promise<string> {
-  try {
-    return await realpath(existingPath);
-  } catch {
-    return path.resolve(existingPath);
-  }
+  return realpath(existingPath);
 }
 
 afterEach(async () => {
@@ -87,8 +88,9 @@ describe("loadConfig", () => {
 
   test("defaults omitted memory and trace paths inside the canonical workspace", async () => {
     const configDir = await makeTempDir();
-    const workspace = await canonical(path.join(configDir, "workspace"));
-    await mkdir(workspace, { recursive: true });
+    const workspaceRaw = path.join(configDir, "workspace");
+    await mkdir(workspaceRaw, { recursive: true });
+    const workspace = await canonical(workspaceRaw);
     const input = validInput();
     delete input.memory;
     delete input.trace;
@@ -121,9 +123,10 @@ describe("loadConfig", () => {
 
   test("resolves explicit runtime paths through a symlinked config directory to the canonical workspace", async () => {
     const tempRoot = await makeTempDir();
-    const realProject = await canonical(path.join(tempRoot, "real-project"));
+    const realProjectRaw = path.join(tempRoot, "real-project");
+    await mkdir(realProjectRaw, { recursive: true });
+    const realProject = await canonical(realProjectRaw);
     const linkedProject = path.join(tempRoot, "linked-project");
-    await mkdir(realProject, { recursive: true });
     try {
       await symlink(realProject, linkedProject, "junction");
     } catch {
@@ -154,9 +157,10 @@ describe("loadConfig", () => {
     // location on any platform) and asserts that loadConfig normalises
     // everything to the canonical real path.
     const tempRoot = await makeTempDir();
-    const realDir = await canonical(path.join(tempRoot, "real"));
+    const realDirRaw = path.join(tempRoot, "real");
+    await mkdir(realDirRaw, { recursive: true });
+    const realDir = await canonical(realDirRaw);
     const linkDir = path.join(tempRoot, "link");
-    await mkdir(realDir, { recursive: true });
     try {
       await symlink(realDir, linkDir, "junction");
     } catch {
