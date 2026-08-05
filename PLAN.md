@@ -940,3 +940,48 @@ Task 17 is not marked as fully complete because the external evidence items list
 - Scope boundary: no task implements non-goals as V0 requirements.
 - Distribution: Windows x64 single-file executable is primary; Docker is Linux runtime and Render deployment path.
 - Delivery: README, `REFLECTION.md`, and `docs/verification/ci.md` cover final course checklist items.
+
+## 2026-08-05 — Task 17 Render Evidence and Evaluator Guide
+
+**Background:** Render deployment was deferred to the human operator during Phase 1. The human created the Render Web Service, and the agent performed public verification.
+
+**Human actions:**
+- Created Render Web Service `nju-agent-harness-demo` from `main` branch using `render.yaml` and `Dockerfile`.
+- Set `MOCK_ONLY=true`, single free instance, health check `/healthz`.
+- Public URL: `https://nju-agentharness-demo.onrender.com/`.
+
+**Agent verification (2026-08-05):**
+- All 14 API tests passed: `/`, `/healthz`, `/api/scenarios`, 4 scenarios, approve/reject flow, 6 invalid-input rejections.
+- Full evidence in `docs/verification/render.md`.
+
+**Example config defect fix:**
+- `harness.config.example.json` referenced `examples/mock-script.json` which did not exist.
+- Created `examples/mock-scripts/basic-run.json` — a two-round scripted mock that reads `README.md` and completes.
+- Added TDD tests: mock script existence check, full `harness run` execution.
+- RED: new test failed before `basic-run.json` existed.
+- GREEN: tests pass after creating the script and updating the config.
+
+**README evaluator guide:**
+- Added Evaluator Quick Start at the top with public URL and 5-minute audit path.
+- Added complete CLI command reference with exit codes table.
+- Added demo scenarios table with mechanism descriptions.
+- Added configuration reference with field table and provider examples.
+- Expanded WebUI section with API endpoints, security boundaries, free instance notes.
+- Expanded Distribution section with GitHub Actions artifact download instructions.
+- Split dependency licenses into Runtime / Web Build / Test / Packaging categories with actual license metadata from installed packages.
+
+**Documentation sync:**
+- `SPEC.md`: Updated all "temporary" references to reflect the deployed Render service.
+- `docs/verification/render.md`: Created with full verification evidence.
+- `docs/verification/final-checklist.md`: Created with course requirement compliance matrix.
+- `docs/verification/ci.md`: Updated with Render evidence and pending status.
+- `README.md`: Rewritten as evaluator audit guide.
+- `tests/docs/readme.test.ts`: Updated to verify real Render URL, evaluator quick start, render.md, final-checklist.md.
+- `SPEC_PROCESS.md`: Added post-implementation revision section.
+- `AGENT_LOG.md`: Added DELIVERY-002 log entry.
+
+**Remaining pending:**
+- Student-authored `REFLECTION.md` body.
+- NJU GitLab pipeline URL capture.
+- Final evidence commit with all `FINAL_DELIVERY_REQUIRED` cleared.
+- Final GitHub Actions + NJU GitLab CI both PASS on evidence commit.

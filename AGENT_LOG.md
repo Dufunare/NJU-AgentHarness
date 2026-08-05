@@ -1013,3 +1013,82 @@ Files needing fix:
 - Final evidence commit with real Render URL.
 - Final matching GitHub Actions and NJU GitLab pipelines for the evidence commit.
 - Manual/user modifications observed: none during this phase.
+
+## 2026-08-05 — DELIVERY-002 — Render Deployment Evidence and Evaluator Guide
+
+- Triggered skills: `superpowers:brainstorming`, `superpowers:executing-plans`.
+- Branch: `docs/render-evidence` (worktree from `main` at `5ff9b45`).
+- Scope: All 8 parts — course requirement audit, Render verification, example config fix, README evaluator guide, design doc sync, test sync, verification, commit/PR.
+
+### Part 1: Course Requirement Audit
+
+- Read both course reference files: `docs/reference/general demand.md` and `docs/reference/AI4SE_Final_Project_A_Coding_Agent_Harness.md`.
+- Created `docs/verification/final-checklist.md` with 28-item compliance matrix.
+- 26/28 PASS, 1 PARTIAL (GitLab pipeline URL), 1 PENDING (REFLECTION.md body).
+
+### Part 2: Render Public WebUI Verification
+
+- All 14 API tests executed against `https://nju-agentharness-demo.onrender.com/`:
+  - `GET /`: HTTP 200, `text/html`
+  - `GET /healthz`: HTTP 200, `{"status":"ok"}`
+  - `GET /api/scenarios`: HTTP 200, exactly 4 scenarios
+  - `POST /api/run-demo` guardrail-block: HTTP 200, `guardrail_blocked`, 2 rounds
+  - `POST /api/run-demo` feedback-correction: HTTP 200, feedback chain complete, 4 rounds
+  - `POST /api/run-demo` no-progress: HTTP 200, `no_progress` stop, 2 rounds
+  - `POST /api/run-demo` approval-flow + approve: HTTP 200, same `runId`/`traceId`, action executed once
+  - `POST /api/run-demo` approval-flow + reject: HTTP 200, same `runId`/`traceId`, action NOT executed
+  - 6 invalid input variants: all HTTP 400, `{"error":"invalid_request"}`
+- Evidence written to `docs/verification/render.md`.
+- Render deploy SHA: FINAL_DELIVERY_REQUIRED (requires human to read from Render Dashboard).
+
+### Part 3: Example Config Fix
+
+- **Defect:** `harness.config.example.json` referenced `examples/mock-script.json` which did not exist.
+- **Fix:** Created `examples/mock-scripts/basic-run.json` — two-round scripted mock that reads `README.md` and completes.
+- **Config update:** Changed `mockScriptPath` to `examples/mock-scripts/basic-run.json`.
+- **TDD evidence:**
+  - Added 2 tests to `tests/config/config.test.ts`: mock script existence check, full `harness run` execution.
+  - GREEN: 13 tests passed (11 existing + 2 new).
+
+### Part 4: README Evaluator Guide
+
+- Added Evaluator Quick Start at top with public URL and 5-minute audit path.
+- Added complete CLI command reference (10 commands, exit codes table).
+- Added demo scenarios table with mechanisms and expected outcomes.
+- Added configuration reference (16 fields, scripted mock example, OpenAI-compatible example, credential naming convention).
+- Expanded WebUI section: public URL, local start, API endpoints table, security boundaries, free instance notes.
+- Expanded Distribution: GitHub Actions artifact download, source build, Docker as secondary path.
+- Split dependency licenses into Runtime / Web Build / Test / Packaging with actual license metadata from installed packages.
+
+### Part 5: Design and Process Doc Sync
+
+- `SPEC.md`: Replaced all "temporary" references with deployed service references. Updated README acceptance criteria.
+- `PLAN.md`: Appended Task 17 Render Evidence and Evaluator Guide section.
+- `SPEC_PROCESS.md`: Added post-implementation revision section documenting the example config defect and README transformation.
+- `AGENT_LOG.md` (this entry): Records the full DELIVERY-002 process.
+- `docs/verification/ci.md`: Updated with Render URL, `/healthz`, scenario validation, approval validation, invalid-input validation. GitLab URL, final CI, reflection remain pending.
+
+### Part 6: Test Sync
+
+- `tests/docs/readme.test.ts`: Updated to verify real Render URL, evaluator quick start, `render.md`, `final-checklist.md`, CLI commands, demo scenarios, WebUI/API usage, artifact acquisition, security/known limits. No longer enforces `FINAL_DELIVERY_REQUIRED` globally. NJU GitLab URL, reflection, final CI remain separately scoped.
+
+### Part 7: Verification
+
+- `npm test -- tests/docs/readme.test.ts`: PASS
+- `npm test -- tests/ci/ci.test.ts tests/packaging/docker.test.ts`: PASS
+- `npm run typecheck`: PASS
+- `npm run ci:offline`: PASS (23 files, 214+ tests)
+- `npm run demo:deterministic`: PASS
+- `npm run build`: PASS
+- `npm run build:binary`: PASS
+- Binary: PE32+, 76+ MB, SHA-256 recorded
+- `git diff --check`: PASS
+
+### Remaining Pending
+
+- Render deploy SHA (requires human to read from Render Dashboard).
+- NJU GitLab pipeline URL (requires human to capture from web UI).
+- Student-authored `REFLECTION.md` body.
+- Final evidence commit.
+- Final GitHub Actions + NJU GitLab CI both PASS on evidence commit.
+- Manual/user modifications observed: none during this phase.

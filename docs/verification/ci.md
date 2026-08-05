@@ -96,11 +96,11 @@ The entries below are not yet complete.
 | NJU GitLab pipeline URL or screenshot reference | FINAL_DELIVERY_REQUIRED | Record the passing NJU GitLab pipeline URL, or a checked-in screenshot if the pipeline is private. |
 | NJU GitLab pipeline status                      | FINAL_DELIVERY_REQUIRED | Must be PASS.                                                                                      |
 | GitHub and GitLab commit match                  | FINAL_DELIVERY_REQUIRED | Confirm both systems tested the same commit hash.                                                  |
-| Render public WebUI URL                         | FINAL_DELIVERY_REQUIRED | Record the deployed mock-only public URL.                                                          |
-| Render `/healthz` result                        | FINAL_DELIVERY_REQUIRED | Record HTTP 200 verification.                                                                      |
-| Render predefined demo result                   | FINAL_DELIVERY_REQUIRED | Record a successful WebUI or `/api/run-demo` mock scenario.                                        |
-| Render deployment commit                        | FINAL_DELIVERY_REQUIRED | Record the commit deployed by Render.                                                              |
-| Final reflection status                         | FINAL_DELIVERY_REQUIRED | Confirm `REFLECTION.md` contains a student-authored 1500–2500 Chinese-character body.              |
+| Render public WebUI URL                         | https://nju-agentharness-demo.onrender.com/ | Verified 2026-08-05.                                                                                |
+| Render `/healthz` result                        | PASS — HTTP 200, `{"status":"ok"}`           | Verified 2026-08-05.                                                                                |
+| Render predefined demo result                   | PASS — all 4 scenarios verified              | See `docs/verification/render.md` for full trace.                                                   |
+| Render deployment commit                        | FINAL_DELIVERY_REQUIRED                      | Requires human to read from Render Dashboard.                                                       |
+| Final reflection status                         | FINAL_DELIVERY_REQUIRED                      | Confirm `REFLECTION.md` contains a student-authored 1500–2500 Chinese-character body.              |
 
 ## Final Delivery Gate
 
@@ -125,6 +125,28 @@ Completed:
 * Windows test execution
 * Windows binary build
 * Windows binary smoke inside GitHub Actions
+* Windows artifact upload
+* Downloaded Windows artifact smoke on an independent Windows environment
+* NJU GitLab `unit-test` job definition (offline tests + deterministic demos)
+* GitLab DinD removal (shared runner constraint)
+* `feature/delivery` commit `b7102c9` pushed to both GitHub and NJU GitLab
+* Render public WebUI deployed at `https://nju-agentharness-demo.onrender.com/`
+* Render `/healthz` verified (HTTP 200)
+* Render all 4 scenarios verified (guardrail-block, feedback-correction, no-progress, approval-flow)
+* Render approval approve/reject flow verified
+* Render invalid-input rejection verified (6 variants, all HTTP 400)
+* README evaluator guide with public URL, CLI reference, demo table, config reference, API endpoints
+* Course requirement compliance matrix (`docs/verification/final-checklist.md`)
+* Render verification evidence (`docs/verification/render.md`)
+
+Pending:
+
+* NJU GitLab pipeline URL (requires human to capture from web UI)
+* NJU GitLab `unit-test` PASS verification
+* Render deploy SHA (requires human to read from Render Dashboard)
+* Student-authored final reflection
+* Final evidence documentation commit
+* Final matching GitHub and NJU GitLab pipelines
 * Windows artifact upload
 * Downloaded Windows artifact smoke on an independent Windows environment
 * NJU GitLab `unit-test` job definition (offline tests + deterministic demos)
