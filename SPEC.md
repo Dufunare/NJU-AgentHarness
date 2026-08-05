@@ -502,7 +502,7 @@ Exit codes:
 
 ### 9.10 WebUI
 
-Input: local browser interaction or temporary public mock-only demo access.
+Input: local browser interaction or deployed public mock-only demo access.
 
 Behavior: calls the same `HarnessCore` API as CLI.
 
@@ -511,7 +511,7 @@ Output: displays run status, trace, feedback classification, stop reason, and ap
 Boundary conditions:
 
 - Primarily runs locally.
-- Must also support temporary deployment as a single-instance, mock-only public demonstration service for course evaluation.
+- Must also support deployment as a single-instance, mock-only public demonstration service for course evaluation.
 - Public deployment does not accept real provider credentials and does not run real LLM calls.
 - Public deployment exposes only predefined mock scenarios.
 - Public deployment uses an isolated disposable workspace.
@@ -799,7 +799,7 @@ V0 provides:
 
 - CLI startup path.
 - Local WebUI startup path.
-- Temporary public mock-only WebUI deployment path on Render using the Docker image.
+- Public mock-only WebUI deployment path on Render using the Docker image.
 - Single-file Windows x64 executable as the primary distribution artifact.
 - Docker path for Linux x64 that can start CLI/WebUI from zero and support Render deployment from source.
 
@@ -815,6 +815,7 @@ README must document:
 - Directory structure.
 - Security boundaries and credential setup.
 - Render deployment instructions and public mock-only WebUI URL.
+- README must document the evaluator quick-start path, CLI command reference, demo scenarios, configuration fields, WebUI usage, API endpoints, and distribution.
 - Direct third-party dependencies, their purposes, and licenses.
 - Unsigned Windows binary warning, verification guidance, and safe first-run steps.
 - Known platform and dependency limits.
@@ -917,7 +918,7 @@ V0 is accepted when:
 - Fingerprints exclude unstable fields such as timestamp and run id.
 - `AgentDecision.raw` is redacted before trace storage.
 - CLI and WebUI consume the same `HarnessCore` API and trace data.
-- The WebUI supports local use and temporary public mock-only deployment.
+- The WebUI supports local use and deployed public mock-only deployment.
 - Credential management supports OS keychain set, status, update, and clear flows; config stores only `credentialRef`.
 - OpenAI-compatible Provider protocol conversion is tested through mock HTTP transport.
 - GitHub Actions and GitLab CI both call the same offline npm scripts, and GitLab includes `unit-test`.
@@ -925,7 +926,7 @@ V0 is accepted when:
 - CI/CD run URLs, commit hashes, artifact names, and final statuses are recorded.
 - The primary distribution is a tested single-file Windows x64 executable.
 - Docker is an additional Linux runtime and Render deployment path, not the primary distribution artifact.
-- README contains the temporary public WebUI URL.
+- README contains the public WebUI URL and evaluator quick-start guide.
 - README lists direct third-party dependencies, purposes, and licenses.
 - `REFLECTION.md` exists as a 1500-2500 Chinese-character student-authored report; the development agent may create only its skeleton and prompts.
 - Capabilities listed as non-goals are not V0 acceptance criteria.

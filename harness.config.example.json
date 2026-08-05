@@ -8,7 +8,7 @@
   "feedbackRetryPolicy": { "noProgressThreshold": 2 },
   "outputLimits": { "stdoutChars": 8000, "stderrChars": 8000, "fileContentChars": 16000 },
   "approvalPolicy": { "requireApprovalCommands": ["npm publish"] },
-  "llm": { "provider": "scripted_mock", "mockScriptPath": "examples/mock-script.json" },
+  "llm": { "provider": "scripted_mock", "mockScriptPath": "examples/mock-scripts/basic-run.json" },
   "memory": { "path": ".harness/memory.json" },
   "trace": { "path": ".harness/traces" }
 }

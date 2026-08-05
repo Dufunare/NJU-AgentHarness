@@ -1,0 +1,21 @@
+[
+  {
+    "respond": {
+      "message": "Read the project README.",
+      "action": {
+        "type": "call_tool",
+        "tool": "read_file",
+        "args": { "path": "README.md" }
+      },
+      "raw": { "step": "readme" }
+    }
+  },
+  {
+    "expect": { "feedbackClassification": "pass" },
+    "respond": {
+      "message": "README inspected successfully.",
+      "action": { "type": "done", "summary": "README inspected successfully." },
+      "raw": { "step": "done" }
+    }
+  }
+]

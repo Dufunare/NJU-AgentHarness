@@ -15,27 +15,65 @@ describe("README delivery documentation", () => {
     const readme = await readProjectFile("README.md");
 
     for (const heading of [
+      "## Evaluator Quick Start",
       "## Project Summary",
       "## Installation",
-      "## Running CLI",
+      "## CLI Command Reference",
+      "## Demo Scenarios",
+      "## Configuration",
       "## WebUI",
-      "## Distribution",
-      "## Directory Structure",
       "## Security Boundaries",
+      "## Testing",
+      "## Distribution",
       "## Deployment",
-      "## Third-party Dependencies and Licenses",
       "## CI and Delivery Evidence",
+      "## Third-party Dependencies and Licenses",
+      "## Directory Structure",
+      "## Known Limits",
     ]) {
       expect(readme).toContain(heading);
     }
 
-    expect(readme).toContain("Temporary public mock-only WebUI URL:");
-    expect(readme).toContain("FINAL_DELIVERY_REQUIRED");
-    expect(readme).toContain("docs/verification/ci.md");
+    // Real Render URL present, not a placeholder
+    expect(readme).toContain("https://nju-agentharness-demo.onrender.com/");
+
+    // CLI command reference
+    for (const cmd of [
+      "harness run",
+      "harness demo",
+      "harness trace",
+      "harness config validate",
+      "harness provider check",
+      "harness provider credential set",
+      "harness provider credential status",
+      "harness provider credential clear",
+      "harness approve",
+      "harness reject",
+    ]) {
+      expect(readme).toContain(cmd);
+    }
+
+    // Demo scenarios
+    for (const scenario of ["guardrail-block", "feedback-correction", "no-progress", "approval-flow"]) {
+      expect(readme).toContain(scenario);
+    }
+
+    // WebUI and API
+    expect(readme).toContain("/api/run-demo");
+    expect(readme).toContain("/healthz");
+
+    // Distribution
+    expect(readme).toContain("nju-agent-harness-win-x64");
     expect(readme).toContain("unsigned");
+
+    // Security
     expect(readme).toContain("npm ci");
     expect(readme).toContain("npm run ci:offline");
-    expect(readme).toContain("harness demo guardrail-block");
+
+    // Evidence links
+    expect(readme).toContain("docs/verification/ci.md");
+    expect(readme).toContain("docs/verification/render.md");
+    expect(readme).toContain("docs/verification/final-checklist.md");
   });
 
   test("lists direct runtime dependencies with purpose and license columns", async () => {
@@ -48,8 +86,36 @@ describe("README delivery documentation", () => {
   });
 });
 
-describe("final delivery evidence document", () => {
-  test("requires real CI, artifact, Docker, and Render evidence before final delivery", async () => {
+describe("final delivery evidence documents", () => {
+  test("render.md contains real Render URL, health, scenario, approval, and invalid-input evidence", async () => {
+    const render = await readProjectFile("docs/verification/render.md");
+
+    expect(render).toContain("https://nju-agentharness-demo.onrender.com/");
+    expect(render).toContain("/healthz");
+    expect(render).toContain("guardrail-block");
+    expect(render).toContain("feedback-correction");
+    expect(render).toContain("no-progress");
+    expect(render).toContain("approval-flow");
+    expect(render).toContain("approve");
+    expect(render).toContain("reject");
+    expect(render).toContain("invalid_request");
+    expect(render).toMatch(/\b200\b/);
+    expect(render).toMatch(/\b400\b/);
+  });
+
+  test("final-checklist.md exists and maps course requirements to evidence", async () => {
+    const checklist = await readProjectFile("docs/verification/final-checklist.md");
+
+    expect(checklist).toContain("PASS");
+    expect(checklist).toContain("SPEC.md");
+    expect(checklist).toContain("PLAN.md");
+    expect(checklist).toContain("SPEC_PROCESS.md");
+    expect(checklist).toContain("AGENT_LOG.md");
+    expect(checklist).toContain("REFLECTION.md");
+    expect(checklist).toContain("Remaining Human Actions");
+  });
+
+  test("ci.md records real CI, artifact, Docker, and Render evidence", async () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
 
     for (const label of [
@@ -66,7 +132,11 @@ describe("final delivery evidence document", () => {
       expect(evidence).toContain(label);
     }
 
-    expect(evidence).toContain("FINAL_DELIVERY_REQUIRED");
+    // Render evidence is real, not placeholder
+    expect(evidence).toContain("https://nju-agentharness-demo.onrender.com/");
+    expect(evidence).toMatch(/Render.*PASS/);
+
+    // Still warns against invented evidence
     expect(evidence).toContain("must not be replaced with invented URLs");
   });
 

@@ -411,3 +411,31 @@ Process state: Pre-Implementation Gate remains open until the human confirms the
 - `docs/verification/ci.md` (NJU GitLab evidence)
 - `SPEC_PROCESS.md` (this section)
 - `AGENT_LOG.md` (operational log)
+
+## 2026-08-05 — Post-Implementation Revision: Render Deployment and Evaluator Guide
+
+**Trigger:** After Phase 1 merge to `main`, the human deployed the Render Web Service and the agent performed live verification and documentation updates.
+
+**Findings from live verification:**
+
+1. **Example config was not runnable:** `harness.config.example.json` referenced `examples/mock-script.json` which did not exist. This was a defect — the config was structurally valid but a `harness run` would fail because the mock script file was missing. Fixed by creating `examples/mock-scripts/basic-run.json` and updating the config reference.
+
+2. **README was section-existence oriented, not evaluator-action oriented:** The original README checked all the boxes for required sections but did not guide an evaluator through a real audit path. The evaluator needed to discover the public URL, run scenarios, and check evidence without reading the entire document.
+
+**Revisions applied:**
+
+- **README transformed into evaluator audit guide:** Added Evaluator Quick Start with public URL, 5-minute audit path, complete CLI command reference, demo scenarios table, configuration reference, WebUI API endpoints, and expanded distribution/dependency documentation.
+- **SPEC.md text updated:** Changed "temporary" deployment references to reflect the deployed service. Updated README requirement to include evaluator guide content.
+- **Example config made runnable:** `harness.config.example.json` now points to an existing mock script. A full `harness run` completes successfully.
+- **New evidence documents:** `docs/verification/render.md` (14 verified API tests), `docs/verification/final-checklist.md` (28-item course requirement matrix).
+
+**Agent vs. human responsibility separation:**
+- Human: Created Render Web Service, provided public URL.
+- Agent: Performed live verification, wrote evidence, fixed defects, transformed documentation.
+- Neither party invented URLs, statuses, hashes, or deployment details.
+
+**Remaining:**
+- Student-authored `REFLECTION.md` body.
+- NJU GitLab pipeline URL capture.
+- Final evidence commit clearing all `FINAL_DELIVERY_REQUIRED`.
+- Final dual CI pass.
