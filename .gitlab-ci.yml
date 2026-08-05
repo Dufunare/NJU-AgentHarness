@@ -13,15 +13,4 @@ unit-test:
     - npm run ci:offline
     - npm run demo:deterministic
 
-docker-build:
-  stage: package
-  image: docker:27
-  services:
-    - docker:27-dind
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-  before_script: []
-  script:
-    - docker build -t nju-agent-harness-demo:gitlab .
-    - echo "Windows binary artifact production is covered by GitHub Actions when no NJU GitLab Windows runner is available."
+
