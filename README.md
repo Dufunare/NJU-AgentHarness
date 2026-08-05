@@ -26,6 +26,21 @@ AI4SE Coding Agent Harness V0 is a deterministic course project that implements 
    - GitHub Actions: [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions)
    - Delivery evidence: `docs/verification/ci.md`, `docs/verification/render.md`, `docs/verification/final-checklist.md`
 
+### Evaluator / Submission Links
+
+| Resource | URL |
+| -------- | --- |
+| GitHub source repository | https://github.com/Dufunare/NJU-AgentHarness |
+| NJU GitLab submission repository | https://git.nju.edu.cn/Funare/nju-agentharness |
+| GitHub Release 1.0 | https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0 |
+| Public WebUI | https://nju-agentharness-demo.onrender.com/ |
+| GitHub Actions candidate run | https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454 |
+| NJU GitLab candidate pipeline | https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991 |
+
+**Runtime-verified candidate:** `07e7976942f54db3e0206bde6c1608474b9e92d9`
+
+**GitHub Actions:** PASS &nbsp;|&nbsp; **NJU GitLab pipeline:** PASS &nbsp;|&nbsp; **Render deployment:** live
+
 ## Project Summary
 
 The main contribution is the feedback loop. `ScriptedMockLLM` demos and tests prove that tool failures, guardrail outcomes, pass signals, approval states, and no-progress classifications are converted into feedback and reinjected before the next agent decision. CI, demos, and public WebUI mode run offline and do not call real LLM APIs.
@@ -69,7 +84,7 @@ node dist/src/cli/index.js <command> [options]
 | `harness demo <scenario>` | Run a deterministic mechanism demo. Scenarios: `guardrail-block`, `feedback-correction`, `no-progress`, `approval-flow`. |
 | `harness trace <runId> [--config <path>]` | Read persisted trace entries for a run. |
 | `harness config validate --config <path>` | Validate a harness config file. |
-| `harness provider check --config <path>` | Check whether the configured provider is reachable and configured correctly. |
+| `harness provider check --config <path>` | Check mock readiness (scripted_mock) or credential availability (openai_compatible). Does not make network requests to remote providers. |
 | `harness provider credential set <ref>` | Store a credential in the OS keychain. Uses hidden input. |
 | `harness provider credential status <ref>` | Report whether a credential is present or missing. Never echoes the secret. |
 | `harness provider credential clear <ref>` | Remove a stored credential. |
@@ -127,7 +142,10 @@ node dist/src/cli/index.js run "Inspect the project README" --config harness.con
 | `approvalPolicy.requireApprovalCommands` | string[] | Command prefixes that require human approval. |
 | `llm.provider` | `"scripted_mock"` \| `"openai_compatible"` | LLM provider type. |
 | `llm.mockScriptPath` | string | Path to mock script JSON (relative to config file). Required for `scripted_mock`. |
-| `llm.openaiCompatible` | object | `{ baseUrl, model, credentialRef, timeoutMs }`. For `openai_compatible` provider. |
+| `llm.baseUrl` | string | Base URL for the OpenAI-compatible API. Only for `openai_compatible`. |
+| `llm.model` | string | Model name sent to the provider. Only for `openai_compatible`. |
+| `llm.credentialRef` | string | Credential reference name for key lookup. Only for `openai_compatible`. |
+| `llm.timeoutMs` | number | Request timeout in milliseconds. Only for `openai_compatible`. |
 | `memory.path` | string | Memory storage path (optional, defaults to `.harness/memory.json`). |
 | `trace.path` | string | Trace storage path (optional, defaults to `.harness/traces`). |
 
@@ -149,7 +167,19 @@ node dist/src/cli/index.js run "Inspect the project README" --config harness.con
 }
 ```
 
-The `credentialRef` field maps to the credential name used with `provider credential set <ref>`. For environment variable fallback, the convention is `<REF>_API_KEY` (e.g., `OPENAI_API_KEY` for credential ref `openai`). The `.env` file is plaintext — use OS keychain for production.
+The `credentialRef` field is the exact string used as the credential name with `provider credential set <ref>`, and as the exact environment variable or `.env` key. For example, `credentialRef: "OPENAI_API_KEY"` corresponds to:
+
+```sh
+harness provider credential set OPENAI_API_KEY
+```
+
+or `.env`:
+
+```sh
+OPENAI_API_KEY=sk-...
+```
+
+The `.env` file is plaintext — use OS keychain for production.
 
 ## WebUI
 
@@ -232,7 +262,11 @@ npm run ci:offline
 
 The primary distribution artifact is a single-file Windows x64 executable.
 
-**Download from GitHub Actions:** Go to the [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions), open the latest passing run, scroll to Artifacts, and download `nju-agent-harness-win-x64`.
+**Download from GitHub Release 1.0:** [https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0](https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0)
+
+Release asset: `nju-agent-harness-win-x64.exe` (76,950,832 bytes, SHA-256 `B23EA583...`)
+
+**Download from GitHub Actions (secondary):** Go to the [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions), open the latest passing run, scroll to Artifacts, and download `nju-agent-harness-win-x64`.
 
 **Build from source:**
 

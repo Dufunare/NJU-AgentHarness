@@ -1,165 +1,105 @@
-# CI/CD Verification Evidence
+# CI/CD and Distribution Verification Evidence
 
-This document records reproducible delivery evidence for the project.
+## Evidence Provenance
 
-Evidence under **Verified GitHub Delivery Evidence** has already been collected from real CI runs and a downloaded Windows artifact. Fields marked `FINAL_DELIVERY_REQUIRED` remain pending and must not be replaced with invented URLs, hashes, or statuses.
+- **GitHub Actions:** Verified via the GitHub API (`gh run view` / API) against the live repository.
+- **NJU GitLab pipeline:** Pipeline URL and PASS status were human-confirmed by the student in the authenticated NJU GitLab UI. The candidate commit SHA was verified by cross-referencing `origin/main` and `nju/main` git refs.
+- **Render deploy SHA:** Human-confirmed by the student from the Render Dashboard.
+- **GitHub Release:** Verified via the GitHub API (`gh release view` / API). The release asset was downloaded and the SHA-256 was computed locally.
+- No screenshots were used; no fields were invented.
 
-## Verified GitHub Delivery Evidence
+## Runtime-Verified Delivery Candidate
 
-| Evidence                      | Value                                                                 |
-| ----------------------------- | --------------------------------------------------------------------- |
-| Verification date             | 2026-08-05                                                            |
-| GitHub Actions workflow       | CI                                                                    |
-| GitHub Actions run URL        | https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30969279813 |
-| GitHub Actions run number     | 10                                                                    |
-| Tested branch                 | `feature/delivery`                                                    |
-| Tested commit                 | `135a85851932f347cf97fdc2abf5ea1cf203dc1f`                            |
-| Overall GitHub Actions status | PASS                                                                  |
-| Offline tests and demos       | PASS                                                                  |
-| Docker build                  | PASS                                                                  |
-| Windows binary build          | PASS                                                                  |
-| Windows binary smoke in CI    | PASS                                                                  |
-| Windows artifact upload       | PASS                                                                  |
+| Evidence                       | Value                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| Candidate commit               | `07e7976942f54db3e0206bde6c1608474b9e92d9`                              |
+| GitHub repository              | https://github.com/Dufunare/NJU-AgentHarness                             |
+| NJU GitLab repository          | https://git.nju.edu.cn/Funare/nju-agentharness                           |
+| GitHub Actions run             | https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454   |
+| GitHub Actions status          | PASS                                                                    |
+| NJU GitLab pipeline            | https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991       |
+| NJU GitLab pipeline status     | PASS                                                                    |
+| GitHub and GitLab commit match | YES — both `origin/main` and `nju/main` point to `07e7976...`            |
+| GitHub Release                 | https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0           |
+| Render public WebUI            | https://nju-agentharness-demo.onrender.com/                             |
+| Render deploy SHA              | `07e7976942f54db3e0206bde6c1608474b9e92d9`                              |
+| Render status                  | live                                                                    |
 
-### GitHub Actions Job Results
+## GitHub Actions Job Evidence
 
-| Job                     | Result | Verified steps                                                                        |
-| ----------------------- | ------ | ------------------------------------------------------------------------------------- |
-| Offline tests and demos | PASS   | `npm ci`, `npm run ci:offline`, `npm run demo:deterministic`                          |
-| Docker build            | PASS   | `npm ci`, `npm run ci:offline`, `docker build -t nju-agent-harness-demo:ci .`         |
-| Windows binary artifact | PASS   | `npm ci`, `npm run ci:offline`, `npm run build:binary`, binary smoke, artifact upload |
+**Run:** https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454
+**Workflow:** CI
+**Branch:** `main`
+**Commit:** `07e7976942f54db3e0206bde6c1608474b9e92d9`
+**Event:** push
+**Conclusion:** success
 
-The Windows CI test run completed with:
+| Job                     | Result | Steps                                                                                        |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------- |
+| Offline tests and demos | PASS   | `npm ci`, `npm run ci:offline` (typecheck + test), `npm run demo:deterministic`              |
+| Docker build            | PASS   | `npm ci`, `npm run ci:offline`, `docker build -t nju-agent-harness-demo:ci .`                |
+| Windows binary artifact | PASS   | `npm ci`, `npm run ci:offline`, `npm run build:binary`, smoke, `actions/upload-artifact`     |
 
-* 23 test files passed
-* 213 tests passed
-* 1 test skipped
-* 0 test failures
-
-## Windows Artifact Evidence
-
-| Evidence                         | Value                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| GitHub Actions artifact name     | `nju-agent-harness-win-x64`                                               |
-| Artifact ID                      | `8915914992`                                                              |
-| Artifact source commit           | `135a85851932f347cf97fdc2abf5ea1cf203dc1f`                                |
-| Artifact archive size            | 27,082,789 bytes                                                          |
-| Artifact archive digest          | `sha256:c4483159e228827a6f21c71e71bdc87242f4a57619423aa54c87cfaae8f80886` |
-| Extracted executable name        | `nju-agent-harness-win-x64.exe`                                           |
-| Extracted executable size        | 76,950,832 bytes                                                          |
-| Extracted executable SHA-256     | `B23EA58335739B5909926BC32FC55C90445FBA85D026BDF1B94C1AAD54F4936B`        |
-| Downloaded artifact smoke status | PASS                                                                      |
-| Smoke verification date          | 2026-08-05                                                                |
-
-The GitHub artifact digest identifies the downloaded ZIP archive. The executable SHA-256 identifies the extracted `.exe`; the two hashes are expected to differ because they refer to different files.
-
-### Downloaded Windows Binary Smoke Results
-
-| Command                                                                              | Expected exit code | Actual exit code | Result |
-| ------------------------------------------------------------------------------------ | -----------------: | ---------------: | ------ |
-| `nju-agent-harness-win-x64.exe --version`                                            |                  0 |                0 | PASS   |
-| `nju-agent-harness-win-x64.exe config validate --config harness.config.example.json` |                  0 |                0 | PASS   |
-| `nju-agent-harness-win-x64.exe demo guardrail-block`                                 |                  4 |                4 | PASS   |
-| `nju-agent-harness-win-x64.exe provider credential status TEST_CREDENTIAL`           |                  1 |                1 | PASS   |
-
-Additional observed output:
-
-* Version: `0.1.0`
-* Configuration validation: `Configuration is valid.`
-* Guardrail classification: `guardrail_blocked`
-* Guardrail reason: `Workspace-external recursive deletion is denied.`
-* Missing credential result: `Credential is missing.`
+The Windows binary smoke in CI confirmed:
+- `--version` → exit 0 (`0.1.0`)
+- `config validate` → exit 0
+- `demo guardrail-block` → exit 4 (expected denial)
+- `provider credential status TEST_CREDENTIAL` → exit 1 (expected missing)
 
 ## NJU GitLab Pipeline Evidence
 
-The NJU GitLab shared runner does not support privileged Docker-in-Docker. The `.gitlab-ci.yml` `unit-test` job runs only the course-required offline test gate and deterministic demos. Docker build is covered by GitHub Actions (see above).
+**Pipeline:** https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991
+**Branch:** `main`
+**Commit:** `07e7976942f54db3e0206bde6c1608474b9e92d9`
+**Pipeline status:** PASS
+**unit-test job:** PASS
 
-| Evidence                                | Value                   | Notes                                                                               |
-| --------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
-| NJU GitLab project                      | `Funare/nju-agentharness` |                                                                                    |
-| `.gitlab-ci.yml` tested commit          | `b7102c9`               | Pushed to `nju/feature/delivery`; same commit as GitHub `origin/feature/delivery`. |
-| NJU GitLab pipeline URL                 | FINAL_DELIVERY_REQUIRED | Requires human to capture from NJU GitLab web UI.                                   |
-| `unit-test` job status                  | FINAL_DELIVERY_REQUIRED | Must be PASS.                                                                       |
-| `unit-test` commands                    | `npm ci`, `npm run ci:offline`, `npm run demo:deterministic` |                                                                                     |
-| GitLab DinD                            | NOT USED                | Shared runner lacks privileged capability; Docker build is on GitHub Actions.       |
-| GitHub and GitLab commit match          | `b7102c9` matches       | Both `origin/feature/delivery` and `nju/feature/delivery` point to `b7102c9`.       |
+Pipeline URL and PASS status were human-confirmed by the student in the authenticated NJU GitLab UI.
 
-## Final Cross-Platform Delivery Evidence
+The `unit-test` job executes:
+- `npm ci`
+- `npm run ci:offline`
+- `npm run demo:deterministic`
 
-The entries below are not yet complete.
+Docker build is covered by GitHub Actions. The NJU GitLab shared runner does not support privileged Docker-in-Docker, so the `.gitlab-ci.yml` `unit-test` job runs only the course-required offline test gate and deterministic demos.
 
-| Evidence                                        | Value                   | Final delivery requirement                                                                         |
-| ----------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| Final delivery commit hash                      | FINAL_DELIVERY_REQUIRED | Record the exact commit pushed to both GitHub and NJU GitLab for final verification.               |
-| Final GitHub Actions run URL                    | FINAL_DELIVERY_REQUIRED | Record the passing GitHub workflow for the final delivery commit.                                  |
-| Final GitHub Actions status                     | FINAL_DELIVERY_REQUIRED | Must be PASS.                                                                                      |
-| NJU GitLab pipeline URL or screenshot reference | FINAL_DELIVERY_REQUIRED | Record the passing NJU GitLab pipeline URL, or a checked-in screenshot if the pipeline is private. |
-| NJU GitLab pipeline status                      | FINAL_DELIVERY_REQUIRED | Must be PASS.                                                                                      |
-| GitHub and GitLab commit match                  | FINAL_DELIVERY_REQUIRED | Confirm both systems tested the same commit hash.                                                  |
-| Render public WebUI URL                         | https://nju-agentharness-demo.onrender.com/ | Verified 2026-08-05.                                                                                |
-| Render `/healthz` result                        | PASS — HTTP 200, `{"status":"ok"}`           | Verified 2026-08-05.                                                                                |
-| Render predefined demo result                   | PASS — all 4 scenarios verified              | See `docs/verification/render.md` for full trace.                                                   |
-| Render deployment commit                        | FINAL_DELIVERY_REQUIRED                      | Requires human to read from Render Dashboard.                                                       |
-| Final reflection status                         | FINAL_DELIVERY_REQUIRED                      | Confirm `REFLECTION.md` contains a student-authored 1500–2500 Chinese-character body.              |
+## Release and Windows Artifact Evidence
 
-## Final Delivery Gate
+**Release:** https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0
+**Tag:** `1.0`
+**Target:** `main`
+**Draft:** no
+**Prerelease:** no
 
-1. Complete the student-authored 1500–2500 Chinese-character body in `REFLECTION.md`.
-2. Push the same candidate commit to GitHub and NJU GitLab.
-3. Confirm the GitHub Actions workflow and the NJU GitLab `unit-test` pipeline both pass for that exact commit.
-4. Deploy the Docker Web Service to Render with `MOCK_ONLY=true`.
-5. Verify that the Render `/healthz` endpoint returns HTTP 200.
-6. Run a predefined public mock demo through the WebUI or `/api/run-demo`.
-7. Replace the README public mock-only WebUI placeholder with the real Render URL.
-8. Fill every remaining `FINAL_DELIVERY_REQUIRED` field above with real evidence.
-9. Commit the completed evidence documentation.
-10. Push the evidence commit to both GitHub and NJU GitLab and verify that both final pipelines pass again.
-11. Confirm the repository worktree is clean and that no placeholder remains in the final delivery documents.
+| Evidence                     | Value                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| Release asset name           | `nju-agent-harness-win-x64.exe`                                        |
+| Release asset size           | 76,950,832 bytes                                                       |
+| Release asset SHA-256        | `b23ea58335739b5909926bc32fc55c90445fba85d026bdf1b94c1aad54f4936b`     |
+| Target platform              | Windows x64                                                            |
+| Signed                       | No (unsigned)                                                          |
+| Smoke evidence               | GitHub Actions Windows job (see above)                                 |
 
-## Current Delivery Status
+The Release asset is the primary distribution artifact for evaluators. The Actions artifact (`nju-agent-harness-win-x64` from the same run) is a secondary CI evidence path.
 
-Completed:
+## Final Evidence Status
 
-* GitHub offline tests and deterministic demos
-* GitHub Docker build
-* Windows test execution
-* Windows binary build
-* Windows binary smoke inside GitHub Actions
-* Windows artifact upload
-* Downloaded Windows artifact smoke on an independent Windows environment
-* NJU GitLab `unit-test` job definition (offline tests + deterministic demos)
-* GitLab DinD removal (shared runner constraint)
-* `feature/delivery` commit `b7102c9` pushed to both GitHub and NJU GitLab
-* Render public WebUI deployed at `https://nju-agentharness-demo.onrender.com/`
-* Render `/healthz` verified (HTTP 200)
-* Render all 4 scenarios verified (guardrail-block, feedback-correction, no-progress, approval-flow)
-* Render approval approve/reject flow verified
-* Render invalid-input rejection verified (6 variants, all HTTP 400)
-* README evaluator guide with public URL, CLI reference, demo table, config reference, API endpoints
-* Course requirement compliance matrix (`docs/verification/final-checklist.md`)
-* Render verification evidence (`docs/verification/render.md`)
+### Completed
 
-Pending:
+- GitHub Actions offline tests and deterministic demos
+- GitHub Actions Docker build
+- GitHub Actions Windows binary build, smoke, and artifact upload
+- NJU GitLab `unit-test` PASS
+- GitHub and GitLab testing the same commit (`07e7976...`)
+- GitHub Release `1.0` with verified Windows x64 asset
+- Render public WebUI deployed at `https://nju-agentharness-demo.onrender.com/`
+- All 14 Render API, scenario, approval, and invalid-input tests verified (see `docs/verification/render.md`)
+- All course requirements except reflection are met (see `docs/verification/final-checklist.md`)
 
-* NJU GitLab pipeline URL (requires human to capture from web UI)
-* NJU GitLab `unit-test` PASS verification
-* Render deploy SHA (requires human to read from Render Dashboard)
-* Student-authored final reflection
-* Final evidence documentation commit
-* Final matching GitHub and NJU GitLab pipelines
-* Windows artifact upload
-* Downloaded Windows artifact smoke on an independent Windows environment
-* NJU GitLab `unit-test` job definition (offline tests + deterministic demos)
-* GitLab DinD removal (shared runner constraint)
-* `feature/delivery` commit `b7102c9` pushed to both GitHub and NJU GitLab
+### Pending
 
-Pending:
+- Student-authored `REFLECTION.md` body (1500–2500 Chinese characters)
+- After reflection commit: confirm latest GitHub Actions and NJU GitLab `unit-test` both PASS
+- Course submission platform upload
 
-* NJU GitLab pipeline URL (requires human to capture from web UI)
-* NJU GitLab `unit-test` PASS verification
-* Render public mock-only deployment
-* Render `/healthz` verification
-* Render predefined public demo verification
-* Student-authored final reflection
-* Final evidence documentation commit
-* Final matching GitHub and NJU GitLab pipelines
+**Note:** This evidence-only documentation commit is later than the runtime-verified candidate `07e7976...`. The 14 Render API scenario tests were verified against `07e7976...` and are not re-executed for this documentation-only change. A subsequent Render auto-deploy of a docs-only commit does not invalidate the runtime evidence.

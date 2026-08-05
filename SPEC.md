@@ -690,8 +690,10 @@ For `scripted_mock`, `llm` includes the canonical mock script path. For `openai_
 - `approvalPolicy`.
 - `llm.provider`.
 - `llm.mockScriptPath`.
-- `llm.openaiCompatible` configuration references.
+- `llm.baseUrl` (openai_compatible only).
+- `llm.model` (openai_compatible only).
 - `llm.credentialRef`.
+- `llm.timeoutMs` (openai_compatible only).
 - `memory.path`.
 - `trace.path`.
 

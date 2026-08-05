@@ -14,7 +14,10 @@ This document records the verification of the public mock-only WebUI deployed on
 | MOCK_ONLY           | `true`                                                                |
 | Instance type       | Free                                                                  |
 | Health check path   | `/healthz`                                                            |
-| Render deploy SHA   | FINAL_DELIVERY_REQUIRED (requires human to read from Render Dashboard)|
+| Render deploy SHA   | `07e7976942f54db3e0206bde6c1608474b9e92d9` (human-confirmed from Render Dashboard) |
+| Branch              | `main`                                                                              |
+| Status              | live                                                                                |
+| Evidence source     | Human-confirmed from Render Dashboard. Public URL and API responses are runtime-verified. |
 
 ## Verification Summary
 
@@ -150,7 +153,9 @@ No user-provided commands, paths, scripts, or provider configs were executed.
 - **Session limits:** WebUI sessions are in-process and temporary. Run history and trace data are not persisted across service restarts.
 - **No persistent storage:** The free instance does not have persistent disk storage. All trace data and run state exist only in memory during the current process lifetime.
 
-## Pending
+## Notes
 
-- Render deploy SHA (requires human to read from Render Dashboard)
-- Final evidence commit with all remaining `FINAL_DELIVERY_REQUIRED` fields filled
+- The 14 API scenario tests documented above were verified against the runtime candidate `07e7976942f54db3e0206bde6c1608474b9e92d9`.
+- Subsequent evidence-only documentation commits do not change runtime code and are not re-tested against the Render API.
+- A Render auto-deploy of a docs-only commit does not invalidate the runtime evidence.
+- No screenshots were saved; the public URL, Dashboard-confirmed SHA, and API responses serve as evidence.
