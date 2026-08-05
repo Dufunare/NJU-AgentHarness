@@ -53,19 +53,21 @@ describe("final delivery evidence document", () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
 
     for (const label of [
+      "Verified GitHub Delivery Evidence",
       "GitHub Actions run URL",
+      "Tested commit",
       "NJU GitLab pipeline URL or screenshot reference",
-      "Commit hash",
-      "Final status",
-      "Windows binary artifact name",
-      "Docker build status",
+      "Final delivery commit hash",
+      "Final GitHub Actions status",
+      "GitHub Actions artifact name",
+      "Docker build",
       "Render public WebUI URL",
     ]) {
       expect(evidence).toContain(label);
     }
 
     expect(evidence).toContain("FINAL_DELIVERY_REQUIRED");
-    expect(evidence).toContain("Do not replace pending fields with invented URLs");
+    expect(evidence).toContain("must not be replaced with invented URLs");
   });
 
   test("keeps the reflection body student-authored", async () => {
