@@ -80,5 +80,5 @@ This document maps every course requirement to the repository evidence and its c
 
 All repository, implementation, CI, distribution, and deployment requirements are PASS. The only remaining course deliverable is the student-authored `REFLECTION.md` body.
 
-- **PASS:** 27/28 requirements
-- **PENDING:** 1 (REFLECTION.md student body)
+- All mapped technical, repository, CI, distribution, and deployment items: **PASS**.
+- Remaining required deliverable: **REFLECTION.md student body — PENDING**.
