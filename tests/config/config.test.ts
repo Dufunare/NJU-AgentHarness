@@ -1,10 +1,13 @@
 import { mkdtemp, realpath, rm, writeFile, mkdir, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { loadConfig } from "../../src/config/loadConfig.js";
 import type { HarnessConfigInput } from "../../src/types.js";
+
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const tempDirs: string[] = [];
 
@@ -337,20 +340,18 @@ async function expectUnknownFieldError(promise: Promise<unknown>, fieldName: str
 describe("example config is runnable", () => {
   test("mockScriptPath in harness.config.example.json points to an existing file", async () => {
     const { readFile, access } = await import("node:fs/promises");
-    const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
-    const configPath = path.join(root, "harness.config.example.json");
+    const configPath = path.join(projectRoot, "harness.config.example.json");
     const raw = await readFile(configPath, "utf8");
     const parsed = JSON.parse(raw);
 
     expect(parsed.llm.provider).toBe("scripted_mock");
-    const mockScriptPath = path.join(root, parsed.llm.mockScriptPath);
+    const mockScriptPath = path.join(projectRoot, parsed.llm.mockScriptPath);
     await expect(access(mockScriptPath)).resolves.toBeUndefined();
   });
 
   test("full harness run completes with the example config", async () => {
     const { createCli } = await import("../../src/cli/index.js");
-    const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
-    const configPath = path.join(root, "harness.config.example.json");
+    const configPath = path.join(projectRoot, "harness.config.example.json");
 
     const cli = createCli();
     const exitCode = await cli.run(["run", "Inspect the project README", "--config", configPath]);
