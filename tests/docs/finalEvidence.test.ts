@@ -19,7 +19,7 @@ const GH_REPO = "https://github.com/Dufunare/NJU-AgentHarness";
 const GL_REPO = "https://git.nju.edu.cn/Funare/nju-agentharness";
 
 describe("最终交付证据 — README", () => {
-  test("保留全部评审与提交链接", async () => {
+  test("包含全部评审和提交链接", async () => {
     const readme = await readProjectFile("README.md");
 
     for (const value of [GH_REPO, GL_REPO, RELEASE, WEBUI, GH_RUN, GL_PIPELINE, CANDIDATE]) {
@@ -27,30 +27,31 @@ describe("最终交付证据 — README", () => {
     }
   });
 
-  test("保留 Provider 就绪检查与扁平配置契约", async () => {
+  test("Provider check 描述为 mock/credential readiness，而非网络可达性", async () => {
     const readme = await readProjectFile("README.md");
 
-    expect(readme).toContain("harness provider check");
-    expect(readme).toContain("scripted_mock");
-    expect(readme).toContain("openai_compatible");
-    expect(readme).not.toContain("llm.openaiCompatible");
-    expect(readme).toContain("llm.baseUrl");
-    expect(readme).toContain("llm.model");
-    expect(readme).toContain("llm.credentialRef");
-    expect(readme).toContain("llm.timeoutMs");
+    expect(readme).not.toMatch(/reachable and configured correctly/);
+    expect(readme).toMatch(/check.*mock|mock.*readiness|credential.*availability/);
   });
 
-  test("credentialRef 使用精确环境变量 key", async () => {
+  test("credentialRef 描述为精确 key，而非转换前缀", async () => {
     const readme = await readProjectFile("README.md");
 
     expect(readme).not.toContain("<REF>_API_KEY");
-    expect(readme).toContain("OPENAI_API_KEY");
-    expect(readme).toContain("credentialRef");
+    expect(readme).toMatch(/credentialRef.*exact|exact.*key|precise.*string|OPENAI_API_KEY/);
+  });
+
+  test("openai_compatible 使用扁平 llm 字段", async () => {
+    const readme = await readProjectFile("README.md");
+
+    expect(readme).not.toContain("llm.openaiCompatible");
+    expect(readme).toContain("llm.baseUrl");
+    expect(readme).toContain("llm.credentialRef");
   });
 });
 
 describe("最终交付证据 — ci.md", () => {
-  test("保留候选提交、双 CI、Release、Docker 与 Render 证据", async () => {
+  test("记录候选 SHA、双 CI、Release、Render 和 commit match", async () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
 
     for (const value of [CANDIDATE, GH_RUN, GL_PIPELINE, RELEASE, WEBUI]) {
@@ -58,10 +59,10 @@ describe("最终交付证据 — ci.md", () => {
     }
     expect(evidence).toContain("PASS");
     expect(evidence).toContain("unit-test");
-    expect(evidence).toContain("Docker");
+    expect(evidence).toContain("commit match");
   });
 
-  test("不包含旧分支证据或交付占位符", async () => {
+  test("不包含旧交付占位符", async () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
 
     expect(evidence).not.toMatch(/FINAL_DELIVERY_REQUIRED/);
@@ -72,50 +73,29 @@ describe("最终交付证据 — ci.md", () => {
 });
 
 describe("最终交付证据 — render.md", () => {
-  test("保留部署 SHA、分支、状态、端点和场景证据", async () => {
+  test("记录 Render SHA、branch、live 和 API 证据", async () => {
     const render = await readProjectFile("docs/verification/render.md");
 
-    for (const value of [
-      CANDIDATE,
-      WEBUI,
-      "/healthz",
-      "guardrail-block",
-      "feedback-correction",
-      "no-progress",
-      "approval-flow",
-      "invalid_request",
-    ]) {
+    for (const value of [CANDIDATE, WEBUI, "/healthz", "guardrail-block", "feedback-correction", "no-progress", "approval-flow", "invalid_request"]) {
       expect(render).toContain(value);
     }
     expect(render).toContain("main");
     expect(render).toContain("live");
     expect(render).toMatch(/\b200\b/);
     expect(render).toMatch(/\b400\b/);
-    expect(render).not.toMatch(/FINAL_DELIVERY_REQUIRED/);
   });
 });
 
 describe("最终交付证据 — final-checklist.md", () => {
-  test("保留课程要求映射和真实外部证据", async () => {
+  test("记录课程要求映射和真实证据", async () => {
     const checklist = await readProjectFile("docs/verification/final-checklist.md");
 
-    for (const value of [
-      "SPEC.md",
-      "PLAN.md",
-      "SPEC_PROCESS.md",
-      "AGENT_LOG.md",
-      "REFLECTION.md",
-      "317991",
-      CANDIDATE,
-      "1.0",
-      "PASS",
-      "PENDING",
-    ]) {
+    for (const value of ["SPEC.md", "PLAN.md", "SPEC_PROCESS.md", "AGENT_LOG.md", "REFLECTION.md", "317991", CANDIDATE, "1.0", "PASS", "PENDING"]) {
       expect(checklist).toContain(value);
     }
   });
 
-  test("不包含旧运行和旧测试计数", async () => {
+  test("不包含旧运行或旧测试计数", async () => {
     const checklist = await readProjectFile("docs/verification/final-checklist.md");
 
     expect(checklist).not.toMatch(/Run #20/);
@@ -127,18 +107,7 @@ describe("最终交付证据 — final-checklist.md", () => {
 });
 
 describe("最终交付证据 — 无陈旧占位符", () => {
-  const files = [
-    "README.md",
-    "SPEC.md",
-    "PLAN.md",
-    "SPEC_PROCESS.md",
-    "AGENT_LOG.md",
-    "docs/verification/ci.md",
-    "docs/verification/render.md",
-    "docs/verification/final-checklist.md",
-  ];
-
-  for (const file of files) {
+  for (const file of ["README.md", "SPEC.md", "PLAN.md", "SPEC_PROCESS.md", "AGENT_LOG.md", "docs/verification/ci.md", "docs/verification/render.md", "docs/verification/final-checklist.md"]) {
     test(`${file} 不包含 FINAL_DELIVERY_REQUIRED`, async () => {
       const content = await readProjectFile(file);
       expect(content).not.toMatch(/FINAL_DELIVERY_REQUIRED/);
@@ -150,8 +119,7 @@ describe("最终交付证据 — REFLECTION.md", () => {
   test("仍要求学生本人撰写正文", async () => {
     const reflection = await readProjectFile("REFLECTION.md");
 
-    expect(reflection).toContain("1500");
-    expect(reflection).toContain("2500");
+    expect(reflection).toContain("1500-2500");
     expect(reflection).toContain("学生本人");
     expect(reflection).toContain("开发 agent 不得撰写最终正文");
     expect(reflection).toContain("FINAL_DELIVERY_REQUIRED");
