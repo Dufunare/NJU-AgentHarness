@@ -146,7 +146,7 @@ describe("最终交付证据文档", () => {
     const reflection = await readProjectFile("REFLECTION.md");
 
     expect(reflection).toContain("1500-2500");
-    expect(reflection).toContain("学生本人");
-    expect(reflection).toContain("开发 agent 不得撰写最终正文");
+    expect(reflection).toContain("学生本人撰写");
+    expect(reflection).toContain("不得由 agent 代写最终正文");
   });
 });
