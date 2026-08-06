@@ -19,7 +19,7 @@ describe("README delivery documentation", () => {
       "项目概述",
       "安装",
       "CLI 命令参考",
-      "Demo 场景",
+      "演示场景",
       "配置",
       "WebUI",
       "安全边界",
@@ -58,7 +58,7 @@ describe("README delivery documentation", () => {
     expect(readme).toContain("/api/run-demo");
     expect(readme).toContain("/healthz");
     expect(readme).toContain("nju-agent-harness-win-x64");
-    expect(readme).toContain("unsigned");
+    expect(readme).toContain("未签名");
     expect(readme).toContain("npm ci");
     expect(readme).toContain("npm run ci:offline");
   });
