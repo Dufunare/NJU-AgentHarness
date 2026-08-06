@@ -26,7 +26,7 @@ describe("README delivery documentation", () => {
       "测试",
       "分发",
       "部署",
-      "CI 和交付证据",
+      "CI 与交付证据",
       "第三方依赖与许可证",
       "目录结构",
       "已知限制",
