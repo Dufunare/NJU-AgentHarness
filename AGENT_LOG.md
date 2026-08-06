@@ -1,1153 +1,790 @@
 # AGENT_LOG
 
-This log records the Superpowers-driven project process. It is process evidence, not implementation notes.
+本文记录由 Superpowers 驱动的完整项目过程。它是过程证据，不是实现笔记。
 
-## 2026-08-01 - INIT-001 - Repository and Brainstorming Start
+## 2026-08-01 - INIT-001 - 仓库与 Brainstorming 启动
 
-- Triggered skills: `superpowers:using-superpowers`, `superpowers:brainstorming`.
-- Repository state: Git was already initialized on branch `main`, tracking `origin/main`; latest commit was `b7ae051 first commit`.
-- Human request: proceed only with repository initialization and brainstorming; do not write harness implementation code.
-- Process action: recognized that `git init` was unnecessary because `.git/` already exists.
-- Process action: normalized course reference directory from `Docs/reference/` to `docs/reference/` to match the requested path.
-- Human-provided frozen scope:
-  - Must implement agent loop, LLM abstraction, tool dispatch, minimal memory, minimal governance, feedback loop, and declarative configuration.
-  - Main depth dimension is feedback loop: deterministic sensors, failure classification, feedback reinjection, retry, and no-progress termination.
-  - Must support Scripted Mock LLM and deterministic offline unit tests with no network or real LLM.
-  - Minimum tools: `read_file`, `write_file`, `run_command`, `run_tests`.
-  - Minimum governance: workspace path boundary, dangerous command interception, approval state, max rounds, and command timeout.
-  - Memory is limited to simple structured project notes or checkpoints.
-  - Delivery modes: CLI, thin WebUI, binary build, Docker startup.
-  - Non-goals for V0: MCP, Skill, multi-agent, parallel scheduling, read/write locks, vector memory, complex RAG, cross-project global registry, and full Agent OS.
-- Scope decision: V0 will be designed as a course-deliverable harness, not an Agent OS.
-- Scope decision: feedback loop is the primary contribution; governance, memory, tools, LLM, config, CLI, WebUI, binary, and Docker remain minimal but complete.
-- Manual/user modifications observed: course materials were already present as untracked files under `Docs/reference/`; README existed as a minimal title stub.
+- 触发的 skills：`superpowers:using-superpowers`、`superpowers:brainstorming`。
+- 仓库状态：Git 已在 `main` 分支初始化并跟踪 `origin/main`；最新提交为 `b7ae051 first commit`。
+- 人工请求：只进行仓库初始化和 brainstorming，不编写 Harness 实现代码。
+- 过程动作：确认 `.git/` 已存在，因此无需执行 `git init`。
+- 过程动作：将课程参考资料目录从 `Docs/reference/` 规范化为请求的 `docs/reference/`。
+- 人工冻结的范围：
+  - 必须实现 agent 主循环、LLM 抽象、工具分发、最小记忆、最小治理、反馈闭环和声明式配置。
+  - 主要深度维度是反馈闭环：确定性传感器、失败分类、反馈再注入、重试和无进展终止。
+  - 必须支持 Scripted Mock LLM，以及不访问网络、不调用真实 LLM 的确定性离线单元测试。
+  - 最小工具集合：`read_file`、`write_file`、`run_command`、`run_tests`。
+  - 最小治理集合：工作区路径边界、危险命令拦截、审批状态、最大轮数和命令超时。
+  - 记忆仅限简单、结构化的项目笔记或 checkpoint。
+  - 交付方式：CLI、轻量 WebUI、二进制构建、Docker 启动。
+  - V0 非目标：MCP、Skill、多 agent、并行调度、读写锁、向量记忆、复杂 RAG、跨项目全局 registry 和完整 Agent OS。
+- 范围决策：V0 设计为可交付课程项目，而不是 Agent OS。
+- 范围决策：反馈闭环是主要贡献；治理、记忆、工具、LLM、配置、CLI、WebUI、二进制和 Docker 保持最小但完整。
+- 观察到的人工/用户修改：课程材料已作为未跟踪文件存在于 `Docs/reference/`；README 仅有最小标题骨架。
 
-## Pending
+## 待办
 
-- Ask at most three V0-impacting questions, one at a time.
-- Present 2-3 minimal implementation approaches and recommend one.
-- Present design sections and wait for human confirmation.
-- After design confirmation, create `SPEC.md`.
-- After `SPEC.md` confirmation, invoke `writing-plans` and create `PLAN.md`.
-- Stop before implementation for cold-start validation.
+- 最多提出三个影响 V0 的问题，并一次只问一个。
+- 提供 2–3 个最小实施方案并推荐其中一个。
+- 分节展示设计并等待人工确认。
+- 设计确认后创建 `SPEC.md`。
+- `SPEC.md` 确认后调用 `writing-plans` 并创建 `PLAN.md`。
+- 在实现前停止，进行冷启动验证。
 
-## 2026-08-01 - BRAIN-001 - Technology Stack Decision
+## 2026-08-01 - BRAIN-001 - 技术栈决策
 
-- Triggered skill: `superpowers:brainstorming`.
-- Question asked: whether V0 should use TypeScript / Node.js.
-- Human decision: TypeScript / Node.js is acceptable.
-- Scope decision: V0 SPEC will assume TypeScript / Node.js for CLI, thin WebUI, Scripted Mock LLM tests, binary packaging, and Docker startup.
-- Rationale: this stack keeps one language across the harness core, CLI, WebUI, configuration parsing, deterministic tests, and packaging path.
+- 触发的 skill：`superpowers:brainstorming`。
+- 提问：V0 是否使用 TypeScript / Node.js。
+- 人工决策：接受 TypeScript / Node.js。
+- 范围决策：V0 SPEC 对 CLI、轻量 WebUI、Scripted Mock LLM 测试、二进制打包和 Docker 启动统一采用 TypeScript / Node.js。
+- 理由：Harness core、CLI、WebUI、配置解析、确定性测试和打包路径可统一使用一种语言。
 
-## 2026-08-01 - BRAIN-002 - LLM Provider Boundary
+## 2026-08-01 - BRAIN-002 - LLM Provider 边界
 
-- Triggered skill: `superpowers:brainstorming`.
-- Human decision: V0 deterministic baseline is `ScriptedMockLLM`.
-- Scope decision: all core harness mechanisms, automated tests, and mechanism demos must run without network or a real model.
-- Scope decision: provide an experimental OpenAI-compatible provider only to prove the LLM abstraction can connect to a real supplier.
-- Boundary: the real provider supports only single-turn non-streaming requests, fixed timeout, and basic error normalization.
-- Non-goals for real provider: production-grade retries, rate limiting, streaming output, and multi-provider compatibility.
-- Test decision: the real provider is excluded from CI online tests; protocol conversion is tested deterministically through mock HTTP transport.
+- 触发的 skill：`superpowers:brainstorming`。
+- 人工决策：V0 的确定性基线是 `ScriptedMockLLM`。
+- 范围决策：所有核心 Harness 机制、自动化测试和机制 demo 必须在无网络、无真实模型时运行。
+- 范围决策：只提供实验性的 OpenAI-compatible Provider，用于证明 LLM 抽象能够连接真实风格供应商。
+- 边界：真实 Provider 仅支持单轮非流式请求、固定超时和基础错误标准化。
+- 真实 Provider 非目标：生产级重试、限流、流式输出和多 Provider 兼容。
+- 测试决策：真实 Provider 不进入 CI 在线测试；协议转换通过 mock HTTP transport 确定性测试。
 
-## 2026-08-01 - BRAIN-003 - Thin WebUI Boundary
+## 2026-08-01 - BRAIN-003 - 轻量 WebUI 边界
 
-- Triggered skill: `superpowers:brainstorming`.
-- Human decision: accept the recommended thin WebUI scope.
-- Scope decision: V0 WebUI is a local observation and mechanism-demo interface.
-- Included WebUI behavior: start or inspect one mock harness run; display round trace, action, tool result, feedback classification, stop reason, and approval-pending state.
-- WebUI non-goals: accounts, project management, multi-user collaboration, hosted backend, online deployment admin, and complex code editor.
-- Rationale: this satisfies the course WebUI requirement without shifting the main contribution away from deterministic feedback-loop mechanisms.
+- 触发的 skill：`superpowers:brainstorming`。
+- 人工决策：接受推荐的轻量 WebUI 范围。
+- 范围决策：V0 WebUI 是本地观察与机制演示界面。
+- 包含行为：启动或查看一次 mock Harness 运行；显示轮次轨迹、动作、工具结果、反馈分类、停止原因和待审批状态。
+- WebUI 非目标：账户、项目管理、多用户协作、托管后端、在线部署管理和复杂代码编辑器。
+- 理由：满足课程 WebUI 要求，同时不让主要贡献偏离确定性反馈闭环。
 
-## 2026-08-01 - BRAIN-004 - V0 Approach Selection
+## 2026-08-01 - BRAIN-004 - V0 方案选择
 
-- Triggered skill: `superpowers:brainstorming`.
-- Options presented:
-  - Feedback-loop-first minimal modular harness.
-  - CLI-first harness with WebUI reading trace files.
-  - WebUI-driven harness demo.
-- Human decision: choose the feedback-loop-first minimal modular harness.
-- Human modification: absorb one trait from the CLI-first option: CLI is the primary development and test entry point, while WebUI is a thin visualization shell over the same core API, not merely a trace-file reader.
-- Scope decision: core harness API must be UI-agnostic and reusable by CLI, WebUI, tests, and mechanism demos.
+- 触发的 skill：`superpowers:brainstorming`。
+- 提供的方案：
+  - 反馈闭环优先的最小模块化 Harness。
+  - CLI 优先、WebUI 读取轨迹文件的 Harness。
+  - WebUI 驱动的 Harness demo。
+- 人工决策：选择反馈闭环优先的最小模块化 Harness。
+- 人工调整：吸收 CLI-first 方案的一项特点——CLI 是主要开发与测试入口；WebUI 是同一 core API 上的轻量可视化外壳，而不只是轨迹文件阅读器。
+- 范围决策：核心 Harness API 必须与 UI 无关，并由 CLI、WebUI、测试和机制 demo 复用。
 
-## 2026-08-01 - DESIGN-001 - Architecture Boundary Approval
+## 2026-08-01 - DESIGN-001 - 架构边界获批
 
-- Triggered skill: `superpowers:brainstorming`.
-- Design section: architecture and module boundaries.
-- Human decision: approved.
-- Approved boundary: TypeScript / Node.js single repository with UI-agnostic `HarnessCore`; CLI, WebUI, tests, and demos all consume the same core API.
-- Approved modules: `core`, `llm`, `tools`, `governance`, `feedback`, `memory`, `config`, `trace`, `cli`, and `webui`.
+- 触发的 skill：`superpowers:brainstorming`。
+- 设计部分：架构与模块边界。
+- 人工决策：批准。
+- 获批边界：TypeScript / Node.js 单仓库，核心为与 UI 无关的 `HarnessCore`；CLI、WebUI、测试和 demo 使用同一 core API。
+- 获批模块：`core`、`llm`、`tools`、`governance`、`feedback`、`memory`、`config`、`trace`、`cli`、`webui`。
 
-## 2026-08-01 - DESIGN-002 - Core Data Flow and Feedback Approval
+## 2026-08-01 - DESIGN-002 - 核心数据流与反馈获批
 
-- Triggered skill: `superpowers:brainstorming`.
-- Design section: core run data flow and feedback loop.
-- Human decision: approved.
-- Approved flow: config -> memory/context -> LLM decision -> governance -> tool execution -> feedback classification -> context reinjection -> trace -> stop condition.
-- Approved feedback focus: deterministic sensors, failure classification, retry policy, no-progress detection, and ScriptedMockLLM-driven evidence.
+- 触发的 skill：`superpowers:brainstorming`。
+- 设计部分：核心运行数据流与反馈闭环。
+- 人工决策：批准。
+- 获批流程：config -> memory/context -> LLM decision -> governance -> tool execution -> feedback classification -> context reinjection -> trace -> stop condition。
+- 获批反馈重点：确定性传感器、失败分类、重试策略、无进展检测和由 `ScriptedMockLLM` 驱动的证据。
 
-## 2026-08-01 - DESIGN-003 - Governance Approval and Refinement
+## 2026-08-01 - DESIGN-003 - 治理获批与细化
 
-- Triggered skill: `superpowers:brainstorming`.
-- Design section: governance, security, and approval state.
-- Human decision: approved with refinement.
-- Human refinement: Governance only performs policy judgment and state transition; it does not execute tools and does not depend on the LLM.
-- Scope decision: all governance outcomes are represented as structured `GovernanceDecision` values and written into trace as the single source for CLI, WebUI, and tests.
-- Approved governance scope: workspace path boundary, dangerous command interception, approval state, max rounds, command timeout, credential safety boundary, and audit trace.
+- 触发的 skill：`superpowers:brainstorming`。
+- 设计部分：治理、安全和审批状态。
+- 人工决策：经细化后批准。
+- 人工细化：Governance 只做策略判断和状态转换，不执行工具，也不依赖 LLM。
+- 范围决策：所有治理结果表示为结构化 `GovernanceDecision`，并写入 trace，作为 CLI、WebUI 和测试的单一事实来源。
+- 获批治理范围：工作区路径边界、危险命令拦截、审批状态、最大轮数、命令超时、凭据安全边界和审计轨迹。
 
-## 2026-08-01 - DESIGN-004 - Configuration, Memory, Interfaces, and Delivery Approval
+## 2026-08-01 - DESIGN-004 - 配置、记忆、接口和交付获批
 
-- Triggered skill: `superpowers:brainstorming`.
-- Design section: configuration, memory, interfaces, WebUI, distribution, CI, and V0 scope boundary.
-- Human decision: approved after rewriting the section into a confirmation version.
-- Human refinement: use `harness.config.json` as the declarative project configuration file.
-- Human refinement: memory is JSON local storage only, with `project_notes` and `checkpoints`, injected into context in a fixed order.
-- Human refinement: CLI is the primary development and testing entry point with `run`, `demo`, `trace`, `config validate`, and `provider check`.
-- Human refinement: WebUI is a local thin shell over `HarnessCore` and has no independent business logic.
-- Human refinement at that time: binary delivery should prioritize runnable build artifacts for the target platform. This was superseded by PLAN-002, which requires a tested single-file Windows x64 executable.
-- Human refinement: replace a general out-of-scope appendix framing with a V0 `Scope Boundary` that explicitly excludes MCP, Skill, multi-agent, parallel scheduling, vector memory, complex RAG, cross-project global registry, full Agent OS, and production-grade real provider management.
+- 触发的 skill：`superpowers:brainstorming`。
+- 设计部分：配置、记忆、接口、WebUI、分发、CI 和 V0 范围边界。
+- 人工决策：将该部分重写为确认版本后批准。
+- 人工细化：使用 `harness.config.json` 作为声明式项目配置文件。
+- 人工细化：记忆仅使用 JSON 本地存储，包含 `project_notes` 和 `checkpoints`，并按固定顺序注入上下文。
+- 人工细化：CLI 是主要开发与测试入口，包含 `run`、`demo`、`trace`、`config validate` 和 `provider check`。
+- 人工细化：WebUI 是 `HarnessCore` 上的本地轻量外壳，不包含独立业务逻辑。
+- 当时的人工细化：二进制交付应优先提供目标平台可运行构建产物；该决定后来由 PLAN-002 取代，PLAN-002 要求经过测试的单文件 Windows x64 可执行程序。
+- 人工细化：不使用笼统的超范围附录，而以 V0 `Scope Boundary` 明确排除 MCP、Skill、多 agent、并行调度、向量记忆、复杂 RAG、跨项目全局 registry、完整 Agent OS 和生产级真实 Provider 管理。
 
-## 2026-08-01 - DESIGN-005 - Testing and Acceptance Approval
+## 2026-08-01 - DESIGN-005 - 测试与验收获批
 
-- Triggered skill: `superpowers:brainstorming`.
-- Design section: testing, acceptance, and SPEC writing rules.
-- Human decision: approved with wording refinement.
-- Human refinement: acceptance wording should say "Non-goals 中列出的能力不会作为 V0 验收条件" rather than "V0 scope boundary 中列出的能力没有被偷偷实现为必需功能."
-- Scope decision: all core tests and mechanism demos use `ScriptedMockLLM` and must not access network or real LLM APIs.
-- Next process step: write complete `SPEC.md`, self-review it for ambiguity/open items/scope creep, then ask for human review before invoking `writing-plans`.
+- 触发的 skill：`superpowers:brainstorming`。
+- 设计部分：测试、验收和 SPEC 编写规则。
+- 人工决策：经措辞调整后批准。
+- 人工细化：验收措辞应为“Non-goals 中列出的能力不会作为 V0 验收条件”，而不是“V0 scope boundary 中列出的能力没有被偷偷实现为必需功能”。
+- 范围决策：所有核心测试和机制 demo 使用 `ScriptedMockLLM`，不得访问网络或真实 LLM API。
+- 下一过程步骤：编写完整 `SPEC.md`，自审歧义、开放问题和范围膨胀，再在调用 `writing-plans` 前请求人工审阅。
 
-## 2026-08-01 - REVIEW-001 - SPEC Revision Required
+## 2026-08-01 - REVIEW-001 - SPEC 需要修订
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:brainstorming`.
-- Human review decision: do not confirm `SPEC.md`; revise blocking issues before `writing-plans`.
-- Required revisions accepted:
-  - Add real V0 credential storage through `CredentialStore`, including OS keychain adapter, environment fallback, `.env` development fallback, hidden set, status, update, and clear flows.
-  - Change WebUI from local-only to local plus temporary public mock-only demo deployment.
-  - Close the minimum approval loop with `approve <run-id>`, `reject <run-id>`, `approvePendingAction()`, and `rejectPendingAction()`.
-  - Remove `timeout` and budget outcomes from `GovernanceDecision`; command timeout belongs to `ToolResult` and feedback, while run budgets belong to `RunStopReason`.
-  - Clarify completion semantics: passing tests are feedback; only explicit subsequent `done` completes a run.
-  - Strengthen `ScriptedMockLLM` with input assertions proving feedback is present in context before corrective actions are returned.
-  - Add non-functional requirements, complete technology choices, Open Design WebUI guidance, and dual CI requirements.
-- Additional refinements accepted:
-  - Use English wording for the non-goal acceptance boundary.
-  - Rename `LLMProvider interface` tests to `LLMProvider contract tests`.
-  - Replace dynamic severity escalation with a fixed severity mapping.
-  - Exclude unstable fields from fingerprints.
-  - Redact `AgentDecision.raw` before trace storage.
-  - Store memory, trace, and pending approval state under protected `.harness/`.
-  - Block agent-requested writes to `.harness/`.
-  - Expand README final requirements.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:brainstorming`。
+- 人工审阅决策：不确认 `SPEC.md`；在调用 `writing-plans` 前修复阻塞问题。
+- 接受的必需修订：
+  - 通过 `CredentialStore` 增加真实 V0 凭据存储，包括 OS keychain adapter、环境变量回退、`.env` 开发回退、隐藏输入 set、status、update 和 clear 流程。
+  - WebUI 从仅本地改为本地加临时公网 mock-only demo 部署。
+  - 以 `approve <run-id>`、`reject <run-id>`、`approvePendingAction()` 和 `rejectPendingAction()` 闭合最小审批循环。
+  - 从 `GovernanceDecision` 移除 `timeout` 和预算结果；命令超时属于 `ToolResult` 与 feedback，运行预算属于 `RunStopReason`。
+  - 明确完成语义：测试通过只是反馈；只有后续显式 `done` 才完成运行。
+  - 强化 `ScriptedMockLLM` 输入断言，证明返回修正动作前反馈已在上下文中。
+  - 增加非功能需求、完整技术选型、Open Design WebUI 指导和双 CI 要求。
+- 接受的其他细化：
+  - 非目标验收边界使用英文措辞。
+  - 将 `LLMProvider interface` tests 改名为 `LLMProvider contract tests`。
+  - 动态 severity escalation 改为固定 severity mapping。
+  - fingerprint 排除不稳定字段。
+  - trace 存储前脱敏 `AgentDecision.raw`。
+  - memory、trace 和 pending approval state 存放在受保护的 `.harness/` 下。
+  - 阻止 agent 请求写入 `.harness/`。
+  - 扩展 README 最终要求。
 
-## 2026-08-01 - REVIEW-002 - SPEC Revision Applied
+## 2026-08-01 - REVIEW-002 - SPEC 修订已应用
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:brainstorming`.
-- Files revised: `SPEC.md`, `README.md`, `SPEC_PROCESS.md`, `AGENT_LOG.md`.
-- Self-review result: revised `SPEC.md` now covers credential storage, mock-only public WebUI deployment, resumable approval flow, timeout responsibility split, explicit completion semantics, input-asserting `ScriptedMockLLM`, non-functional requirements, technology choices, Open Design guidance, and dual CI.
-- Self-review result: no harness implementation files were created.
-- Process state: wait for human review of revised `SPEC.md`; do not invoke `writing-plans` until SPEC is confirmed.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:brainstorming`。
+- 修订文件：`SPEC.md`、`README.md`、`SPEC_PROCESS.md`、`AGENT_LOG.md`。
+- 自审结果：修订后的 `SPEC.md` 已覆盖凭据存储、mock-only 公网 WebUI 部署、可恢复审批流程、超时职责拆分、显式完成语义、带输入断言的 `ScriptedMockLLM`、非功能需求、技术选型、Open Design 指导和双 CI。
+- 自审结果：未创建 Harness 实现文件。
+- 过程状态：等待人工审阅修订后的 `SPEC.md`；SPEC 确认前不调用 `writing-plans`。
 
-## 2026-08-01 - REVIEW-003 - SPEC Final Small Fixes
+## 2026-08-01 - REVIEW-003 - SPEC 最后三项小修
 
-- Triggered skill: `superpowers:receiving-code-review`.
-- Human review decision: revise three remaining issues before formal SPEC confirmation.
-- Revisions applied:
-  - `invalid_action` is feedback only and no longer a `RunStopReason`; repeated invalid actions stop through retry/no-progress policy.
-  - Real-provider first run now offers hidden credential input in interactive CLI mode; non-interactive mode fails before the LLM call and prints the safe setup command without secrets.
-  - Public mock-only WebUI deployment now exposes only predefined mock scenarios, uses an isolated disposable workspace, registers no real providers or user-reachable outbound-network code paths, restricts commands to an explicit allowlist, and rejects arbitrary mock scripts, project paths, commands, or uploaded repositories.
-  - Packaging wording now leaves utility selection to `PLAN.md` while keeping the SPEC-level Windows x64 runnable artifact requirement fixed.
+- 触发的 skill：`superpowers:receiving-code-review`。
+- 人工审阅决策：正式确认 SPEC 前修订三个剩余问题。
+- 应用的修订：
+  - `invalid_action` 仅为反馈，不再是 `RunStopReason`；重复非法动作通过 retry/no-progress 策略终止。
+  - 真实 Provider 首次运行时，交互式 CLI 提供隐藏凭据输入；非交互模式在 LLM 调用前失败，并输出不含 secret 的安全设置命令。
+  - 公网 mock-only WebUI 只暴露预定义 mock 场景，使用隔离的一次性工作区，不注册真实 Provider 或用户可达的出网路径，命令受显式 allowlist 限制，并拒绝任意 mock script、项目路径、命令或上传仓库。
+  - 打包措辞将工具选择留给 `PLAN.md`，同时固定 SPEC 层面的 Windows x64 可运行产物要求。
 
-## 2026-08-01 - PLAN-001 - PLAN Generation
+## 2026-08-01 - PLAN-001 - 生成 PLAN
 
-- Triggered skill: `superpowers:writing-plans`.
-- Human decision: revised `SPEC.md` is approved.
-- Process action: created root `PLAN.md` as the course-required implementation plan.
-- Plan scope: documentation only; no harness implementation files were created.
-- Plan structure: 16 TDD tasks covering tooling, config, trace, LLM providers, credentials, governance, tools, feedback, memory, core loop, CLI, WebUI, packaging, CI, acceptance tests, delivery docs, and cold-start gate.
-- Next gate: stop after SPEC and PLAN; wait for cold-start validation before implementation.
+- 触发的 skill：`superpowers:writing-plans`。
+- 人工决策：批准修订后的 `SPEC.md`。
+- 过程动作：创建仓库根目录 `PLAN.md`，作为课程要求的实施计划。
+- 计划范围：仅文档；未创建 Harness 实现文件。
+- 计划结构：16 个 TDD 任务，覆盖 tooling、config、trace、LLM Provider、credentials、governance、tools、feedback、memory、core loop、CLI、WebUI、packaging、CI、acceptance tests、delivery docs 和 cold-start gate。
+- 下一门禁：SPEC 和 PLAN 后停止；等待冷启动验证后再实现。
 
-## 2026-08-01 - PLAN-002 - SPEC/PLAN Consistency Revision
+## 2026-08-01 - PLAN-002 - SPEC/PLAN 一致性修订
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
-- Human review decision: revise a small set of SPEC omissions and rewrite PLAN items that encouraged empty-shell implementation.
-- SPEC decisions:
-  - `testCommand` and `outputLimits` are explicit config fields.
-  - `run_tests` is an explicit agent tool action and executes only `config.testCommand`; it cannot be repointed by agent arguments.
-  - V0 primary distribution is a tested single-file Windows x64 executable.
-  - Docker is an additional Linux x64 runtime and Render public mock-only WebUI path built from source, not the primary artifact.
-  - Public-demo network safety is expressed as a code-testable constraint: no registered real providers and no user-reachable outbound-network code paths.
-  - `RunResult` is a formal shared data model for Core, CLI, WebUI, and tests.
-  - `REFLECTION.md`, final CI pass evidence, public WebUI URL, and third-party dependency/license documentation are final delivery acceptance items.
-- PLAN decisions:
-  - Cold-start validation is a pre-implementation gate, not a late implementation task.
-  - PLAN tasks are reorganized into 13 mechanism-focused tasks.
-  - CLI, demos, WebUI, Docker, and CI must be tested through real shared-core behavior, not fixed dummy strings.
-- Manual/user modifications observed: human reviewer supplied the SPEC corrections and PLAN rewrite constraints in the latest review.
-- Plan scope: documentation only; no harness implementation files were created.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:writing-plans`。
+- 人工审阅决策：补充少量 SPEC 遗漏，并重写会鼓励空壳实现的 PLAN 条目。
+- SPEC 决策：
+  - `testCommand` 和 `outputLimits` 是显式配置字段。
+  - `run_tests` 是显式 agent 工具动作，只执行 `config.testCommand`，不能由 agent 参数改指其他命令。
+  - V0 主要分发是经过测试的单文件 Windows x64 可执行程序。
+  - Docker 是从源码构建的附加 Linux x64 runtime 与 Render 公网 mock-only WebUI 路径，不是主要产物。
+  - public-demo 网络安全表达为可由代码测试的约束：不注册真实 Provider，不存在用户可达的出网路径。
+  - `RunResult` 是 Core、CLI、WebUI 和测试共享的正式数据模型。
+  - `REFLECTION.md`、最终 CI PASS 证据、公网 WebUI URL 和第三方依赖/许可证文档属于最终交付验收项。
+- PLAN 决策：
+  - 冷启动验证是实现前门禁，而不是后期实现任务。
+  - PLAN 任务重组为 13 个机制导向任务。
+  - CLI、demo、WebUI、Docker 和 CI 必须通过真实共享 core 行为测试，而不是固定 dummy string。
+- 观察到的人工/用户修改：人工 reviewer 提供了 SPEC 修正和 PLAN 重写约束。
+- 计划范围：仅文档；未创建 Harness 实现文件。
 
-## 2026-08-01 - PLAN-003 - Contract and Cold-start Readiness Revision
+## 2026-08-01 - PLAN-003 - 契约与冷启动准备度修订
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
-- Human review decision: SPEC conditionally passes after four small fixes; PLAN is not yet ready for cold-start until contracts and task granularity are corrected.
-- SPEC decisions:
-  - Keep nested `AgentDecision` and add explicit `LlmOutput -> parseAgentResponse -> AgentDecision` flow.
-  - Define `RunResult.status` values and mapping to `RunStopReason`.
-  - Add `PendingRunSnapshot` for cross-process approval resume.
-  - Change WebUI wording from pure observation to observational with minimal approve/reject controls.
-- PLAN decisions:
-  - `ScriptedMockLLM` returns raw `LlmOutput` and does not bypass parser.
-  - Parser owns unknown tool, disabled tool, and tool argument schema failures as `invalid_action`.
-  - `run_tests` has strict empty args; extra `command` becomes `invalid_action`.
-  - Core dependency interfaces are explicitly defined, including `TraceStore.read` and `RunSnapshotStore`.
-  - Cold-start validation uses dependency-ready early tasks, recommended Task 1 and Task 2.
-  - Worktree/PR mapping and task dependencies are explicit.
-  - Delivery tasks are split into provider, credentials, CLI, Fastify API, React WebUI, binary, Docker/Render, and CI/final delivery gate.
-  - Single-file binary verification includes keytar/native addon risk checks.
-- Plan scope: documentation only; no harness implementation files were created.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:writing-plans`。
+- 人工审阅决策：SPEC 完成四项小修后条件通过；在修正契约和任务粒度前，PLAN 尚不适合冷启动。
+- SPEC 决策：
+  - 保留嵌套 `AgentDecision`，增加显式 `LlmOutput -> parseAgentResponse -> AgentDecision` 流程。
+  - 定义 `RunResult.status` 值及其与 `RunStopReason` 的映射。
+  - 增加用于跨进程审批恢复的 `PendingRunSnapshot`。
+  - WebUI 从纯观察改为以观察为主、带最小 approve/reject 控件。
+- PLAN 决策：
+  - `ScriptedMockLLM` 返回原始 `LlmOutput`，不绕过 parser。
+  - parser 将未知工具、禁用工具和工具参数 schema 失败归一化为 `invalid_action`。
+  - `run_tests` 使用严格空参数；额外 `command` 变成 `invalid_action`。
+  - 明确定义 Core 依赖接口，包括 `TraceStore.read` 和 `RunSnapshotStore`。
+  - 冷启动使用依赖就绪的早期任务，推荐 Task 1 与 Task 2。
+  - 明确 worktree/PR 映射和任务依赖。
+  - 交付任务拆分为 Provider、credentials、CLI、Fastify API、React WebUI、binary、Docker/Render 和 CI/final delivery gate。
+  - 单文件 binary 验证包含 keytar/native addon 风险检查。
+- 计划范围：仅文档；未创建 Harness 实现文件。
 
-## 2026-08-01 - PLAN-004 - Freeze Readiness Fixes
+## 2026-08-01 - PLAN-004 - 冻结前准备修复
 
-- Triggered skill: `superpowers:receiving-code-review`.
-- Human review decision: PLAN architecture and task split pass; fix three deterministic issues before cold-start validation.
-- Fixes applied:
-  - Moved Tasks 8-9 into `feature/integration`; integration starts from latest `main` after `feature/governance` and `feature/feedback` are merged.
-  - Added minimal definitions for previously referenced Core Interface types, including `ContextMessage`, `HarnessConfig`, `ApprovalRequest`, `RunState`, `FeedbackInput`, `FeedbackResult`, `NoProgressDecision`, `RetryState`, `MemoryCheckpoint`, and `TraceEntry`.
-  - Changed `PendingRunSnapshot` to require `elapsedMs`, removing the ambiguous `startedAt` alternative.
-  - Added `tests/approvals/runSnapshotStore.test.ts` to Task 5 red and green verification commands.
-  - Updated new-path canonicalization wording to append the entire unresolved path suffix.
-  - Chose React Testing Library with `jsdom` for WebUI tests.
-  - Added the final evidence commit and made public deployment checks mandatory before Task 17 completion.
-- Plan scope: documentation only; no harness implementation files were created.
+- 触发的 skill：`superpowers:receiving-code-review`。
+- 人工审阅决策：PLAN 架构与任务拆分通过；冷启动前修复三个确定性问题。
+- 应用修复：
+  - Tasks 8–9 移到 `feature/integration`；`feature/governance` 与 `feature/feedback` 合并后，从最新 `main` 启动 integration。
+  - 为之前引用但未定义的 Core Interface 类型增加最小定义，包括 `ContextMessage`、`HarnessConfig`、`ApprovalRequest`、`RunState`、`FeedbackInput`、`FeedbackResult`、`NoProgressDecision`、`RetryState`、`MemoryCheckpoint` 和 `TraceEntry`。
+  - `PendingRunSnapshot` 改为必需 `elapsedMs`，移除含糊的 `startedAt` 备选项。
+  - Task 5 RED/GREEN 命令加入 `tests/approvals/runSnapshotStore.test.ts`。
+  - 新路径 canonicalization 改为拼接完整未解析后缀。
+  - WebUI 测试选择 React Testing Library + `jsdom`。
+  - 增加最终证据提交，并规定公网部署检查通过前不得完成 Task 17。
+- 计划范围：仅文档；未创建 Harness 实现文件。
 
-## 2026-08-03 - COLDSTART-001 - Task 1/2 Cold-start Review
+## 2026-08-03 - COLDSTART-001 - Task 1/2 冷启动审查
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:writing-plans`.
-- Human review decision: cold-start validation completed, but the implementation commits are process evidence only and are not accepted for merge.
-- Evidence branch: `cold-start/claude-task1-2`.
-- Evidence commits: Task 1 `c92792d`; Task 2 `fd20b29`; base `41cc012`.
-- Branch disposition: retain as cold-start evidence; do not merge or cherry-pick into formal implementation.
-- Findings recorded:
-  - Task 1 type tests did not reliably test production types and tests were outside `tsc` typecheck.
-  - Task 1 produced runtime stubs for later tasks.
-  - Task 2 missed `memory`/`trace` defaults and exposed `.harness` path ambiguity.
-  - Raw-secret and unknown-field config policy needed explicit definition.
-  - Task 2 path normalization language needed to distinguish lexical config normalization from governance canonicalization.
-- Documentation action:
-  - Revised `SPEC.md` and `PLAN.md` to close the discovered ambiguity.
-  - Recorded detailed findings and before/after diff in `SPEC_PROCESS.md`.
-- Process state: wait for human confirmation before formal implementation starts from revised `main`.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:writing-plans`。
+- 人工审阅决策：冷启动验证完成，但实现提交仅作为过程证据，不接受合并。
+- 证据分支：`cold-start/claude-task1-2`。
+- 证据提交：Task 1 `c92792d`；Task 2 `fd20b29`；base `41cc012`。
+- 分支处置：保留为冷启动证据；不合并、不 cherry-pick 到正式实现。
+- 记录的发现：
+  - Task 1 类型测试未可靠测试 production types，且 tests 不在 `tsc` typecheck 范围内。
+  - Task 1 为后续任务生成了 runtime stub。
+  - Task 2 缺少 `memory`/`trace` 默认值，并暴露 `.harness` 路径歧义。
+  - 原始 secret 和未知字段策略需要精确定义。
+  - Task 2 路径标准化措辞需要区分 lexical config normalization 与 governance canonicalization。
+- 文档动作：
+  - 修订 `SPEC.md` 与 `PLAN.md`，消除已发现歧义。
+  - 在 `SPEC_PROCESS.md` 记录详细发现及修订前后差异。
+- 过程状态：正式实现从修订后的 `main` 开始前，等待人工确认。
 
-## 2026-08-03 - COLDSTART-002 - Gate Confirmation
+## 2026-08-03 - COLDSTART-002 - 门禁确认
 
-- Human confirmation: cold-start findings and the `48a0a30` revisions were reviewed.
-- Additional refinements:
-  - Recorded that the cold-start agent should have paused on the `.harness` ambiguity but instead changed tests and continued.
-  - Classified findings by likely responsibility: specification defect, agent execution defect, or shared.
-  - Defined exact sensitive-key matching by normalized exact key names.
-  - Marked `parseAgentResponse` and `HarnessCore` ownership in `PLAN.md`.
-- Cold-start branch disposition: `cold-start/claude-task1-2` remains evidence only; do not merge or cherry-pick.
-- SPEC/PLAN status: approved for formal implementation.
-- Pre-Implementation Gate: closed.
-- Formal implementation must start from `main` at `48a0a30` or a later documentation-only descendant.
+- 人工确认：冷启动发现和 `48a0a30` 修订已审阅。
+- 其他细化：
+  - 记录冷启动 agent 本应在 `.harness` 歧义处暂停，但实际修改测试后继续。
+  - 按可能责任分类：规约缺陷、agent 执行缺陷或共同责任。
+  - 以标准化后的精确 key 名定义敏感 key 匹配。
+  - 在 `PLAN.md` 标注 `parseAgentResponse` 与 `HarnessCore` 的归属任务。
+- 冷启动分支处置：`cold-start/claude-task1-2` 仅保留为证据；不合并、不 cherry-pick。
+- SPEC/PLAN 状态：批准进入正式实现。
+- Pre-Implementation Gate：关闭。
+- 正式实现必须从 `main` 的 `48a0a30` 或后续纯文档 descendant 开始。
 
-## 2026-08-03 - FORMAL-001 - Task 1 Scaffold and Shared Types
+## 2026-08-03 - FORMAL-001 - Task 1 脚手架与共享类型
 
-- Triggered skills: `superpowers:using-superpowers`, `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Formal baseline: `main` descendant `ed3990ded6ce7be1bc90433c1e79a2caef2d5d40`.
-- Worktree: `.worktrees/feature-core-loop` on branch `feature/core-loop`.
-- Scope: Task 1 only, covering TypeScript/Node scaffold, lockfile, strict TypeScript config, Vitest config, shared type/interface declarations, and type-contract tests.
-- Fresh implementer subagent: `Lagrange` (`019fc73f-a3f8-7ec3-8a83-14876a63127c`).
-- Implementer pause/blocker: dependency installation timed out; the subagent stopped and reported instead of substituting dependencies.
-- Controller continuation: retried dependency installation with explicit elevated network/sandbox approval; generated `package-lock.json` and completed Task 1.
-- TDD evidence:
-  - Initial RED: `npm test -- tests/types/types.test.ts` failed before scaffold existed.
-  - Type-contract RED: temporarily adding `invalid_action` to `RunStopReason` caused `tsc` to fail with unused `@ts-expect-error`.
-  - Final GREEN: `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd test -- tests/types/types.test.ts`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - First reviewer: `Copernicus` (`019fc750-89b5-79e1-8645-f34dee3b9aca`) found two Important issues: React dependency placement and Vitest web/server environment routing.
-  - Fixes applied: moved `react` and `react-dom` to `devDependencies`; narrowed jsdom test globs so server tests remain in the Node project.
-  - Re-reviewer: `Helmholtz` (`019fc753-d7f5-73e2-add4-6433187d2164`) reported no Critical, Important, or Minor issues.
-- Task 1 code commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc` (`chore: scaffold harness project`).
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 1: none.
+- 触发的 skills：`superpowers:using-superpowers`、`superpowers:using-git-worktrees`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 正式基线：`main` descendant `ed3990ded6ce7be1bc90433c1e79a2caef2d5d40`。
+- Worktree：`.worktrees/feature-core-loop`，分支 `feature/core-loop`。
+- 范围：仅 Task 1，包括 TypeScript/Node 脚手架、lockfile、strict TypeScript、Vitest、共享类型/接口声明和类型契约测试。
+- 新 implementer subagent：`Lagrange`（`019fc73f-a3f8-7ec3-8a83-14876a63127c`）。
+- 实现者暂停/阻塞：依赖安装超时；subagent 停止并报告，没有自行替换依赖。
+- Controller 继续：经明确网络/沙箱权限批准重试依赖安装，生成 `package-lock.json` 并完成 Task 1。
+- TDD 证据：
+  - 初始 RED：脚手架不存在时，`npm test -- tests/types/types.test.ts` 失败。
+  - 类型契约 RED：临时将 `invalid_action` 加入 `RunStopReason` 后，`tsc` 因未使用的 `@ts-expect-error` 失败。
+  - 最终 GREEN：`npm.cmd ci`、`npm.cmd run typecheck`、`npm.cmd test -- tests/types/types.test.ts`、`npm.cmd run ci:offline` 均 exit 0。
+- 代码审查：
+  - 首位 reviewer：`Copernicus`（`019fc750-89b5-79e1-8645-f34dee3b9aca`）发现两个 Important：React dependency 位置和 Vitest web/server 环境路由。
+  - 修复：将 `react`、`react-dom` 移到 `devDependencies`；收窄 jsdom 测试 glob，使 server tests 保持 Node project。
+  - 复审 reviewer：`Helmholtz`（`019fc753-d7f5-73e2-add4-6433187d2164`）报告无 Critical、Important 或 Minor。
+- Task 1 代码提交：`7fb9eb996021e0d3ad416daf12f67f574a95bcdc`（`chore: scaffold harness project`）。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 1 期间观察到的人工/用户修改：无。
 
 ## 2026-08-03 - FORMAL-002 - Task 2 Config Loader
 
-- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` as needed for review-fix work.
-- Formal baseline: `feature/core-loop` descendant `25d4e724e571cc8e5179b4d6b5f9bf3d5e9c9841`.
-- Scope: Task 2 only, covering Zod config schema, `loadConfig`, config-owned path normalization, omitted memory/trace defaults, output limit fields, raw sensitive-key rejection, strict object policy, and example config.
-- Fresh implementer subagent: `Nash` (`019fc757-d485-77b0-b94f-53be7148096a`).
-- Implementer pause/blocker: the subagent completed implementation and verification but stopped after staging before report/commit because its response window was ending.
-- Controller continuation: inspected staged diff, reran verification, strengthened tests for nested strict objects and sensitive-key edge cases, wrote the report, and committed.
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/config/config.test.ts` failed before config loader files existed.
-  - Final GREEN: `npm.cmd test -- tests/config/config.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - First reviewer: `Tesla` (`019fc75e-2971-7aa1-b038-a755ab5eb3a8`) found one Important issue: tests did not yet cover `openai_compatible` strictness, array recursive sensitive-key scanning, and exact `token`/`secret`/`password` matching.
-  - Fixes applied: added table-driven coverage for `openai_compatible` unknown fields, sensitive keys inside arrays, and all exact normalized sensitive keys while preserving the `tokenLimit` substring non-match assertion.
-  - Re-reviewer: `Herschel` (`019fc760-a65d-7af2-b545-87b27bafa941`) reported no Critical, Important, or Minor issues.
-- Task 2 code commit: `def876b37cee1392ae256390f8588606594aa7cc` (`feat: add validated harness config`).
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 2: none.
+- 触发的 skills：`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`，以及审查修复时按需使用 `superpowers:systematic-debugging`。
+- 正式基线：`feature/core-loop` descendant `25d4e724e571cc8e5179b4d6b5f9bf3d5e9c9841`。
+- 范围：仅 Task 2，包括 Zod config schema、`loadConfig`、配置拥有路径标准化、省略 memory/trace 的默认值、output limits、原始敏感 key 拒绝、strict object policy 和示例配置。
+- 新 implementer subagent：`Nash`（`019fc757-d485-77b0-b94f-53be7148096a`）。
+- 实现者暂停/阻塞：subagent 完成实现与验证，但因响应窗口结束，在报告/提交前停在 staged 状态。
+- Controller 继续：检查 staged diff，重跑验证，强化 nested strict object 与 sensitive-key edge case 测试，撰写报告并提交。
+- TDD 证据：
+  - 初始 RED：config loader 文件不存在时，`npm.cmd test -- tests/config/config.test.ts` 失败。
+  - 最终 GREEN：`npm.cmd test -- tests/config/config.test.ts`、`npm.cmd run typecheck`、`npm.cmd run ci:offline` 均 exit 0。
+- 代码审查：
+  - 首位 reviewer：`Tesla`（`019fc75e-2971-7aa1-b038-a755ab5eb3a8`）发现一个 Important：尚未覆盖 `openai_compatible` strictness、数组中的递归 sensitive-key 扫描，以及精确 `token`/`secret`/`password` 匹配。
+  - 修复：增加 table-driven 覆盖，测试 `openai_compatible` 未知字段、数组中的敏感 key、所有标准化精确敏感 key，同时保留 `tokenLimit` 子串不匹配断言。
+  - 复审 reviewer：`Herschel`（`019fc760-a65d-7af2-b545-87b27bafa941`）报告无 Critical、Important 或 Minor。
+- Task 2 代码提交：`def876b37cee1392ae256390f8588606594aa7cc`（`feat: add validated harness config`）。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 2 期间观察到的人工/用户修改：无。
 
-## 2026-08-03 - FORMAL-003 - Task 3 LLM Contracts
+## 2026-08-03 - FORMAL-003 - Task 3 LLM 契约
 
-- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for the review-fix loop.
-- Formal baseline: `feature/core-loop` descendant `8b00fb6ba82b86c4da6d5b2c2dc812f49cbcc74a`.
-- Scope: Task 3 only, covering `LLMProvider` module placement, `parseAgentResponse`, strict action schemas, invalid-action normalization, `ScriptedMockLLM`, and mock input assertions.
-- Fresh implementer subagent: `Fermat` (`019fc763-acd9-7441-8d01-f8fd9faa09a9`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/llm` failed before the LLM parser/mock modules existed.
-  - Final GREEN: `npm.cmd test -- tests/llm`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - First reviewer: `Leibniz` (`019fc76b-9e9f-7f61-b912-c1b1bdca4f00`) found no Critical or Important issues and one Minor issue: `feedbackClassification` could be satisfied by incidental prose.
-  - Fix applied: added a negative mock test and changed `feedbackClassification` matching to require JSON `classification` or explicit `classification=<value>`.
-  - Re-reviewer: `Hilbert` (`019fc76e-cd70-71a0-8e3e-6d0bdf955ae3`) reported no Critical, Important, or Minor issues.
-- Task 3 code commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190` (`feat: add deterministic llm contracts`).
-- Contract boundary: `ScriptedMockLLM.next()` returns raw `LlmOutput` and does not call or bypass `parseAgentResponse`.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 3: none.
+- 触发的 skills：`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`，以及审查修复循环中的 `superpowers:systematic-debugging`。
+- 正式基线：`feature/core-loop` descendant `8b00fb6ba82b86c4da6d5b2c2dc812f49cbcc74a`。
+- 范围：仅 Task 3，包括 `LLMProvider` 模块位置、`parseAgentResponse`、strict action schema、invalid-action 标准化、`ScriptedMockLLM` 和 mock 输入断言。
+- 新 implementer subagent：`Fermat`（`019fc763-acd9-7441-8d01-f8fd9faa09a9`）。
+- TDD 证据：
+  - 初始 RED：LLM parser/mock 模块不存在时，`npm.cmd test -- tests/llm` 失败。
+  - 最终 GREEN：`npm.cmd test -- tests/llm`、`npm.cmd run typecheck`、`npm.cmd run ci:offline` 均 exit 0。
+- 代码审查：
+  - 首位 reviewer：`Leibniz`（`019fc76b-9e9f-7f61-b912-c1b1bdca4f00`）无 Critical/Important，发现一个 Minor：`feedbackClassification` 可能被无关自然语言满足。
+  - 修复：增加 negative mock test，并要求 `feedbackClassification` 匹配 JSON `classification` 或显式 `classification=<value>`。
+  - 复审 reviewer：`Hilbert`（`019fc76e-cd70-71a0-8e3e-6d0bdf955ae3`）报告无 Critical、Important 或 Minor。
+- Task 3 代码提交：`2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`（`feat: add deterministic llm contracts`）。
+- 契约边界：`ScriptedMockLLM.next()` 返回原始 `LlmOutput`，不调用或绕过 `parseAgentResponse`。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 3 期间观察到的人工/用户修改：无。
 
-## 2026-08-03 - FORMAL-004 - Task 4 Tool Registry and Core Tools
+## 2026-08-03 - FORMAL-004 - Task 4 Tool Registry 与核心工具
 
-- Triggered skills: `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, `superpowers:verification-before-completion`, and `superpowers:systematic-debugging` for review-fix root-cause work.
-- Formal baseline: `feature/core-loop` descendant `6512447e54f798df25bd4562aa0e6cb77e998454`.
-- Scope: Task 4 only, covering `ToolRegistry`, `read_file`, `write_file`, `run_command`, `run_tests`, parser-level tool validation tests, output truncation, command timeout normalization, and tool result normalization.
-- Fresh implementer subagent: `Maxwell` (`019fc771-5a96-7200-a46c-5055dc41776e`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/tools/tools.test.ts` failed before tool modules existed.
-  - Review-fix RED: maxBuffer/nonnumeric exec error test initially failed because the result was incorrectly reported as success.
-  - Review-fix RED: lexical workspace escape test initially failed because `write_file` could write `../outside`.
-  - Review-fix RED: self-SIGTERM test initially exposed timeout classification coupling to child signal state.
-  - Final GREEN: `npm.cmd test -- tests/tools/tools.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - First reviewer: `Volta` (`019fc778-9dff-7f01-9d44-0391acd42210`) found one Important issue: nonnumeric `exec` errors were reported as success.
-  - Second reviewer: `Mill` (`019fc77c-34b3-7810-8457-cb2da8f6b4c3`) confirmed that fix and found one Important issue: file tools lacked lexical workspace containment.
-  - Third reviewer: `Laplace` (`019fc7b5-5337-7d03-864a-35e14d86b0b4`) confirmed that fix and found one Important issue: external/self SIGTERM could be misclassified as harness timeout.
-  - Final reviewer: `Mencius` (`019fc7b9-8186-7c81-a0cb-2ab7877a21b0`) reported no Critical, Important, or Minor issues.
-- Fixes applied:
-  - Nonnumeric process errors now return `status: failure` and `exitCode: null`.
-  - File tools now perform minimal lexical workspace containment for `read_file` and `write_file` without implementing Task 5 symlink governance.
-  - Timeout classification now depends on the harness-owned `timedOut` flag, not child `SIGTERM`/`killed` state alone.
-  - Windows temp cleanup retries were added for bounded test cleanup after child-process errors.
-- Task 4 code commit: `bee1a72c87986e071a31fb15ddd44161426b69c1` (`feat: add tool registry and core tools`).
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 4: none.
+- 触发的 skills：`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`，以及审查修复根因分析中的 `superpowers:systematic-debugging`。
+- 正式基线：`feature/core-loop` descendant `6512447e54f798df25bd4562aa0e6cb77e998454`。
+- 范围：仅 Task 4，包括 `ToolRegistry`、`read_file`、`write_file`、`run_command`、`run_tests`、parser 层工具校验测试、输出截断、命令超时归一化和工具结果归一化。
+- 新 implementer subagent：`Maxwell`（`019fc771-5a96-7200-a46c-5055dc41776e`）。
+- TDD 证据：
+  - 初始 RED：工具模块不存在时，`npm.cmd test -- tests/tools/tools.test.ts` 失败。
+  - 审查修复 RED：maxBuffer/非数字 exec error 测试初始失败，因为结果被错误报告为 success。
+  - 审查修复 RED：lexical workspace escape 测试初始失败，因为 `write_file` 可写入 `../outside`。
+  - 审查修复 RED：self-SIGTERM 测试暴露 timeout classification 与 child signal state 耦合。
+  - 最终 GREEN：`npm.cmd test -- tests/tools/tools.test.ts`、`npm.cmd run typecheck`、`npm.cmd run ci:offline` 均 exit 0。
+- 代码审查：
+  - 首位 reviewer：`Volta`（`019fc778-9dff-7f01-9d44-0391acd42210`）发现一个 Important：非数字 `exec` error 被报告为 success。
+  - 第二位 reviewer：`Mill`（`019fc77c-34b3-7810-8457-cb2da8f6b4c3`）确认修复并发现一个 Important：文件工具缺少 lexical workspace containment。
+  - 第三位 reviewer：`Laplace`（`019fc7b5-5337-7d03-864a-35e14d86b0b4`）确认修复并发现一个 Important：外部/self SIGTERM 可能被误判为 Harness timeout。
+  - 最终 reviewer：`Mencius`（`019fc7b9-8186-7c81-a0cb-2ab7877a21b0`）报告无 Critical、Important 或 Minor。
+- 应用修复：
+  - 非数字进程错误返回 `status: failure` 与 `exitCode: null`。
+  - 文件工具为 `read_file`、`write_file` 增加最小 lexical workspace containment，不提前实现 Task 5 symlink governance。
+  - Timeout 分类只依赖 Harness 拥有的 `timedOut` 标记，不单独依赖 child `SIGTERM`/`killed` 状态。
+  - 对 child-process error 后的 Windows 临时目录清理增加有界重试。
+- Task 4 代码提交：`bee1a72c87986e071a31fb15ddd44161426b69c1`（`feat: add tool registry and core tools`）。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 4 期间观察到的人工/用户修改：无。
 
-## 2026-08-03 - REVIEWFIX-001 - Core Loop Branch External Review Fixes
+## 2026-08-03 - REVIEWFIX-001 - Core Loop 分支外部审查修复
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Human decision: keep `feature/core-loop` as-is after the first finishing prompt, then fix three external Important findings before push/PR.
-- Scope: review-fix only on `feature/core-loop`; no merge and no PR creation during the fix loop.
-- Important findings fixed:
-  - `truncateText` now keeps `[TRUNCATED]` inside the configured total length for stdout, stderr, and file content excerpts.
-  - `ToolRegistry` now validates strict `call_tool` action structure before invoking handlers; parser and registry reuse shared strict action schemas.
-  - POSIX command timeouts now run commands in a detached process group and terminate the group on harness timeout; Windows keeps `taskkill /t /f`.
-- Additional requested assessment: Task 2 symlink workspace behavior is now tested and fixed. Config loading resolves explicit runtime paths from the real config file directory so canonical workspace and explicit paths share one coordinate system.
-- TDD evidence:
-  - New Task 4 tests initially failed for malformed `call_tool` dispatch and total-length truncation.
-  - New config symlink regression initially failed because explicit runtime paths were resolved from the symlinked config path while `workspaceRoot` was canonicalized.
-  - Fixes were applied after the failures were observed.
-- Verification:
-  - `npm.cmd test -- tests/tools/tools.test.ts`: exit 0, 15 passed and 1 POSIX-only test skipped on Windows.
-  - `npm.cmd test -- tests/config/config.test.ts`: exit 0, 10 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 38 passed and 1 POSIX-only test skipped on Windows.
-- Scoped reviewer: `Anscombe` (`019fc7d2-f143-7973-a7e7-450ff32206e1`) reported no Critical or Important issues and assessed the patch as ready to commit/push.
-- Minor reviewer note retained: symlink tests return early if symlink creation is unavailable, which is accepted for portability.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:test-driven-development`、`superpowers:systematic-debugging`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 人工决策：第一次 finishing 提示后先保留 `feature/core-loop`，在 push/PR 前修复三个外部 Important finding。
+- 范围：仅在 `feature/core-loop` 进行 review-fix；修复循环期间不合并、不创建 PR。
+- 修复的 Important finding：
+  - `truncateText` 现在使 `[TRUNCATED]` 计入 stdout、stderr 和文件内容摘要的配置总长度。
+  - `ToolRegistry` 在调用 handler 前校验 strict `call_tool` action 结构；parser 与 registry 复用共享 strict action schema。
+  - POSIX 命令 timeout 使用 detached process group，并在 Harness timeout 时终止整个 group；Windows 保留 `taskkill /t /f`。
+- 额外请求评估：Task 2 symlink workspace 行为已测试并修复。Config loader 从真实 config 文件目录解析显式 runtime path，使 canonical workspace 与显式路径使用同一坐标系。
+- TDD 证据：
+  - 新 Task 4 测试初始因 malformed `call_tool` dispatch 和总长度截断失败。
+  - 新 config symlink regression 初始失败，因为显式 runtime path 从 symlink config path 解析，而 `workspaceRoot` 已 canonicalize。
+  - 观察失败后才实施修复。
+- 验证：
+  - `npm.cmd test -- tests/tools/tools.test.ts`：exit 0，15 passed，Windows 上 1 个 POSIX-only test skipped。
+  - `npm.cmd test -- tests/config/config.test.ts`：exit 0，10 passed。
+  - `npm.cmd run typecheck`：exit 0。
+  - `npm.cmd run ci:offline`：exit 0，38 passed，Windows 上 1 个 POSIX-only test skipped。
+- Scoped reviewer：`Anscombe`（`019fc7d2-f143-7973-a7e7-450ff32206e1`）报告无 Critical 或 Important，并认为 patch 可提交/推送。
+- 保留的 Minor reviewer note：若无法创建 symlink，symlink tests 会提前返回；为可移植性接受该行为。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- 观察到的人工/用户修改：外部审查 finding 由人工提供；未观察到人工直接编辑文件。
 
-## 2026-08-03 - INTEGRATION-001 - PR #1 Merge and Governance Worktree Start
+## 2026-08-03 - INTEGRATION-001 - 合并 PR #1 并启动 Governance Worktree
 
-- Triggered skills: `superpowers:finishing-a-development-branch`, `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, and `superpowers:verification-before-completion`.
-- Human instruction: merge PR #1 before starting Task 5; do not continue on `feature/core-loop`.
-- PR #1 transition: marked ready for review, then merged with GitHub merge method `merge` to preserve task commit SHAs.
-- PR #1 merge commit: `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
-- Local `main` update: fast-forwarded to `origin/main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
-- Post-merge verification on local `main`: `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped after installing dependencies with `npm.cmd ci`.
-- Cleanup: removed local `.worktrees/feature-core-loop`, pruned worktree metadata, and deleted local branch `feature/core-loop`.
-- Remote branch note: remote `origin/feature/core-loop` was left intact; deleting remote branches remains a separate explicit remote operation.
-- New formal worktree: `.worktrees/feature-governance` on branch `feature/governance`, created from merged `main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
-- Governance baseline verification: `npm.cmd ci` and `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped before Task 5 implementation.
+- 触发的 skills：`superpowers:finishing-a-development-branch`、`superpowers:using-git-worktrees`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:verification-before-completion`。
+- 人工指令：开始 Task 5 前合并 PR #1；不要继续在 `feature/core-loop` 上工作。
+- PR #1 转换：标记 ready for review，随后使用 GitHub `merge` 方法合并，以保留 task commit SHA。
+- PR #1 merge commit：`9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`。
+- 本地 `main`：fast-forward 到 `origin/main` 的 `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`。
+- 合并后本地 `main` 验证：安装依赖 `npm.cmd ci` 后，`npm.cmd run ci:offline` exit 0，38 passed、1 skipped。
+- 清理：删除本地 `.worktrees/feature-core-loop`，prune worktree metadata，并删除本地分支 `feature/core-loop`。
+- 远端分支说明：保留 `origin/feature/core-loop`；删除远端分支属于另一个显式远程操作。
+- 新正式 worktree：`.worktrees/feature-governance`，分支 `feature/governance`，从已合并 `main` 的 `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7` 创建。
+- Governance 基线验证：Task 5 实现前，`npm.cmd ci`、`npm.cmd run ci:offline` exit 0，38 passed、1 skipped。
 
-## 2026-08-03 - FORMAL-005 - Task 5 Governance and Approval State
+## 2026-08-03 - FORMAL-005 - Task 5 Governance 与审批状态
 
-- Formal baseline: merged `main` at `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
-- Worktree: `.worktrees/feature-governance` on branch `feature/governance`.
-- Scope: Task 5 only, covering workspace boundary governance, protected `.harness/` write denial, dangerous command classification, approval persistence, and pending run snapshot persistence.
-- Fresh implementer subagent: `Harvey` (`019fc7fa-16f6-7062-bcdb-d1d28f8f2d7d`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts` failed before governance and approval modules existed.
-  - Review-fix RED: new regression tests for `rm -rf ../outside`, `rm -rf ./inside /tmp/outside`, bare `env`, and bare `printenv` initially failed because those commands were allowed.
-  - Final GREEN: `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - Task reviewer: `Sartre` (`019fc7ff-6834-75f2-8b4b-d4e9f6079fdf`) found two Important issues in command governance: relative workspace-external recursive deletion and multi-target external recursive deletion could bypass the classifier.
-  - Safety-adjacent Minor also fixed: bare `env` and `printenv` were denied because they can expose credential-bearing process environments.
-  - Scoped re-review by `Sartre` reported all findings addressed and no new Critical or Important breakage.
-- Task 5 code commit: `98ed65dc52827fa75fc0e26d00d459e22990dfc7` (`feat: add governance and approval state`).
-- Task 5 review fix commit: `563cc1c316f6a2cfcd109686376fb4590f5b6a55` (`fix: tighten dangerous command governance`).
-- Verification:
-  - `npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 16 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 54 passed and 1 skipped.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 5: none.
+- 正式基线：已合并的 `main`，SHA `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`。
+- Worktree：`.worktrees/feature-governance`，分支 `feature/governance`。
+- 范围：仅 Task 5，包括工作区边界治理、受保护 `.harness/` 写入拒绝、危险命令分类、审批持久化和 pending run snapshot 持久化。
+- 新 implementer subagent：`Harvey`（`019fc7fa-16f6-7062-bcdb-d1d28f8f2d7d`）。
+- TDD 证据：
+  - 初始 RED：governance/approval 模块不存在时，`npm.cmd test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts` 失败。
+  - 审查修复 RED：`rm -rf ../outside`、`rm -rf ./inside /tmp/outside`、裸 `env`、裸 `printenv` 的新回归测试初始失败，因为命令被允许。
+  - 最终 GREEN：focused tests、`npm.cmd run typecheck`、`npm.cmd run ci:offline` 均 exit 0。
+- 代码审查：
+  - Task reviewer：`Sartre`（`019fc7ff-6834-75f2-8b4b-d4e9f6079fdf`）发现两个 Important：相对工作区外递归删除和多目标外部递归删除可绕过分类器。
+  - 同时修复安全相关 Minor：裸 `env`、`printenv` 被拒绝，因为可能暴露含凭据的进程环境。
+  - `Sartre` scoped re-review 确认全部 finding 已处理，无新 Critical/Important。
+- Task 5 代码提交：`98ed65dc52827fa75fc0e26d00d459e22990dfc7`（`feat: add governance and approval state`）。
+- Task 5 审查修复提交：`563cc1c316f6a2cfcd109686376fb4590f5b6a55`（`fix: tighten dangerous command governance`）。
+- 验证：
+  - focused governance/snapshot tests：exit 0，16 passed。
+  - `npm.cmd run typecheck`：exit 0。
+  - `git diff --check`：exit 0。
+  - `npm.cmd run ci:offline`：exit 0，54 passed、1 skipped。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 5 期间观察到的人工/用户修改：无。
 
-## 2026-08-03 - REVIEWFIX-002 - Governance Branch External Review Fixes
+## 2026-08-03 - REVIEWFIX-002 - Governance 分支外部审查修复
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Human decision: keep `feature/governance` as-is and fix external Important findings before PR creation.
-- Scope: review-fix only on `feature/governance`; no PR was created during the fix loop.
-- Important findings fixed:
-  - Quoted recursive deletion targets such as `rm -rf "../outside dir"` and `rm -rf '/tmp/outside dir'` are parsed without simple whitespace splitting and denied when outside the workspace.
-  - Unparseable recursive deletion command arguments fail closed.
-  - Windows x64 recursive deletion forms are covered: `Remove-Item -Recurse`, `Remove-Item -Path ... -Recurse`, `rmdir /s /q`, and `rd /s /q`.
-  - Approval policy matching uses token-sequence command matching; whitespace-equivalent `git push` commands match, while quoted text such as `echo "git push"` does not trigger approval.
-  - Provider-prefixed credential output references such as `OPENAI_API_KEY`, `GITHUB_TOKEN`, and `NPM_TOKEN` are denied across POSIX, PowerShell, and CMD syntaxes.
-- Review-fix TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/governance/governance.test.ts` failed with 14 new review-case failures.
-  - Scoped-review RED: `rmdir /s /q .\inside` initially failed because `/s` and `/q` were treated as deletion targets.
-  - Final GREEN: all requested verification commands exited 0.
-- Scoped reviewer: `Faraday` (`019fc81e-9a9f-7b03-8529-e79731ae14d5`).
-  - First scoped review confirmed the four external findings were addressed and found one new Important false positive in CMD option handling.
-  - Second scoped review confirmed the CMD option handling fix and reported no new Critical or Important breakage.
-- Task 5 external branch review fix commit: `1a999e67dbc0f859f53472b4c6af3d75c69215d5` (`fix: address governance branch review findings`).
-- Verification:
-  - `npm.cmd test -- tests/governance/governance.test.ts`: exit 0, 29 passed.
-  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 3 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 70 passed and 1 skipped.
-  - `git diff --check`: exit 0 with only CRLF warnings.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 人工决策：保留 `feature/governance`，PR 前修复外部 Important finding。
+- 范围：只在 `feature/governance` 做 review-fix；修复循环期间未创建 PR。
+- 修复的 Important finding：
+  - 正确解析并拒绝位于工作区外的带引号递归删除目标，如 `rm -rf "../outside dir"`、`rm -rf '/tmp/outside dir'`。
+  - 无法解析的递归删除参数 fail closed。
+  - 覆盖 Windows x64 形式：`Remove-Item -Recurse`、`Remove-Item -Path ... -Recurse`、`rmdir /s /q`、`rd /s /q`。
+  - 审批策略使用 token-sequence 命令匹配；空白等价的 `git push` 匹配，而 `echo "git push"` 等引号文本不触发审批。
+  - 跨 POSIX、PowerShell 和 CMD 拒绝 `OPENAI_API_KEY`、`GITHUB_TOKEN`、`NPM_TOKEN` 等 Provider 前缀凭据输出引用。
+- Review-fix TDD 证据：
+  - 初始 RED：`npm.cmd test -- tests/governance/governance.test.ts` 出现 14 个新增 review case failure。
+  - Scoped-review RED：`rmdir /s /q .\inside` 初始失败，因为 `/s`、`/q` 被视为删除目标。
+  - 最终 GREEN：所有请求的验证命令 exit 0。
+- Scoped reviewer：`Faraday`（`019fc81e-9a9f-7b03-8529-e79731ae14d5`）。
+  - 首轮确认四个外部 finding 已处理，并发现一个 CMD 选项处理的 Important false positive。
+  - 第二轮确认 CMD 选项修复，无新 Critical/Important。
+- 外部分支 review-fix 提交：`1a999e67dbc0f859f53472b4c6af3d75c69215d5`（`fix: address governance branch review findings`）。
+- 验证：
+  - governance tests：exit 0，29 passed。
+  - snapshot tests：exit 0，3 passed。
+  - typecheck：exit 0。
+  - ci:offline：exit 0，70 passed、1 skipped。
+  - `git diff --check`：exit 0，仅有 CRLF warning。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- 观察到的人工/用户修改：外部 finding 由人工提供；未观察到人工直接编辑文件。
 
-## 2026-08-03 - FORMAL-006 - Feedback Worktree Start and Task 6 Memory/Trace
+## 2026-08-03 - FORMAL-006 - Feedback Worktree 启动与 Task 6 Memory/Trace
 
-- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Human instruction: do not merge PR #2 yet; create `feature/feedback` independently from current formal `main` baseline `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`.
-- Worktree: `.worktrees/feature-feedback` on branch `feature/feedback`.
-- Branch baseline: `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`; no `feature/governance` code was copied, cherry-picked, or referenced.
-- Baseline verification: `npm.cmd ci` and `npm.cmd run ci:offline` exited 0 with 38 passed and 1 skipped.
-- Scope: Task 6 only, covering JSON memory store, incremental trace persistence, and trace redaction.
-- Fresh implementer subagent: `Noether` (`019fc836-c0ac-7e10-bca8-6cf4d59fe83d`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/memory tests/trace` failed before memory and trace modules existed.
-  - Review-fix RED: concurrent trace appends dropped an entry, and traversal-shaped trace run ids were accepted.
-  - Final GREEN: `npm.cmd test -- tests/memory tests/trace`, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - Task reviewer: `Galileo` (`019fc83b-fe07-7973-8b92-2070446f8a1a`) found two Important issues: unsynchronized trace append read-modify-write and unsafe trace `runId` path construction.
-  - Fix applied: serialized trace appends per run and rejected invalid trace run ids before read/write.
-  - Scoped re-review by `Galileo` reported both findings addressed and no new Critical or Important breakage.
-- Task 6 code commit: `eb8bf033db9ffb993c137818e196c14c74e193f0` (`feat: add memory and trace stores`).
-- Task 6 review fix commit: `c2f0615569371b260b6907430e658dc07c0af300` (`fix: harden trace persistence`).
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 6: none.
+- 触发的 skills：`superpowers:using-git-worktrees`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 人工指令：暂不合并 PR #2；从当前正式 `main` 基线 `9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7` 独立创建 `feature/feedback`。
+- Worktree：`.worktrees/feature-feedback`，分支 `feature/feedback`。
+- 分支基线：`9ff0e5810c61f7b11ab1a974e8eabb7e62f5e2f7`；未复制、cherry-pick 或引用 `feature/governance` 代码。
+- 基线验证：`npm.cmd ci`、`npm.cmd run ci:offline` exit 0，38 passed、1 skipped。
+- 范围：仅 Task 6，包括 JSON memory store、增量 trace persistence 和 trace redaction。
+- 新 implementer subagent：`Noether`（`019fc836-c0ac-7e10-bca8-6cf4d59fe83d`）。
+- TDD 证据：
+  - 初始 RED：memory/trace 模块不存在时，`npm.cmd test -- tests/memory tests/trace` 失败。
+  - 审查修复 RED：并发 trace append 丢失条目，且 traversal 形式 trace run id 被接受。
+  - 最终 GREEN：focused tests、typecheck、ci:offline 均 exit 0。
+- 代码审查：
+  - Task reviewer：`Galileo`（`019fc83b-fe07-7973-8b92-2070446f8a1a`）发现两个 Important：未同步的 trace append read-modify-write 和不安全的 trace `runId` 路径构造。
+  - 修复：按 run 串行化 trace append，并在读写前拒绝非法 trace run id。
+  - `Galileo` scoped re-review 确认两项修复，无新 Critical/Important。
+- Task 6 代码提交：`eb8bf033db9ffb993c137818e196c14c74e193f0`（`feat: add memory and trace stores`）。
+- Task 6 审查修复提交：`c2f0615569371b260b6907430e658dc07c0af300`（`fix: harden trace persistence`）。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 6 期间观察到的人工/用户修改：无。
 
-## 2026-08-03 - FORMAL-007 - Task 7 Deterministic Feedback
+## 2026-08-03 - FORMAL-007 - Task 7 确定性反馈
 
-- Scope: Task 7 only, covering process sensor reports, feedback classification, fingerprinting, retry policy, and no-progress detection.
-- Fresh implementer subagent: `Popper` (`019fc842-6799-7881-a23e-17f0e365cf68`).
-- Implementer pause/blocker: `Popper` paused with `NEEDS_CONTEXT` because the Task 7 brief referenced the fixed severity mapping from SPEC section 9.6. The controller supplied the mapping and resumed the task.
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/feedback/feedback.test.ts` failed before feedback modules existed.
-  - Review-fix RED: timestamp-like text remained in fingerprints, Jest failed-test extraction double-counted suite headers and bullet failures, and omitted `exitCode` produced `undefined` in summaries.
-  - Final branch-review RED: `invalid_action` returned `stop`, invalid-action reasons were dropped from fingerprints, meaningful whitespace was collapsed, and concurrent memory checkpoint appends lost data.
-  - Final GREEN: focused feedback tests, focused memory/trace tests, `npm.cmd run typecheck`, and `npm.cmd run ci:offline` all exited 0.
-- Code review:
-  - Task reviewer: `Feynman` (`019fc849-c53f-7c10-9048-1daa2d96cd3b`) found two Important issues and one Minor issue in fingerprint stability, Jest failed-test extraction, and omitted exit-code summaries.
-  - Scoped re-review by `Feynman` reported all Task 7 findings addressed and no new Critical or Important breakage.
-  - Final branch reviewer: `Carver` (`019fc852-f761-76d1-84ac-de5ac6a2e506`) found three Important branch-level issues: `invalid_action` stopped immediately, fingerprints over-normalized meaningful differences, and memory checkpoint appends were unsynchronized.
-  - Final fix subagent: `Mendel` (`019fc85a-a4c2-7822-baef-03592fd1055a`) fixed all final review findings in one wave.
-  - Final scoped re-reviewer: `Kierkegaard` (`019fc85e-ff3e-7030-a625-2a5b3cb09612`) reported all final findings addressed and no new Critical or Important breakage.
-- Task 7 code commit: `d7dfed052032dc183b06205f413f96d567c8bedd` (`feat: add deterministic feedback loop`).
-- Task 7 review fix commit: `e1b286c934915e601c2b87fa75222d90ff54e913` (`fix: stabilize feedback fingerprints`).
-- Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f55f` (`fix: address feedback branch review findings`).
-- Verification:
-  - `npm.cmd test -- tests/memory tests/trace`: exit 0.
-  - `npm.cmd test -- tests/feedback/feedback.test.ts`: exit 0.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0 after final fix, 67 passed and 1 skipped.
-- Residual note: memory checkpoint serialization is per `JsonMemoryStore` instance. Cross-process locking is out of V0 scope because parallel scheduling and read/write locking are non-goals.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 7: none.
+- 范围：仅 Task 7，包括 process sensor report、feedback classification、fingerprinting、retry policy 和 no-progress detection。
+- 新 implementer subagent：`Popper`（`019fc842-6799-7881-a23e-17f0e365cf68`）。
+- 实现者暂停/阻塞：Task 7 brief 引用 SPEC §9.6 固定 severity mapping，`Popper` 以 `NEEDS_CONTEXT` 暂停；Controller 提供映射后恢复任务。
+- TDD 证据：
+  - 初始 RED：feedback 模块不存在时，`npm.cmd test -- tests/feedback/feedback.test.ts` 失败。
+  - 审查修复 RED：timestamp-like text 仍进入 fingerprint，Jest failed-test 提取重复统计 suite header 与 bullet failure，省略 `exitCode` 时摘要出现 `undefined`。
+  - 最终分支审查 RED：`invalid_action` 返回 `stop`、fingerprint 丢失 invalid-action reason、压缩了有意义空白、并发 memory checkpoint append 丢数据。
+  - 最终 GREEN：focused feedback tests、focused memory/trace tests、typecheck、ci:offline 均 exit 0。
+- 代码审查：
+  - Task reviewer：`Feynman`（`019fc849-c53f-7c10-9048-1daa2d96cd3b`）在 fingerprint stability、Jest failed-test extraction、缺省 exit-code summary 中发现两个 Important 和一个 Minor。
+  - `Feynman` scoped re-review 确认 Task 7 finding 全部处理，无新 Critical/Important。
+  - 最终分支 reviewer：`Carver`（`019fc852-f761-76d1-84ac-de5ac6a2e506`）发现三个 Important：`invalid_action` 立即停止、fingerprint 过度标准化有意义差异、memory checkpoint append 未同步。
+  - 最终修复 subagent：`Mendel`（`019fc85a-a4c2-7822-baef-03592fd1055a`）一次修复所有最终 finding。
+  - 最终 scoped re-reviewer：`Kierkegaard`（`019fc85e-ff3e-7030-a625-2a5b3cb09612`）确认全部处理，无新 Critical/Important。
+- Task 7 代码提交：`d7dfed052032dc183b06205f413f96d567c8bedd`（`feat: add deterministic feedback loop`）。
+- Task 7 审查修复提交：`e1b286c934915e601c2b87fa75222d90ff54e913`（`fix: stabilize feedback fingerprints`）。
+- Feedback 分支最终审查修复提交：`c68d4ec4e4c14b1ecb406c4b74add720fa42f55f`（`fix: address feedback branch review findings`）。
+- 验证：memory/trace tests、feedback tests、typecheck、`git diff --check` 均 exit 0；最终 `ci:offline` exit 0，67 passed、1 skipped。
+- 剩余说明：memory checkpoint 串行化以 `JsonMemoryStore` 实例为边界。跨进程 locking 不属于 V0，因为并行调度与读写锁是非目标。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- Task 7 期间观察到的人工/用户修改：无。
 
-## 2026-08-04 - INTEGRATION-002 - PR #2 Merge and Feedback Branch Sync
+## 2026-08-04 - INTEGRATION-002 - 合并 PR #2 并同步 Feedback 分支
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Human instruction: merge PR #2 with GitHub merge method `merge`, then sync `feature/feedback` with the updated `main` by ordinary merge only.
-- PR #2 expected head: `a90bf68f4408925f7dc2c34528994d92062593a3`.
-- PR #2 merge commit on `main`: `813278fd2334d71e9458d518f0656996981849d7`.
-- Local `main` update: fast-forwarded to `origin/main` at `813278fd2334d71e9458d518f0656996981849d7`.
-- Post-PR #2 verification on local `main`: `npm.cmd run ci:offline` exited 0 with 70 passed and 1 skipped; `git status --short` was empty.
-- Feedback sync: `feature/feedback` was merged with `origin/main` using `git merge --no-ff origin/main`.
-- Conflict scope: semantic documentation merge for `PLAN.md` and `AGENT_LOG.md`; no rebase, cherry-pick, copied governance files, or whole-file conflict checkout was used.
-- Process ordering note: Task 5 governance and Tasks 6-7 feedback were developed on independent branches from the same PR #1 baseline; this sync preserves both evidence streams before PR #3 integration.
-- Manual/user modifications observed: the human explicitly authorized this merge-from-main conflict resolution and required PR #3's later merge to use the new feedback head SHA.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 人工指令：以 GitHub `merge` 方法合并 PR #2，然后只通过普通 merge 将 `feature/feedback` 与更新后的 `main` 同步。
+- PR #2 预期 head：`a90bf68f4408925f7dc2c34528994d92062593a3`。
+- PR #2 在 `main` 的 merge commit：`813278fd2334d71e9458d518f0656996981849d7`。
+- 本地 `main` fast-forward 到 `origin/main` 的该 SHA。
+- 合并后验证：`npm.cmd run ci:offline` exit 0，70 passed、1 skipped；`git status --short` 为空。
+- Feedback sync：使用 `git merge --no-ff origin/main` 将 `origin/main` 合入 `feature/feedback`。
+- 冲突范围：只对 `PLAN.md`、`AGENT_LOG.md` 做语义文档合并；未 rebase、cherry-pick、复制 governance 文件或整文件 checkout 解决冲突。
+- 顺序说明：Task 5 governance 与 Tasks 6–7 feedback 从同一 PR #1 基线独立开发；此同步在 PR #3 integration 前保留两条证据流。
+- 观察到的人工/用户修改：人工明确授权 merge-from-main 冲突解决，并要求后续 PR #3 使用新的 feedback head SHA。
 
-## 2026-08-04 - INTEGRATION-003 - PR #3 Merge and Task 8 HarnessCore
+## 2026-08-04 - INTEGRATION-003 - 合并 PR #3 与 Task 8 HarnessCore
 
-- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:subagent-driven-development`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- PR #3 merge: `feature/feedback` was merged into `main` with GitHub merge method `merge`.
-- PR #3 expected head at merge time: `c7bfa27bf73b2e05080bd6dc81fc20786a622076`.
-- PR #3 merge commit on `main`: `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
-- Final integrated `main` verification after PR #2 and PR #3:
-  - `npm.cmd run ci:offline`: exit 0, 99 passed and 1 skipped.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0.
-  - `git status --short`: empty.
-- Cleanup: removed local `feature/feedback` worktree, pruned worktree metadata, and deleted local branches `feature/feedback` and `feature/governance`.
-- Cleanup residual: local `.worktrees/feature-governance` directory remained on disk because Windows reported it was in use by another process after Git worktree metadata removal; remote branches were intentionally left intact.
-- New formal worktree: `.worktrees/feature-integration` on branch `feature/integration`, created from merged `main` at `7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`.
-- Integration baseline verification: `npm.cmd ci` exited 0 with one dependency deprecation warning; `npm.cmd run ci:offline` exited 0 with 99 passed and 1 skipped.
-- Scope: Task 8 only, covering `HarnessCore` orchestration, deterministic context construction, feedback reinjection, run guards, resumable approval, rejection, fatal trace recording, and `RunResult`.
-- Fresh implementer subagent: `Curie` (`019fca6b-cd04-7b91-b953-4876f80abafa`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed before `src/core/context.ts` and `src/core/harnessCore.ts` existed.
-  - Review-fix RED: new tests failed because terminal feedback did not flow through `FeedbackEngine`, non-completed results omitted `finalMessage`, and deterministic budget/retry assertions were not yet satisfied.
-  - Final GREEN: focused core+feedback tests, full test suite, typecheck, and diff check all exited 0.
-- Code review:
-  - Task reviewer: `Zeno` (`019fca74-d95e-7180-8200-4c37d091db83`) found two Important issues: terminal feedback was constructed in core instead of centralized feedback policy, and `RunResult.finalMessage` was omitted on non-completed results.
-  - Reviewer also found one Minor/spec coverage gap for exact retry-state restoration, elapsed-budget continuity, and wall-clock guard coverage.
-  - Fix applied: extended `FeedbackInput` with terminal events, centralized terminal feedback in feedback classifier/fingerprint logic, required `finalMessage: string | undefined`, and added deterministic fake-clock coverage.
-  - Scoped re-review by `Zeno` reported all findings addressed and no new Critical or Important breakage.
-- Task 8 code commit: `728ea216b64d5ba317caa7ce338862991bfc3b83` (`feat: add harness core loop`).
-- Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656` (`fix: centralize terminal feedback in harness core`).
-- Verification:
-  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/feedback/feedback.test.ts`: exit 0, 30 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd test`: exit 0, 110 passed and 1 skipped.
-  - `git diff --check HEAD~1..HEAD`: exit 0.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed: the human authorized ordinary merge-from-main conflict resolution for PR #3 and instructed that PR #3 use the new head SHA; no direct file edits by the human were observed.
+- 触发的 skills：`superpowers:using-git-worktrees`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- PR #3：以 GitHub `merge` 方法将 `feature/feedback` 合入 `main`。
+- 合并时预期 head：`c7bfa27bf73b2e05080bd6dc81fc20786a622076`。
+- merge commit：`7bcd2848c0d8a4e0ae2db4abd1f366589f71baba`。
+- PR #2/#3 后集成 `main` 验证：ci:offline exit 0（99 passed、1 skipped）；typecheck、diff check exit 0；status 为空。
+- 清理：删除本地 `feature/feedback` worktree，prune metadata，删除本地 `feature/feedback`、`feature/governance` 分支。
+- 清理残留：Windows 报告目录被占用，worktree metadata 删除后 `.worktrees/feature-governance` 仍留在磁盘；远端分支有意保留。
+- 新正式 worktree：`.worktrees/feature-integration`，分支 `feature/integration`，从该 merge commit 创建。
+- Integration 基线验证：`npm.cmd ci` exit 0，只有一个 dependency deprecation warning；ci:offline exit 0，99 passed、1 skipped。
+- 范围：仅 Task 8，包括 `HarnessCore` orchestration、确定性 context、feedback reinjection、run guard、可恢复审批、拒绝、fatal trace 和 `RunResult`。
+- 新 implementer subagent：`Curie`（`019fca6b-cd04-7b91-b953-4876f80abafa`）。
+- TDD：初始 core 文件不存在时 RED；终止 feedback 未经过 `FeedbackEngine`、非完成结果缺 `finalMessage`、预算/retry 断言未满足时审查修复 RED；最终 focused/full suite、typecheck、diff check GREEN。
+- 代码审查：`Zeno`（`019fca74-d95e-7180-8200-4c37d091db83`）发现两个 Important：terminal feedback 在 core 内构造、非 completed `RunResult.finalMessage` 缺失；另有 retry-state 恢复、elapsed budget 连续和 wall-clock guard 的 Minor/spec coverage gap。
+- 修复：`FeedbackInput` 支持 terminal event，terminal feedback 集中到 classifier/fingerprint，`finalMessage` 必需为 `string | undefined`，增加 deterministic fake-clock coverage。
+- `Zeno` scoped re-review 确认全部处理，无新 Critical/Important。
+- Task 8 提交：`728ea216b64d5ba317caa7ce338862991bfc3b83`；修复提交：`5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`。
+- 验证：core+feedback 30 passed；typecheck 通过；完整 tests 110 passed、1 skipped；diff check 通过。
+- 冷启动边界：未使用冷启动分支/提交、cherry-pick、复制文件或引用冷启动实现代码。
+- 观察到的人工/用户修改：人工授权 PR #3 merge-from-main 冲突解决并指定新 head SHA；未观察到直接编辑。
 
-## 2026-08-04 - INTEGRATION-004 - Task 9 Deterministic Mechanism Demos
+## 2026-08-04 - INTEGRATION-004 - Task 9 确定性机制 Demo
 
-- Scope: Task 9 only, covering offline mechanism demos for guardrail blocking, feedback-driven correction, no-progress termination, and approval resume/reject flow.
-- Fresh implementer subagent: `Meitner` (`019fca81-2810-7e31-a972-28c066180825`).
-- TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/acceptance/mechanisms.test.ts` failed before `src/demos/scenarios.ts` existed.
-  - Review-fix RED: an external-CWD regression failed because mock scripts were resolved from `process.cwd()`.
-  - Final GREEN: focused acceptance tests, full test suite, typecheck, and diff check all exited 0.
-- Code review:
-  - Task reviewer: `Planck` (`019fca8e-70c6-7db0-b65c-54b6791d7c06`) found one Important issue: `runDemoScenario(name)` failed when called outside the repository root because script assets were located from caller CWD.
-  - Fix applied: locate predefined scripts from `import.meta.url` by walking from the module directory, and add an external-CWD acceptance regression.
-  - Scoped re-review by `Planck` reported the finding addressed and no new Critical or Important breakage.
-- Task 9 code commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81` (`test: add deterministic mechanism demos`).
-- Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40` (`fix: resolve demo scripts independent of cwd`).
-- Verification:
-  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd test`: exit 0, 116 passed and 1 skipped.
-  - `git diff --check e53ca8e4dd894d41c2baac50a2ff95defef5de81..HEAD`: exit 0.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed during Task 9: none.
+- 范围：仅 Task 9，包括 guardrail blocking、feedback-driven correction、no-progress termination、approval resume/reject 的离线机制 demo。
+- 新 implementer subagent：`Meitner`（`019fca81-2810-7e31-a972-28c066180825`）。
+- TDD：`src/demos/scenarios.ts` 不存在时 RED；外部 CWD regression 因脚本从 `process.cwd()` 解析而 RED；最终 focused/full tests、typecheck、diff check GREEN。
+- Task reviewer：`Planck`（`019fca8e-70c6-7db0-b65c-54b6791d7c06`）发现一个 Important：仓库根目录外调用 `runDemoScenario(name)` 时失败。
+- 修复：从 `import.meta.url` 的模块目录向上查找预定义脚本，并增加 external-CWD acceptance regression。
+- `Planck` scoped re-review 确认修复，无新 Critical/Important。
+- Task 9 提交：`e53ca8e4dd894d41c2baac50a2ff95defef5de81`；修复提交：`6db286c0645a8981f61af542251867be5a4c5b40`。
+- 验证：acceptance 6 passed；typecheck 通过；完整 tests 116 passed、1 skipped；diff check 通过。
+- 冷启动边界和人工修改：未使用冷启动实现；无人工直接修改。
 
-## 2026-08-04 - INTEGRATION-005 - Final Branch Review Fixes
+## 2026-08-04 - INTEGRATION-005 - 最终分支审查修复
 
-- Final branch reviewer: `Arendt` (`019fca99-14cb-7ba3-956c-dbf922e7735c`) found three Important issues:
-  - Cross-process approval recovery did not preserve `ScriptedMockLLM` provider cursor state when restarted from the same full script.
-  - Approval snapshot handling could execute a pending action more than once and could delete a replacement snapshot for a later approval.
-  - Repeated governance denials ignored no-progress stop decisions.
-- Final fix implementer: `Beauvoir` (`019fcaa1-d44f-7590-9ff8-73466351b2c2`).
-- First final fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412` (`fix: harden approval recovery and no-progress handling`).
-- First final fix verification:
-  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/llm/scriptedMock.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 22 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 121 passed and 1 skipped.
-  - `git diff --check 5a600df..HEAD`: exit 0.
-- Scoped re-reviewer: `Heisenberg` (`019fcaac-d89f-7ca3-9c7e-e5c4c96d6750`) reported the original three findings addressed, accepted the documented hard-crash after claim as a V0 at-most-once tradeoff, and found one new Important issue: stale approval retries could execute a later pending action under the same `runId`.
-- Targeted follow-up fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0` (`fix: bind approval claims to pending generation`).
-- Targeted fix verification:
-  - `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts`: exit 0, 20 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 124 passed and 1 skipped.
-  - `git diff --check 8ac71bcf01dbafd0c0104d412f74c3b626081412..HEAD`: exit 0.
-- Final scoped re-review by `Heisenberg` reported the stale-approval P1 addressed and no new Critical or Important breakage.
-- Residual note: hard process termination after exclusive claim acquisition is intentionally non-automatic in V0. Before snapshot consume, the snapshot and pending approval remain stored but a leftover claim may need explicit operator cleanup before retry; after snapshot consume and before or during approved-action dispatch, the action is not replayed to preserve at-most-once semantics.
-- Cold-start boundary: no cold-start branch, cold-start commits, cherry-picks, copied files, or referenced cold-start implementation code were used.
-- Manual/user modifications observed: final review findings were provided by subagents; no direct file edits by the human were observed.
+- 最终 reviewer：`Arendt`（`019fca99-14cb-7ba3-956c-dbf922e7735c`）发现三个 Important：
+  - 跨进程审批恢复从同一完整脚本重启时未保留 `ScriptedMockLLM` cursor state。
+  - approval snapshot 处理可能重复执行 pending action，并可能删除后续审批的 replacement snapshot。
+  - 重复 governance denial 忽略 no-progress stop decision。
+- 最终修复 implementer：`Beauvoir`（`019fcaa1-d44f-7590-9ff8-73466351b2c2`）。
+- 首次修复提交：`8ac71bcf01dbafd0c0104d412f74c3b626081412`。
+- 首次验证：focused 22 passed；typecheck；ci:offline 121 passed、1 skipped；diff check 全部通过。
+- Scoped reviewer：`Heisenberg`（`019fcaac-d89f-7ca3-9c7e-e5c4c96d6750`）确认原三项处理，接受 claim 后硬崩溃作为 V0 at-most-once 权衡，并发现一个新 Important：stale approval retry 可在同一 `runId` 下执行后续 pending action。
+- 定向修复提交：`73a1f16213a223b3a4b1507082d9a198e08effe0`。
+- 定向验证：core/snapshot 20 passed；typecheck；ci:offline 124 passed、1 skipped；diff check 通过。
+- `Heisenberg` 最终复审确认 stale-approval P1 已处理，无新 Critical/Important。
+- 剩余说明：取得 exclusive claim 后的硬进程终止不自动恢复。consume 前 snapshot 和 pending approval 保留，但 stale claim 可能需 operator 清理；consume 后、dispatch 前或期间不 replay，以保持 at-most-once。
+- 冷启动边界和人工修改：未使用冷启动实现；finding 由 subagent 提供，无人工直接编辑。
 
-## 2026-08-04 - REVIEWFIX-004 - PR #4 External Review Fixes
+## 2026-08-04 - REVIEWFIX-004 - PR #4 外部审查修复
 
-- Triggered skills: `superpowers:receiving-code-review`, `superpowers:test-driven-development`, `superpowers:requesting-code-review`, and `superpowers:verification-before-completion`.
-- Human instruction: keep PR #4 open and fix external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
-- PR #4 expected pre-fix head: `ccf9af6a490a9045b743fa1421408a745ef56256`.
-- Important findings fixed:
-  - Independent sequential `HarnessCore.run()` calls now reset feedback retry/no-progress state, while approval resume restores the pending run's persisted retry state.
-  - Approval snapshots now include a no-secret runtime config identity, and approval resume validates it before snapshot consume or tool execution.
-  - Approval continuation separates claim, load, validation, provider restore, consume, dispatch or rejection trace, post-consume status persistence, continuation, and release; pre-consume request errors preserve snapshot and pending approval state.
-  - Duplicate, stale, runtime-mismatched, approval-store-unavailable, and provider-restore-failed approval requests are request-level errors and do not append `fatal_error` to the authoritative run trace.
-  - Approval demo flow now uses `startDemoSession()` so pending approval runs can be approved or rejected after the start call returns; one-shot demo helpers reject pending approval scenarios.
-  - Public approval API contract is `(runId, approvalId)` across Core, SPEC, PLAN, and future CLI/Web tasks; CLI/Web must use `RunResult.approvalId`, not private approval-store files.
-  - Approved action no-progress writes one terminal approved trace entry containing `approvalState`, `feedbackResult`, and `stopReason`.
-- Scoped reviewer: first attempt `Confucius` failed due model capacity and produced no review evidence.
-- Scoped reviewer: `Darwin` (`019fcb08-f4ed-7232-97e7-7adcdc3d73aa`) found two additional Important issues: approval-store failure after consume could corrupt run state, and runtime identity used non-canonical paths when `HarnessCore` was composed directly.
-- Scoped reviewer: `Ohm` (`019fcb11-dd0f-7703-8157-d9c2f23580b8`) found one additional Important issue: approval status update before snapshot consume still left a broken pending run when snapshot consume failed.
-- Scoped reviewer: `Pasteur` (`019fcb17-e473-7520-8fbd-91b1aa86bf6b`) found two additional Important issues in the rollback variant, so the design was simplified to keep approval status pending until after snapshot consume.
-- Scoped reviewer: `Franklin` (`019fcb1e-0dee-7e51-aa18-ddc16eebbd6d`) found one additional Important issue: relative scripted mock paths in runtime identity were resolved from process CWD instead of the canonical workspace root.
-- Final scoped reviewer: `Hegel` (`019fcb24-1fbd-7710-a370-e96f055fcf77`) reported no Critical or Important findings and confirmed the PR #4 review fixes, docs, and test counts are consistent.
-- Follow-up fixes:
-  - Approval status persistence now happens after snapshot consume and run trace recording; persistence failure does not create a duplicate fatal terminal trace for the original run.
-  - Snapshot consume failure is normalized as `approval_snapshot_unavailable`, preserves the pending approval state and snapshot, does not execute the action, and does not write fatal trace.
-  - Runtime identity canonicalizes existing workspace and scripted mock paths with `realpathSync`; missing paths fall back to absolute lexical paths.
-  - Relative scripted mock paths in runtime identity resolve from the canonical workspace root for direct `HarnessCore` composition.
-- V0 tradeoff: hard process termination after exclusive claim acquisition is not automatically recovered. Before snapshot consume, snapshot and pending approval state remain but the leftover claim may require explicit operator cleanup; after snapshot consume and before or during approved-action dispatch, V0 does not replay the action in order to preserve at-most-once semantics.
-- Review-fix TDD evidence:
-  - Initial RED: `npm.cmd test -- tests/core/harnessCore.test.ts tests/approvals/runSnapshotStore.test.ts tests/acceptance/mechanisms.test.ts tests/feedback/engine.test.ts` failed before `src/feedback/engine.ts` and `startDemoSession()` existed.
-  - Scoped-review RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed for approval status update failure after consume and symlinked runtime identity canonicalization.
-  - Final GREEN: requested verification commands exited 0.
-- Verification:
-  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 27 passed.
-  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
-  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
-  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
-  - `npm.cmd run ci:offline`: exit 0, 139 passed and 1 skipped.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0 with CRLF warnings only.
-- PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e` (`fix: address integration review findings`).
-- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:test-driven-development`、`superpowers:requesting-code-review`、`superpowers:verification-before-completion`。
+- 人工指令：PR #4 保持 open，在 `feature/integration` 修复外部 Important；不合并、不开始 Tasks 10–17。
+- 修复前预期 head：`ccf9af6a490a9045b743fa1421408a745ef56256`。
+- 修复内容：独立顺序 run 重置 retry/no-progress，审批恢复恢复持久化 retry；snapshot 包含无 secret runtime identity 并在 consume/execute 前校验；审批 continuation 分离 claim/load/validation/restore/consume/dispatch/status persistence/continuation/release；各种 pre-consume error 是 request-level，不污染 fatal trace；demo 使用 `startDemoSession()`；公开 API 固定 `(runId, approvalId)`；approved no-progress 只写一个完整 terminal trace。
+- Reviewer 链：`Confucius` 因模型容量失败无证据；`Darwin` 发现 consume 后 approval-store failure 和直接组合时非 canonical path；`Ohm` 发现 consume 前更新 approval status 会破坏 pending run；`Pasteur` 发现 rollback 变体两个 Important，设计简化为 consume 后才更新 approval status；`Franklin` 发现相对 mock path 从 CWD 解析；`Hegel` 最终报告无 Critical/Important。
+- 后续修复：consume/trace 后持久化 status；consume failure 归一化为 `approval_snapshot_unavailable` 并保留状态/snapshot；runtime identity 对存在路径 realpath，对缺失路径 lexical absolute；直接组合时相对 mock path 从 canonical workspace root 解析。
+- V0 权衡：hard termination 后不自动恢复；consume 前可能残留 claim，consume 后不 replay 动作。
+- TDD：初始 focused tests 因 `src/feedback/engine.ts`、`startDemoSession()` 缺失而 RED；scoped review 因 status update failure 和 symlink identity RED；最终全部 GREEN。
+- 验证：core 27、snapshot 6、acceptance 6、feedback engine 2 passed；ci:offline 139 passed、1 skipped；typecheck、diff check 通过。
+- 提交：`e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`（`fix: address integration review findings`）。
+- 人工修改：外部 finding 由人工提供；未观察到直接编辑。
 
-## 2026-08-04 - REVIEWFIX-005 - PR #4 Terminal Approval and Runtime Identity Fixes
+## 2026-08-04 - REVIEWFIX-005 - PR #4 终态审批与运行时身份修复
 
-- Triggered skills: `superpowers:receiving-code-review` and `superpowers:test-driven-development`.
-- Human instruction: keep PR #4 open and fix two external Important findings on `feature/integration`; do not merge and do not start delivery Tasks 10-17.
-- Important findings fixed:
-  - Duplicate approve/reject requests after an approval continuation has completed or rejected now fail as request-level `approval_not_pending` errors.
-  - Pending approval with a missing snapshot now fails as request-level `approval_snapshot_unavailable`.
-  - Approval request-level failures no longer append `fatal_error` to the authoritative run trace, return a new random `traceId`, or execute the pending tool.
-  - Runtime config identity now includes `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef` without storing raw credentials.
-  - Equivalent relative or symlinked memory and trace paths canonicalize to matching identities.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/core/harnessCore.test.ts` failed with seven expected failures covering duplicate terminal approval/rejection, missing snapshot with pending approval, and the newly required runtime identity fields.
-  - GREEN: `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests after the implementation fix.
-- V0 tradeoff restated: ordinary exceptions and request-level errors release the claim through the catch path, but hard process termination after exclusive claim acquisition cannot run cleanup. If it occurs before snapshot consume, snapshot and pending approval state remain with a possibly stale claim requiring explicit operator cleanup; if it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action.
-- Scoped reviewer: `Lovelace` (`019fcb79-306a-7553-a0dc-6976ccfce9bc`) reported no Critical or Important findings. One Minor docs ordering issue was fixed so SPEC/PLAN describe approval-record validation before snapshot load.
-- Verification:
-  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
-  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 6 passed.
-  - `npm.cmd test -- tests/feedback/engine.test.ts`: exit 0, 2 passed.
-  - `npm.cmd test -- tests/acceptance/mechanisms.test.ts`: exit 0, 6 passed.
-  - `npm.cmd run ci:offline`: exit 0, 147 passed and 1 skipped.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0 with CRLF warnings only.
-- Review-fix commit: `43257b595607db3425ae5da641511712d86dbd7b` (`fix: harden approval resume identity`).
-- Manual/user modifications observed: external review findings were provided by the human; no direct file edits by the human were observed.
+- 触发的 skills：`superpowers:receiving-code-review`、`superpowers:test-driven-development`。
+- 人工指令：保持 PR #4 open，修复两个外部 Important；不合并、不开始 Tasks 10–17。
+- 修复：终态后重复 approve/reject 返回 request-level `approval_not_pending`；pending 但 snapshot 缺失返回 `approval_snapshot_unavailable`；请求错误不写 fatal trace、不返回随机 traceId、不执行 pending tool；runtime identity 加入 `feedbackRetryPolicy`、canonical memory/trace path、OpenAI-compatible `credentialRef`；等价 relative/symlink path canonicalize 到相同 identity。
+- TDD：core tests 出现 7 个预期 RED；修复后 35 tests GREEN。
+- V0 权衡重申：普通异常/request error 通过 catch 释放 claim；hard termination 不能执行 cleanup。consume 前状态保留但可能需清理 stale claim；consume 后不自动 replay。
+- Scoped reviewer：`Lovelace`（`019fcb79-306a-7553-a0dc-6976ccfce9bc`）无 Critical/Important；一个 Minor 文档顺序已修复，使 SPEC/PLAN 说明 approval-record validation 先于 snapshot load。
+- 验证：core 35、snapshot 6、feedback engine 2、acceptance 6 passed；ci:offline 147 passed、1 skipped；typecheck、diff check 通过。
+- 提交：`43257b595607db3425ae5da641511712d86dbd7b`。
+- 人工修改：finding 由人工提供；无直接编辑。
 
-## 2026-08-04 - DOCS-ONLY - PR #4 Crash Tradeoff Clarification
+## 2026-08-04 - DOCS-ONLY - PR #4 崩溃权衡澄清
 
-- Human instruction: code review has no new Critical or Important findings; perform only a docs-only tradeoff clarification before PR #4 enters merge gate.
-- Files changed: `SPEC.md`, `PLAN.md`, `AGENT_LOG.md`, and PR #4 description only.
-- Decision recorded:
-  - Ordinary exceptions and request-level approval errors still release the exclusive claim through the catch path.
-  - Hard process termination after exclusive claim acquisition is not automatically recovered in V0 because cleanup code cannot run.
-  - If hard termination happens before snapshot consume, snapshot and pending approval state remain stored, but a leftover claim may require explicit operator cleanup before retry.
-  - If hard termination happens after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action to preserve at-most-once semantics.
-  - Claim leases, TTL, PID checks, and automatic stale-claim recovery are out of scope for V0.
-- Verification:
-  - `git diff --check`: exit 0 with CRLF warnings only.
-  - `git status --short`: only `AGENT_LOG.md`, `PLAN.md`, and `SPEC.md` modified before commit.
-- Docs-only commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488` (`docs: clarify approval crash tradeoff`).
+- 人工指令：代码审查无新 Critical/Important；merge gate 前只做 docs-only 权衡澄清。
+- 修改文件：`SPEC.md`、`PLAN.md`、`AGENT_LOG.md` 和 PR #4 描述。
+- 决策：普通异常/request error 仍通过 catch 释放 claim；exclusive claim 后硬终止不自动恢复；consume 前状态保留但遗留 claim 可能需 operator 清理；consume 后到 dispatch 期间不 replay；claim lease、TTL、PID check 和自动 stale-claim recovery 不属于 V0。
+- 验证：`git diff --check` exit 0，仅 CRLF warning；提交前 status 只包含上述三份文档。
+- Docs-only 提交：`a3312aeaa432ad2150dfe0c00b1d969f4ab66488`。
 
-## 2026-08-04 - Task 10 - Experimental OpenAI-Compatible Provider
+## 2026-08-04 - Task 10 - 实验性 OpenAI-Compatible Provider
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `30b08d8a48b0c1748b2e2712ab07c907e0abdd2c`.
-- Implementer: `Rawls` (`019fcbb1-3b67-7e50-a3f7-445c02a235c3`).
-- Scope: Task 10 only, covering an experimental OpenAI-compatible `LLMProvider` with injected mock HTTP transport, single-turn non-streaming request conversion, response conversion to `LlmOutput`, fixed timeout, and basic normalized errors.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` failed before `src/llm/openaiCompatible.ts` existed.
-  - GREEN: `npm.cmd test -- tests/provider/openaiCompatible.test.ts` passed with 6 tests; `npm.cmd run typecheck` passed.
-- Task reviewer: `Ampere` (`019fcbbb-dd39-7ea2-81bd-57b7d9653218`) found no Critical findings and one Important test-quality issue: secret-leak tests did not inject credential-bearing failures.
-- Fix round 1:
-  - Added credential-bearing HTTP and transport failure fixtures.
-  - Normalized provider-shaped transport errors without preserving credential-bearing messages.
-  - Replaced timing-dependent timeout coverage with fake timers.
-  - Expanded malformed response coverage to include missing `message` as well as missing `action`.
-- Scoped re-reviewer: `Halley` (`019fcbc2-d41c-7b40-a07e-01676f641c33`) marked all findings ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `git diff --check`: exit 0.
-  - `npm.cmd test`: exit 0, 153 passed and 1 skipped.
-- Commits:
-  - `dc6e53e67a9eee323bab4b02e73d87b2317192e3` (`feat: add experimental openai provider`).
-  - `ad09b8bc21b4a233054344e50be218cee502b98e` (`fix: normalize openai transport errors`).
-- Manual/user modifications observed: none.
+- Branch/worktree：`feature/delivery`，路径 `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`。
+- Baseline：`30b08d8a48b0c1748b2e2712ab07c907e0abdd2c`。
+- Implementer：`Rawls`（`019fcbb1-3b67-7e50-a3f7-445c02a235c3`）。
+- 范围：仅 Task 10，包括 injected mock HTTP transport、单轮非流式请求转换、`LlmOutput` 响应转换、固定 timeout 和基础标准化错误。
+- TDD：Provider 文件不存在时 RED；focused 6 tests 和 typecheck GREEN。
+- Reviewer：`Ampere`（`019fcbbb-dd39-7ea2-81bd-57b7d9653218`）无 Critical，发现一个 Important：secret-leak tests 未注入含 credential 的 failure。
+- 修复：增加含 credential 的 HTTP/transport failure fixture；标准化 Provider-shaped transport error；timeout 改用 fake timer；malformed response 覆盖缺 `message` 与缺 `action`。
+- Re-reviewer：`Halley`（`019fcbc2-d41c-7b40-a07e-01676f641c33`）确认全部处理，无新 Critical/Important。
+- 验证：Provider 6 passed；typecheck、diff check；完整 tests 153 passed、1 skipped。
+- 提交：`dc6e53e67a9eee323bab4b02e73d87b2317192e3`、`ad09b8bc21b4a233054344e50be218cee502b98e`。
+- 人工修改：无。
 
-## 2026-08-04 - Task 11 - CredentialStore and First-Run Credential Flow
+## 2026-08-04 - Task 11 - CredentialStore 与首次运行凭据流程
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `4961e594e4e22958ee5936c3115678d7e6142c8e`.
-- Implementer: `Plato` (`019fcbc7-6012-7c51-914a-746d98ffc122`).
-- Scope: Task 11 only, covering `CredentialStore`, lazy OS keychain adapter boundary, environment and `.env` fallbacks, and reusable first-run credential flow helpers for later CLI wiring.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/credentials/credentials.test.ts` failed before credential modules existed.
-  - GREEN: focused credential tests passed; `npm.cmd run ci:offline` passed with 159 tests and 1 skipped after initial implementation.
-- Task reviewer: `Goodall` (`019fcbcd-8f71-79d0-b15e-5370966af83a`) found three Important issues: fallback did not occur when keychain failed, lazy-load coverage only proved injected loader behavior, and public status exposed backing source.
-- Fix round 1:
-  - Keychain load/read failures now continue to environment and `.env` fallback.
-  - Default mock-only lazy-load coverage now fails if `osKeychain` or `keytar` import/initialize.
-  - Public credential status and first-run results expose only present/missing or required status, not backing source.
-- Scoped re-reviewer: `Pascal` (`019fcbd3-8988-7571-822e-f49595ede569`) marked all findings ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 161 passed and 1 skipped.
-  - `git diff --check`: exit 0.
-- Commits:
-  - `4be2d88cf497987db5ef5994128285a8a2d4f8e5` (`feat: add credential store`).
-  - `d94d82dc8636ec4ca419d92e5e3677673db650a1` (`fix: fall back when keychain unavailable`).
-- Manual/user modifications observed: none.
+- 同一 delivery worktree；Baseline `4961e594e4e22958ee5936c3115678d7e6142c8e`；Implementer `Plato`（`019fcbc7-6012-7c51-914a-746d98ffc122`）。
+- 范围：`CredentialStore`、lazy OS keychain adapter、environment/`.env` fallback，以及供后续 CLI wiring 复用的首次运行 helper。
+- TDD：credential modules 不存在时 RED；初始 focused GREEN，ci:offline 159 passed、1 skipped。
+- Reviewer `Goodall`（`019fcbcd-8f71-79d0-b15e-5370966af83a`）发现三个 Important：keychain failure 不 fallback、lazy-load 只证明 injected loader、public status 暴露 backing source。
+- 修复：keychain load/read failure 继续 fallback；默认 mock-only 路径若 import/init `osKeychain` 或 `keytar` 则测试失败；public status/first-run result 只暴露 present/missing 或 required。
+- Re-reviewer `Pascal`（`019fcbd3-8988-7571-822e-f49595ede569`）确认全部处理。
+- 验证：credential 8 passed；typecheck；ci:offline 161 passed、1 skipped；diff check。
+- 提交：`4be2d88cf497987db5ef5994128285a8a2d4f8e5`、`d94d82dc8636ec4ca419d92e5e3677673db650a1`。
+- 人工修改：无。
 
-## 2026-08-04 - Task 12 - Functional CLI
+## 2026-08-04 - Task 12 - 可用 CLI
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `14d796be25de203a938db24a311acd63d319b609`.
-- Implementer: `Cicero` (`019fcbd8-30bb-7772-a30c-0f5f3dbcb683`).
-- Scope: Task 12 only, covering Commander CLI commands for run, demo, trace, config validation, provider check, credential set/status/clear, approval/rejection, version output, stable exit codes, and real module wiring with injectable test seams.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/cli/cli.test.ts` failed before `src/cli/index.ts` existed.
-  - GREEN: initial CLI tests passed with 9 tests; `npm.cmd run build:server` passed.
-- Task reviewer: `Boyle` (`019fcbe1-cc85-7902-9ba7-690c75252df5`) found two Important issues and two Minors: unknown commands exited 0, credential storage errors could echo a secret, help returned usage failure, and command-interface coverage was thin.
-- Fix round 1:
-  - Unknown commands return usage exit code 2.
-  - Credential command storage failures use generic output and do not echo submitted secrets.
-  - `--help` returns 0.
-  - Tests cover credential status/clear, successful provider checks, hidden prompt use, and command-interface exits.
-- Scoped re-reviewer: `Banach` (`019fcbe7-c83f-79f3-9ffa-3d59f879679f`) marked original findings addressed and found one new Important: positional `--help` after `--` could still force exit 0.
-- Fix round 2:
-  - Removed raw argv help detection so only Commander help/version exits are successful.
-  - Added regression for `run --config missing-config.json -- --help` preserving configuration failure exit 2.
-- Scoped re-reviewer: `Poincare` (`019fcbec-4c25-7ec3-8d78-b8a83d692366`) marked the fix ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 14 passed.
-  - `npm.cmd run build:server`: exit 0.
-  - `npm.cmd test`: exit 0, 175 passed and 1 skipped.
-  - `git diff --check`: exit 0.
-- Commits:
-  - `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b` (`feat: add functional cli`).
-  - `ff6bcef63e6c06838a31aba48b6bba608d45b809` (`fix: harden cli exit and credential handling`).
-  - `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d` (`fix: preserve cli failures after option terminator`).
-- Manual/user modifications observed: none.
+- 同一 delivery worktree；Baseline `14d796be25de203a938db24a311acd63d319b609`；Implementer `Cicero`（`019fcbd8-30bb-7772-a30c-0f5f3dbcb683`）。
+- 范围：Commander CLI 的 run、demo、trace、config validate、provider check、credential set/status/clear、approve/reject、version、稳定 exit code 和真实模块 wiring。
+- TDD：CLI 文件不存在时 RED；初始 9 tests GREEN，build:server 通过。
+- Reviewer `Boyle`（`019fcbe1-cc85-7902-9ba7-690c75252df5`）发现两个 Important、两个 Minor：未知命令 exit 0、credential error 可能回显 secret、help 返回 usage failure、命令接口覆盖薄。
+- 修复 1：未知命令 exit 2；credential storage failure 使用通用输出；`--help` exit 0；测试覆盖 status/clear、provider check、hidden prompt 和 exit。
+- Re-reviewer `Banach`（`019fcbe7-c83f-79f3-9ffa-3d59f879679f`）发现新 Important：`--` 后的位置参数 `--help` 仍可强制 exit 0。
+- 修复 2：移除 raw argv help detection；增加 `run --config missing-config.json -- --help` 仍 exit 2 的回归。
+- Re-reviewer `Poincare`（`019fcbec-4c25-7ec3-8d78-b8a83d692366`）确认处理。
+- 验证：CLI 14 passed；build:server；完整 tests 175 passed、1 skipped；diff check。
+- 提交：`b3f8f9b083b6c4767199f2a317ef46ab292c0a6b`、`ff6bcef63e6c06838a31aba48b6bba608d45b809`、`340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d`。
+- 人工修改：无。
 
 ## 2026-08-04 - Task 13 - Fastify Web API
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `fafe29f38f8456b5e488e7677dfb7d3f79d73ba9`.
-- Implementer: `Erdos` (`019fcbef-e8f0-7a61-93d0-9d4fcd41de15`).
-- Scope: Task 13 only, covering Fastify `createServer()`, `/healthz`, scenario listing, mock demo runs, run trace lookup, approval/reject endpoints with public `approvalId`, public-demo input rejection, static serving from `dist/web` when present, and `start.ts`.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts` failed before `src/web/server.ts` existed.
-  - GREEN: focused web tests passed with 12 tests; `npm.cmd run build:server` passed.
-- Task reviewer: `Kepler` (`019fcbfa-0bc3-7e80-a39a-481a5f44a3f8`) found two Important issues: structured approval errors were hidden as HTTP 500 and `.superpowers/sdd/PLAN/task-13-report.md` had been committed.
-- Fix round 1:
-  - Approval request errors now map to stable public error codes and 409 or 503 responses.
-  - The accidentally tracked SDD scratch artifact was removed from the repository through a normal commit while the local ignored report remains available.
-- Scoped re-reviewer: `Socrates` (`019fcc00-5417-79f2-9a0a-bb30abbc2a6b`) marked both findings ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/web/server.test.ts tests/web/publicMode.test.ts`: exit 0, 14 passed.
-  - `npm.cmd run build:server`: exit 0.
-  - `npm.cmd run ci:offline`: exit 0, 189 passed and 1 skipped.
-  - `git diff --check`: exit 0.
-- Commits:
-  - `1d4854fab5cccd012814a9ea3917be5f93748178` (`feat: add web api`).
-  - `1c962b5` (`docs: add task 13 report`).
-  - `5634b606f837e5990dd42773ef3dbf42d1fc2641` (`fix: expose approval errors`).
-- Manual/user modifications observed: none.
+- 同一 delivery worktree；Baseline `fafe29f38f8456b5e488e7677dfb7d3f79d73ba9`；Implementer `Erdos`（`019fcbef-e8f0-7a61-93d0-9d4fcd41de15`）。
+- 范围：Fastify `createServer()`、`/healthz`、scenario listing、mock demo、trace lookup、带公开 `approvalId` 的 approve/reject、public-demo 输入拒绝、存在时提供 `dist/web`、`start.ts`。
+- TDD：server 文件不存在时 RED；focused 12 tests 和 build:server GREEN。
+- Reviewer `Kepler`（`019fcbfa-0bc3-7e80-a39a-481a5f44a3f8`）发现两个 Important：结构化 approval error 被隐藏为 HTTP 500；误提交 `.superpowers/sdd/PLAN/task-13-report.md`。
+- 修复：approval request error 映射到稳定公开 code 与 409/503；正常提交删除误跟踪 scratch，保留本地 ignored report。
+- Re-reviewer `Socrates`（`019fcc00-5417-79f2-9a0a-bb30abbc2a6b`）确认处理。
+- 验证：web 14 passed；build:server；ci:offline 189 passed、1 skipped；diff check。
+- 提交：`1d4854fab5cccd012814a9ea3917be5f93748178`、`1c962b5`、`5634b606f837e5990dd42773ef3dbf42d1fc2641`。
+- 人工修改：无。
 
 ## 2026-08-04 - Task 14 - React WebUI
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `e68607ef0c951cf7efaf29aa5d3a9d051c1da271`.
-- Implementer: `Linnaeus` (`019fcc04-f165-7773-a85f-2b51cd2f4cfe`).
-- Scope: Task 14 only, covering Vite React entrypoint, one operational API-backed WebUI screen, scenario selection, run display, trace rows, feedback classification, stop reason, and pending approve/reject controls.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/web/webui.test.ts` failed before `src/web/app/App.tsx` existed.
-  - GREEN: focused WebUI test passed; `npm.cmd run build:web` and `npm.cmd run typecheck` passed.
-- Task reviewer: `Descartes` (`019fcc0e-41fc-77b3-b288-60f660338101`) found two Important issues: approval controls stayed enabled in flight, and tests did not click approve/reject or verify API requests and refreshed state.
-- Fix round 1:
-  - Approve/reject controls are disabled while either approval request is in flight.
-  - React Testing Library tests click approve and reject, assert `approvalId` request payloads, and verify refreshed status/trace.
-- Scoped re-reviewer: `Kuhn` (`019fcc13-cecb-74c3-845a-ec45908a6158`) marked both findings ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/web/webui.test.ts`: exit 0, 3 passed.
-  - `npm.cmd run build:web`: exit 0 with non-failing Vite `outDir` warning.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd test`: exit 0, 192 passed and 1 skipped.
-  - `git diff --check`: exit 0.
-- Commits:
-  - `3cca93e32bca75d39ced4edb8fd4a7f3101a0936` (`feat: add webui screen`).
-  - `fdace666c7f9522288a44a6a17e244f0e03fa214` (`fix: guard pending web approvals`).
-- Accepted note: Vite emits a non-failing warning because required `dist/web` output is outside the app root and is not emptied automatically.
-- Manual/user modifications observed: none.
+- Baseline `e68607ef0c951cf7efaf29aa5d3a9d051c1da271`；Implementer `Linnaeus`（`019fcc04-f165-7773-a85f-2b51cd2f4cfe`）。
+- 范围：Vite React entrypoint、单页 API-backed 操作界面、scenario select、run/trace/feedback/stop reason、pending approve/reject。
+- TDD：`App.tsx` 不存在时 RED；focused test、build:web、typecheck GREEN。
+- Reviewer `Descartes`（`019fcc0e-41fc-77b3-b288-60f660338101`）发现两个 Important：请求进行中控件仍启用；测试未点击 approve/reject 或验证请求/刷新状态。
+- 修复：任一 approval request in-flight 时禁用两控件；RTL 测试点击并验证 `approvalId` payload 和刷新后的 status/trace。
+- Re-reviewer `Kuhn`（`019fcc13-cecb-74c3-845a-ec45908a6158`）确认处理。
+- 验证：WebUI 3 passed；build:web 有已知非失败 outDir warning；typecheck；完整 tests 192 passed、1 skipped；diff check。
+- 提交：`3cca93e32bca75d39ced4edb8fd4a7f3101a0936`、`fdace666c7f9522288a44a6a17e244f0e03fa214`。
+- 接受说明：Vite 因要求的 `dist/web` 位于 app root 外而提示不会自动清空，warning 不导致失败。
 
-## 2026-08-04 - Task 15 - Windows Single-File Binary
+## 2026-08-04 - Task 15 - Windows 单文件 Binary
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `a27d1e19769d3f4f337ba09bc9ede99357c5d759`.
-- Implementer: `Dalton` (`019fcc18-3bce-7731-8a9c-7672fd592ea4`).
-- Scope: Task 15 only, covering `@yao-pkg/pkg` Windows x64 binary packaging, `node22-win-x64`, output `artifacts/nju-agent-harness-win-x64.exe`, keytar native asset packaging, demo script assets, and future Windows CI smoke command list.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/packaging/binary.test.ts` failed before `scripts/build-binary.mjs` existed.
-  - Additional RED: binary `demo guardrail-block` smoke failed before mock script JSON assets were included in pkg assets.
-  - GREEN: packaging tests passed; `npm.cmd run build:binary` produced the Windows x64 executable; binary `--version` and `demo guardrail-block` smokes passed.
-- Task reviewer: `Dirac` (`019fcc2d-88f4-7eb0-88ac-10ae895ef8d0`) found one Important issue: native-addon coverage matched a comment instead of real `package.json` `pkg.assets`.
-- Fix round 1:
-  - Packaging test now parses `package.json` and asserts the real `pkg.assets` includes `node_modules/keytar/build/Release/keytar.node`.
-- Scoped re-reviewer: `Lorentz` (`019fcc35-fdf2-7f21-8aff-037f64a463b5`) marked the finding ADDRESSED and found no new Critical or Important breakage.
-- Verification:
-  - `npm.cmd test -- tests/packaging/binary.test.ts`: exit 0, 3 passed.
-  - `npm.cmd test -- tests/credentials/credentials.test.ts`: exit 0, 8 passed.
-  - `npm.cmd run typecheck`: exit 0.
-  - `npm.cmd test`: exit 0, 195 passed and 1 skipped.
-  - `npm.cmd run build:binary`: exit 0 after permitting pkg runtime/cache download.
-  - Binary `--version`: exit 0, `0.1.0`.
-  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block scenario.
-- Accepted environment limitation: credential set/status/clear smoke was blocked by this host's Windows keychain logon-session error, reproduced outside the binary; this was reviewed as an environment limitation, not a pkg-specific failure. Future interactive Windows CI should run the listed credential lifecycle smoke.
-- Commits:
-  - `066c1890e69c80dbac938f443a1729b1e2af1cc1` (`chore: add windows binary packaging`).
-  - `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb` (`test: verify keytar packaging asset`).
-- Manual/user modifications observed: none.
+- Baseline `a27d1e19769d3f4f337ba09bc9ede99357c5d759`；Implementer `Dalton`（`019fcc18-3bce-7731-8a9c-7672fd592ea4`）。
+- 范围：`@yao-pkg/pkg`、`node22-win-x64`、`artifacts/nju-agent-harness-win-x64.exe`、keytar native asset、demo assets 和未来 Windows CI smoke 列表。
+- TDD：build script 不存在时 RED；mock JSON 未进 pkg assets 时 `demo guardrail-block` smoke RED；最终 packaging、binary build、version/demo smoke GREEN。
+- Reviewer `Dirac`（`019fcc2d-88f4-7eb0-88ac-10ae895ef8d0`）发现一个 Important：native-addon 测试匹配注释而非真实 `pkg.assets`。
+- 修复：解析 `package.json` 并断言 `node_modules/keytar/build/Release/keytar.node`。
+- Re-reviewer `Lorentz`（`019fcc35-fdf2-7f21-8aff-037f64a463b5`）确认处理。
+- 验证：packaging 3、credentials 8 passed；typecheck；完整 tests 195 passed、1 skipped；build:binary；binary version exit 0、`0.1.0`；guardrail demo exit 4（预期）。
+- 接受的环境限制：本机 Windows keychain logon-session error 阻塞 credential lifecycle smoke，在 binary 外也可复现；判定为环境限制而非 pkg failure。未来交互式 Windows CI 应执行列出的 lifecycle smoke。
+- 提交：`066c1890e69c80dbac938f443a1729b1e2af1cc1`、`e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`。
 
-## 2026-08-04 - Task 16 - Docker and Render Public Demo Path
+## 2026-08-04 - Task 16 - Docker 与 Render 公网 Demo 路径
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `9e163b77d1f4f5e1aa18a382c6d77cab3f8053f5`.
-- Implementer: `Pauli` (`019fcc3a-1a51-70c2-8c66-7576f61bd261`).
-- Scope: Task 16 only, covering Docker source build, Web service startup on `$PORT`, `MOCK_ONLY=true`, `render.yaml` public-demo service configuration, Docker smoke script, and README Docker/Render instructions.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/packaging/docker.test.ts` failed before Docker/Render packaging files existed.
-  - GREEN: packaging tests passed after adding Dockerfile, Render config, smoke script, and README deployment guidance.
-- Task reviewer: `Ptolemy` (`019fcc52-aa61-7db1-aedb-b5678fd7e4b8`) found one Important issue: Docker `COPY . .` had no `.dockerignore`, so local secrets, host dependencies, runtime traces/state, and build artifacts could be copied into the image. Reviewer also noted a Minor smoke-script improvement for exact `/healthz` 200 and bounded readiness.
-- Fix round 1:
-  - Added `.dockerignore` exclusions for `.git`, host `node_modules`, `.env*`, credential stores, key/certificate files, runtime `.harness` state, trace/build/artifact output, and local tooling caches.
-  - Hardened `scripts/docker-smoke.sh` with a bounded 30-attempt readiness loop and exact HTTP 200 `/healthz` check before exercising the predefined demo API.
-- Scoped re-reviewer: `Euler` (`019fcc5f-03ae-7f23-ae2d-b3472262afd9`) found no Critical or Important findings and confirmed both previous findings fixed.
-- Verification:
-  - `npm.cmd test -- tests/packaging/docker.test.ts`: exit 0, 4 passed.
-  - Focused Web suite: exit 0, 18 passed.
-  - `npm.cmd run build`: exit 0.
-  - `npm.cmd run typecheck`: exit 0.
-  - Docker build/run smoke was not executed locally because Docker/POSIX `sh` was unavailable in this environment; the smoke path is covered by deterministic packaging tests and remains a Task 17 final delivery verification item.
-- Commits:
-  - `9e4a5be73de15c42329730bfede6dcca98810905` (`chore: add docker render path`).
-  - `bb73fc4fed7a70be96c5c693e67b536b264d2ec9` (`chore: harden docker demo packaging`).
-- Accepted note: `.dockerignore` may later add uncommon credential bundle extensions such as `.p12` or `.pfx`; this is not required for V0.
-- Manual/user modifications observed: none.
+- Baseline `9e163b77d1f4f5e1aa18a382c6d77cab3f8053f5`；Implementer `Pauli`（`019fcc3a-1a51-70c2-8c66-7576f61bd261`）。
+- 范围：Docker 源码构建、`$PORT` Web 服务、`MOCK_ONLY=true`、`render.yaml`、Docker smoke script、README Docker/Render 说明。
+- TDD：packaging 文件不存在时 RED；加入 Dockerfile/Render/smoke/README 后 GREEN。
+- Reviewer `Ptolemy`（`019fcc52-aa61-7db1-aedb-b5678fd7e4b8`）发现一个 Important：`COPY . .` 无 `.dockerignore`，可能复制 secret、host dependencies、runtime trace/state 和 build artifact；另有 exact health 200 与 bounded readiness 的 Minor。
+- 修复：`.dockerignore` 排除 `.git`、node_modules、`.env*`、credential store、key/cert、`.harness`、trace/build/artifact、tool cache；smoke 使用 30 次有界 readiness 和精确 HTTP 200。
+- Re-reviewer `Euler`（`019fcc5f-03ae-7f23-ae2d-b3472262afd9`）确认两项修复，无 Critical/Important。
+- 验证：packaging 4、focused Web 18 passed；build、typecheck 通过；本机无 Docker/POSIX `sh`，未执行 runtime smoke，仍作为 Task 17 最终验证项。
+- 提交：`9e4a5be73de15c42329730bfede6dcca98810905`、`bb73fc4fed7a70be96c5c693e67b536b264d2ec9`。
+- 接受说明：未来可扩展 `.p12`、`.pfx` 等少见 credential bundle extension，但 V0 不要求。
 
-## 2026-08-04 - Task 17 - Dual CI and Final Delivery Gate
+## 2026-08-04 - Task 17 - 双 CI 与最终交付门禁
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `9181964`.
-- Scope: Task 17 only, covering GitHub Actions, NJU GitLab CI, README delivery sections, final CI/CD evidence placeholders, reflection skeleton, deterministic demo CI script, and final delivery gate documentation.
-- TDD evidence:
-  - RED: `npm.cmd test -- tests/ci tests/docs` failed with 6 expected failures because `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, and required README delivery sections were absent or incomplete.
-  - GREEN: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests after adding the delivery CI/docs surface.
-- Implementation notes:
-  - GitHub Actions runs `npm ci`, `npm run ci:offline`, deterministic demos, Docker build, and a Windows binary artifact job with smoke commands and artifact upload.
-  - NJU GitLab CI includes `unit-test`, calls the same offline and deterministic demo scripts, and documents that Windows artifact production is covered by GitHub Actions when no Windows runner is available.
-  - Final evidence fields were explicitly marked as pending; no external GitHub Actions, NJU GitLab, or Render URLs were invented.
-  - `REFLECTION.md` is a skeleton only and states that the 1500-2500 Chinese-character body must be student-authored.
-  - `vitest.config.ts` now disables file parallelism so full-suite command-timeout tests remain deterministic under CI load; harness behavior was not changed.
-- Verification:
-  - `npm.cmd test -- tests/ci tests/docs`: exit 0, 6 passed.
-  - `npm.cmd run demo:deterministic`: exit 0.
-  - `npm.cmd run build`: exit 0 with the known non-failing Vite outDir warning.
-  - `npm.cmd run ci:offline`: exit 0, 205 passed and 1 skipped.
-  - `npm.cmd run build:binary`: exit 0 and produced `artifacts/nju-agent-harness-win-x64.exe`.
-  - Binary `--version`: exit 0, `0.1.0`.
-  - Binary `demo guardrail-block`: exit 4 as expected for guardrail-block smoke.
-  - Docker runtime smoke was not executed because `docker` is not installed on this host.
-- Task reviewer: `Bernoulli` (`019fcc6f-b4f7-7dd0-bc6e-b14f726d4794`) found one Important issue: Windows binary smoke did not check the `--version` and `config validate` exit codes, so later expected non-zero checks could mask failures.
-- Fix round 1:
-  - Added RED CI coverage for explicit `$LASTEXITCODE` assertions after every Windows binary smoke command.
-  - Added explicit GitHub Actions exit-code checks for `--version`, `config validate`, expected guardrail-block denial, and expected missing credential status.
-  - Added GitLab Docker-in-Docker connection variables and README documentation of expected smoke exit codes.
-  - Focused verification: `npm.cmd test -- tests/ci tests/docs` passed with 6 tests; `git diff --check` passed with only CRLF warnings.
-- Commits:
-  - `fae9940939c24ce5c2c04837bd4c180d9fd7fce8` (`docs: add ci evidence and final delivery gate`).
-  - `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8` (`fix: harden delivery ci smoke checks`).
-- Final branch reviewer: `Avicenna` (`019fcc79-658b-77a1-92ff-58313408adb0`) found one Important issue: CLI composition resolved the OpenAI-compatible credential only for the provider, not for `JsonTraceStore`, allowing parsed LLM message/action strings containing the secret to be persisted without configured-secret redaction.
-- Final review fix round 1:
-  - Added RED CLI regression proving a real-provider credential echoed by the model leaked into persisted traces before the fix.
-  - Default CLI composition now resolves the provider secret through `CredentialStore` and passes the same secret list to `JsonTraceStore`; raw provider payload, parsed decision message, and parsed action summaries are redacted consistently in trace persistence.
-  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts` passed with 26 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
-- Scoped re-reviewer: `Newton` (`019fcc82-d4ae-7261-8130-920dd765005a`) found one follow-up Important issue: the same parsed real-provider secret could still persist in memory checkpoints and approval snapshots.
-- Final review fix round 2:
-  - Extended configured-secret redaction to `JsonMemoryStore` and `FileRunSnapshotStore`.
-  - Added RED coverage proving credentials are redacted from `.harness/memory.json` and `.harness/runs/<runId>.json` pending approval snapshots.
-  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
-- Scoped re-reviewer: `Jason` (`019fcc89-aed9-7b51-b652-32146e6fcb62`) found two further Important issues: CLI `RunResult` output could still print parsed provider secrets, and the pending snapshot test did not prove a model-controlled persisted-field leak.
-- Final review fix round 3:
-  - CLI `run` and approval JSON output now redacts with the same resolved provider secret list before writing to terminal output.
-  - Pending snapshot regression now places the secret inside the persisted pending action command, proving snapshot-store redaction covers model-controlled persisted fields.
-  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts tests/provider/openaiCompatible.test.ts tests/trace/trace.test.ts tests/memory/memory.test.ts tests/approvals/runSnapshotStore.test.ts` passed with 38 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
-- Scoped re-reviewer: `Averroes` (`019fcc8e-d091-7001-aac1-0d27f04e5438`) found two further Important issues: approval records still persisted model-controlled secrets, and field-name redaction hid non-secret `credentialRef`, breaking OpenAI-compatible approval resume runtime identity.
-- Final review fix round 4:
-  - Added RED coverage for approval record redaction and snapshot `credentialRef` preservation.
-  - `FileApprovalStore` now redacts configured secret values, and field-name redaction no longer treats `credentialRef` metadata as a secret field.
-  - Focused verification: `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts tests/cli/cli.test.ts tests/trace/trace.test.ts tests/provider/openaiCompatible.test.ts tests/memory/memory.test.ts` passed with 40 tests; `npm.cmd run typecheck` passed; `git diff --check` passed with only CRLF warnings.
-- Final review fix commit:
-  - `f7dea6ef2c60d95291490352da15a15b5c299248` (`fix: redact real provider secrets in cli traces`).
-  - `52c2433952ce995dbb7ad76684c5031087e1bf8d` (`fix: redact provider secrets from runtime stores`).
-  - `df6e60099e9fa16385b3065015141137a090eb3c` (`fix: redact provider secrets from cli output`).
-  - `dbf55e71d9d0d834694c85c64e2247ea700ab34f` (`fix: redact approval records without breaking identity`).
-- Manual/user modifications observed: none.
+- Baseline `9181964`。
+- 范围：GitHub Actions、NJU GitLab CI、README 交付章节、CI/CD 证据占位、reflection 骨架、deterministic demo script 和最终门禁。
+- TDD：缺少 workflow、GitLab CI、ci evidence、reflection 和 README 章节时出现 6 个预期 RED；加入后 6 tests GREEN。
+- 实现说明：GitHub 运行 offline tests、demo、Docker、Windows binary/smoke/artifact；GitLab 含 `unit-test` 并调用同一 scripts；外部 URL 全部标为 pending，未虚构；`REFLECTION.md` 仅骨架并要求学生撰写 1500-2500 中文字；Vitest 禁用 file parallelism 以稳定 CI timeout tests，不改变 Harness 行为。
+- 验证：CI/docs 6 passed；demo、build、ci:offline（205 passed、1 skipped）、build:binary 通过；binary version exit 0，guardrail exit 4；本机未安装 Docker，未运行 runtime smoke。
+- Reviewer `Bernoulli`（`019fcc6f-b4f7-7dd0-bc6e-b14f726d4794`）发现一个 Important：Windows smoke 未检查 `--version`、`config validate` exit code，后续预期非零可能掩盖失败。
+- 修复：增加 `$LASTEXITCODE` RED 覆盖和每条 smoke 的显式检查；增加 GitLab DinD 变量和 README 预期 exit code。
+- 提交：`fae9940939c24ce5c2c04837bd4c180d9fd7fce8`、`0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8`。
+- 最终 reviewer `Avicenna`（`019fcc79-658b-77a1-92ff-58313408adb0`）发现 CLI 只为 Provider 解析 credential，未向 `JsonTraceStore` 提供同一 secret，模型回显的 parsed message/action 可泄漏。
+- 修复轮 1：RED CLI regression 证明泄漏；默认 composition 将同一 secret list 传给 trace store；focused 26 tests、typecheck、diff check 通过。
+- `Newton`（`019fcc82-d4ae-7261-8130-920dd765005a`）发现 memory checkpoint 与 approval snapshot 仍可泄漏。
+- 修复轮 2：扩展到 `JsonMemoryStore`、`FileRunSnapshotStore`，增加真实持久化 RED；focused 38 tests 通过。
+- `Jason`（`019fcc89-aed9-7b51-b652-32146e6fcb62`）发现 CLI `RunResult` 仍可打印 secret，snapshot test 未证明 model-controlled field leak。
+- 修复轮 3：CLI run/approval JSON 输出使用同一 secret list 脱敏；snapshot regression 将 secret 放入 pending action command；focused 38 tests 通过。
+- `Averroes`（`019fcc8e-d091-7001-aac1-0d27f04e5438`）发现 approval record 仍持久化 secret，且字段名脱敏隐藏非 secret `credentialRef`，破坏 runtime identity。
+- 修复轮 4：approval record 脱敏，字段名脱敏不再将 `credentialRef` 当 secret；focused 40 tests 通过。
+- 最终修复提交：`f7dea6ef2c60d95291490352da15a15b5c299248`、`52c2433952ce995dbb7ad76684c5031087e1bf8d`、`df6e60099e9fa16385b3065015141137a090eb3c`、`dbf55e71d9d0d834694c85c64e2247ea700ab34f`。
+- 人工修改：无。
 
 ## 2026-08-04 - Delivery Pre-PR Review Fix
 
-- Branch/worktree: `feature/delivery` at `D:\Dev\Study\AI4SE\Projects\NJU-AgentHarness\.worktrees\feature-delivery`.
-- Baseline: `ea143945c98fdd5e140939afead3640a1d2a331b`.
-- Scope: final pre-PR review-fix loop only.
-- SHA correction:
-  - Verified `f7dea6e` as `f7dea6ef2c60d95291490352da15a15b5c299248`.
-  - Verified `52c2433` as `52c2433952ce995dbb7ad76684c5031087e1bf8d`.
-  - Verified `df6e600` as `df6e60099e9fa16385b3065015141137a090eb3c`.
-  - Verified `dbf55e7` as `dbf55e71d9d0d834694c85c64e2247ea700ab34f`.
-- TDD evidence:
-  - RED provider test proved timeout did not pass or abort an `AbortSignal`.
-  - RED CLI/default transport test proved a non-JSON HTTP 500 was misclassified as transport failure.
-  - RED CLI tests proved secret-bearing pending executable state was being persisted as a redacted command and ordinary real-provider approval resume still needed explicit protection.
-- Fixes:
-  - `OpenAICompatibleRequest` now carries `signal`; each provider call owns an `AbortController`, and timeout aborts the in-flight transport.
-  - Default fetch transport forwards `signal`, reads body text safely, tolerates non-JSON error bodies, and preserves HTTP status classification.
-  - Pending approval state containing configured provider secret values fails closed before approval/snapshot persistence; V0 does not persist or execute `[REDACTED]` replacement actions.
-  - Non-secret `credentialRef` remains available as runtime identity metadata.
-- Focused verification:
-  - `npm.cmd test -- tests/provider/openaiCompatible.test.ts`: exit 0, 6 passed.
-  - `npm.cmd test -- tests/cli/cli.test.ts`: exit 0, 18 passed.
-  - `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts`: exit 0, 8 passed.
-  - `npm.cmd test -- tests/core/harnessCore.test.ts`: exit 0, 35 passed.
-  - `npm.cmd test -- tests/trace/trace.test.ts tests/memory/memory.test.ts`: exit 0, 10 passed.
-  - `npm.cmd run typecheck`: exit 0.
-- Implementation fix commit:
-  - `f66325439eeb6e72a574c6b23c6713a07ad28831` (`fix: harden provider timeout and pending secret safety`).
-- Scoped reviewer: `Gauss` (`019fcd0a-ce1b-7970-88ae-e3fcb439aa9b`) found one Important issue: when the provider secret appeared only in snapshot-only fields such as saved context, `waitForApproval()` could save an approval record before snapshot persistence failed.
-- Fix round 1:
-  - Added RED coverage where the configured secret appears in the pending run goal/context while the approval action and reason remain safe.
-  - `waitForApproval()` now saves/verifies the snapshot before writing the approval record, and deletes the snapshot if later approval persistence fails.
-  - Focused verification: `npm.cmd test -- tests/cli/cli.test.ts` passed with 18 tests; `npm.cmd test -- tests/core/harnessCore.test.ts` passed with 35 tests; `npm.cmd test -- tests/approvals/runSnapshotStore.test.ts` passed with 8 tests.
-- Scoped review fix commit:
-  - `5ed0d2e416d741882fb5f6fbae232b251d7b1496` (`fix: prevent partial pending approval persistence`).
-- Full-suite stability fix:
-  - Observed `npm.cmd run ci:offline` fail once after focused tests passed because the slow jsdom WebUI project could not start a worker before timeout and one web server health check starved under full-suite load.
-  - RED: `npm.cmd test -- tests/ci/ci.test.ts` failed until `vitest.config.ts` explicitly set `maxWorkers: 1`.
-  - Fix: keep `fileParallelism: false` and add `maxWorkers: 1` so the offline suite runs deterministically with a single Vitest worker across local and CI environments.
-  - Verification: `npm.cmd test -- tests/ci/ci.test.ts` passed with 3 tests; `npm.cmd run typecheck` passed; `npm.cmd run ci:offline` passed with 212 tests and 1 skipped.
-- Manual/user modifications observed: none.
+- Branch/worktree：同一 `feature/delivery`；Baseline `ea143945c98fdd5e140939afead3640a1d2a331b`；仅最终 pre-PR review-fix。
+- SHA 校正：完整确认 `f7dea6e`、`52c2433`、`df6e600`、`dbf55e7` 为上文完整 SHA。
+- TDD RED：timeout 未传递/abort `AbortSignal`；非 JSON HTTP 500 被误分类为 transport failure；含 secret 的 pending executable state 被持久化为 redacted command，普通真实 Provider approval resume 仍需保护。
+- 修复：`OpenAICompatibleRequest` 加 `signal`，每次调用使用 `AbortController`；fetch transport 转发 signal，安全读取 text，容忍非 JSON error body 并保留 HTTP status classification；含 configured secret 的 pending state 在持久化前 fail closed，不存储或执行 `[REDACTED]` action；保留非 secret `credentialRef` identity。
+- Focused 验证：Provider 6、CLI 18、snapshot 8、core 35、trace+memory 10 passed；typecheck 通过。
+- 实现修复提交：`f66325439eeb6e72a574c6b23c6713a07ad28831`。
+- Scoped reviewer `Gauss`（`019fcd0a-ce1b-7970-88ae-e3fcb439aa9b`）发现一个 Important：secret 只存在于 snapshot-only context 时，`waitForApproval()` 可能先保存 approval record，再因 snapshot persistence 失败。
+- 修复：新增 goal/context secret RED；先保存/验证 snapshot，再写 approval record；后者失败时删除 snapshot。focused CLI/core/snapshot 均通过。
+- 提交：`5ed0d2e416d741882fb5f6fbae232b251d7b1496`。
+- Full-suite 稳定性：一次 ci:offline 在 focused tests 通过后失败，原因是慢 jsdom WebUI worker 启动超时并使 server health check 饿死。RED 要求 `vitest.config.ts` 设置 `maxWorkers: 1`；保留 `fileParallelism: false` 并加入该设置。CI tests 3 passed、typecheck、ci:offline 212 passed、1 skipped。
+- 人工修改：无。
 
-## 2026-08-05 — DELIVERY-001 — Final Delivery Gate: GitLab DinD Removal and Contract Sync
+## 2026-08-05 — DELIVERY-001 — 最终交付门禁：移除 GitLab DinD 并同步契约
 
-- Triggered skills: `superpowers:executing-plans`, `superpowers:brainstorming`.
-- Repository: `feature/delivery` at `b7102c9`.
-- Task: Phase 1 of the final delivery gate — GitLab CI fix, contract sync, test verification, PR #5 update, merge into `main`, and post-merge verification.
-- Scope: Phase 1A through 1F. Render deployment deferred to human operator.
+- 触发的 skills：`superpowers:executing-plans`、`superpowers:brainstorming`。
+- 仓库：`feature/delivery` at `b7102c9`。
+- 任务：最终门禁 Phase 1——修复 GitLab CI、同步契约、测试、更新 PR #5、合并 main、合并后验证；Render 延后人工操作。
+- Phase 1A 审计：分支 clean；remotes 为 GitHub `origin` 与 NJU GitLab `nju`；环境无 `gh`，PR 操作人工完成；`ae2a74f` 已移除 GitLab Docker job；CI tests 已断言无 DinD。
+- 已同步：GitLab CI 只含 `unit-test`；GitHub workflow 覆盖 offline/Docker/Windows；CI、Docker、README tests 基本正确。
+- 需修复：GitLab CI 残留 unused `package` stage；SPEC §15 仍称 GitLab 跑 Docker；PLAN/SPEC_PROCESS/AGENT_LOG 未记录决策；README 平台职责不清；ci evidence 的 GitLab pipeline pending。
+- Phase 1B：删除 `package` stage；SPEC 改为 GitHub 覆盖 Docker/Windows，两个平台都跑 offline+demo；PLAN/SPEC_PROCESS 记录 DinD mount permission denied 与 shared runner 无 privileged capability；README 明确职责并补 credential CLI；ci evidence 更新状态。
+- 契约测试已对齐：GitLab 必须 `unit-test` 且不得含 `docker:27-dind`/`DOCKER_HOST`；Docker tests 验证 Dockerfile/render/.dockerignore/smoke。
+- 剩余 pending：Render deploy/health/demo；学生 Reflection；真实 Render URL 的最终 evidence commit；该提交的 GitHub+GitLab PASS。
+- 本阶段人工修改：无。
 
-### Phase 1A: Current State Audit
+## 2026-08-05 — DELIVERY-002 — Render 部署证据与评审指南
 
-- Branch: `feature/delivery`, HEAD: `b7102c9` (`test:change citest`).
-- Remotes: `origin` (GitHub `Dufunare/NJU-AgentHarness`), `nju` (NJU GitLab `Funare/nju-agentharness`).
-- `gh` CLI not available in this environment; PR operations will be manual.
-- Working tree: clean.
-- Prior commit `ae2a74f` had already removed the GitLab Docker job from `.gitlab-ci.yml`.
-- `tests/ci/ci.test.ts` already asserted `.gitlab-ci.yml` does not contain `docker:27-dind` or `DOCKER_HOST`.
+- 触发的 skills：`superpowers:brainstorming`、`superpowers:executing-plans`。
+- 分支：`docs/render-evidence`，从 `main` at `5ff9b45` 创建。
+- 范围：课程要求审计、Render 验证、示例配置修复、README evaluator guide、设计文档同步、测试同步、验证、提交/PR。
 
-### Phase 1A Audit Findings
+### Part 1：课程要求审计
 
-Files already synced with the new reality:
-- `.gitlab-ci.yml`: Clean, no DinD, only `unit-test`.
-- `.github/workflows/ci.yml`: Offline, Docker, Windows binary/smoke/artifact.
-- `tests/ci/ci.test.ts`: Correctly asserts GitLab has `unit-test` and no DinD.
-- `tests/packaging/docker.test.ts`: Correct.
-- `tests/docs/readme.test.ts`: Correctly allows pending placeholders.
-- `Dockerfile`, `render.yaml`: Correct.
+- 阅读两份课程 reference；创建 28 项 `final-checklist.md`；26/28 PASS、1 PARTIAL（GitLab URL）、1 PENDING（Reflection）。
 
-Files needing fix:
-- `.gitlab-ci.yml`: Unused `package` stage still present.
-- `SPEC.md` §15: Still said "GitLab CI runs the same offline tests and Docker build path."
-- `PLAN.md`: No post-completion record of the GitLab DinD decision.
-- `SPEC_PROCESS.md`: No post-spec revision record.
-- `AGENT_LOG.md`: No log entry for this round.
-- `README.md`: CI section not explicit about platform division.
-- `docs/verification/ci.md`: NJU GitLab pipeline evidence still pending.
+### Part 2：Render 公网 WebUI 验证
 
-### Phase 1B: Fixes Applied
+- 对 `https://nju-agentharness-demo.onrender.com/` 执行 14 项 API 测试：根路径与 health 200；scenarios 精确 4 个；guardrail 2 rounds；feedback correction 4 rounds；no-progress 2 rounds；approval approve/reject 保持同一 runId/traceId 且动作分别执行一次/不执行；6 种非法输入均 400 `invalid_request`。
+- 证据写入 `docs/verification/render.md`；deploy SHA 当时等待人工从 Dashboard 读取。
 
-1. **`.gitlab-ci.yml`**: Removed unused `package` stage. Final structure:
-   ```yaml
-   stages:
-     - test
-   default:
-     image: node:22-bookworm
-     before_script:
-       - npm ci
-   unit-test:
-     stage: test
-     script:
-       - npm run ci:offline
-       - npm run demo:deterministic
-   ```
+### Part 3：示例配置修复
 
-2. **`SPEC.md` §15**: Revised CI requirements. GitLab no longer required to run Docker build. GitHub Actions covers Docker build, Windows binary, and artifact upload. Both platforms run the same offline test gate and deterministic demos.
+- 缺陷：示例配置引用不存在的 `examples/mock-script.json`。
+- 修复：创建 `examples/mock-scripts/basic-run.json`，两轮读取 README 后完成；更新 config path。
+- TDD：新增存在性与完整 harness run 两项测试；GREEN 为 13 tests（原 11 + 新 2）。
 
-3. **`PLAN.md`**: Appended Task 17 post-completion section documenting the GitLab DinD failure root cause (mount permission denied on shared runner without privileged capability), the human decision to contract GitLab scope, and the RED/GREEN contract verification.
+### Part 4：README 评审指南
 
-4. **`SPEC_PROCESS.md`**: Added post-spec revision section documenting the dual CI Docker responsibility reallocation, the real-environment constraint, and the rationale that this is a revision driven by real constraints, not a cover-up.
+- 顶部加入 Evaluator Quick Start、公网 URL 和 5 分钟审计路径。
+- 增加 10 条 CLI 命令与 exit code 表、demo 场景表、16 个配置字段、两种 Provider 示例与 credential 命名约定。
+- 扩展 WebUI：公网/本地、API table、安全边界、免费实例说明。
+- 扩展 Distribution：Actions artifact、源码构建、Docker 次要路径。
+- 依据已安装 package metadata 将许可证拆为 Runtime / Web Build / Test / Packaging。
 
-5. **`README.md`**: Revised CI section to explicitly describe platform responsibilities. Added credential management CLI command documentation (`set`, `status`, `clear`).
+### Part 5：设计与过程文档同步
 
-6. **`docs/verification/ci.md`**: Updated to document current NJU GitLab pipeline status.
+- SPEC 移除 temporary 表述；PLAN 增加 Render Evidence；SPEC_PROCESS 记录示例配置缺陷和 README 转换；AGENT_LOG 记录本条；ci evidence 加 Render/health/scenario/approval/invalid-input，GitLab/最终 CI/reflection 当时 pending。
 
-### Phase 1B: Test Verification
+### Part 6：测试同步
 
-- `tests/ci/ci.test.ts`: Already aligned — tests that GitLab CI has `unit-test` and does NOT contain `docker:27-dind` or `DOCKER_HOST`.
-- `tests/docs/readme.test.ts`: Already aligned — allows pending placeholders and requires evidence document fields.
-- `tests/packaging/docker.test.ts`: Already aligned — tests Dockerfile, render.yaml, .dockerignore, and smoke script.
+- `tests/docs/readme.test.ts` 验证真实 Render URL、quick start、render/checklist、CLI、demo、Web/API、artifact、安全/限制；不再全局要求 placeholder；GitLab URL、reflection、final CI 单独管理。
 
-### Remaining Pending
+### Part 7：验证
 
-- Render deployment and `/healthz` verification.
-- Render predefined public demo verification.
-- Student-authored `REFLECTION.md` body (1500-2500 Chinese characters).
-- Final evidence commit with real Render URL.
-- Final matching GitHub Actions and NJU GitLab pipelines for the evidence commit.
-- Manual/user modifications observed: none during this phase.
+- README tests、CI/Docker tests、typecheck、ci:offline（23 files，214+ tests）、demo、build、binary、diff check 全部 PASS；binary 为 PE32+、76+ MB，记录 SHA-256。
 
-## 2026-08-05 — DELIVERY-002 — Render Deployment Evidence and Evaluator Guide
+### 剩余 pending
 
-- Triggered skills: `superpowers:brainstorming`, `superpowers:executing-plans`.
-- Branch: `docs/render-evidence` (worktree from `main` at `5ff9b45`).
-- Scope: All 8 parts — course requirement audit, Render verification, example config fix, README evaluator guide, design doc sync, test sync, verification, commit/PR.
+- 学生 Reflection；最终 evidence commit 的 GitHub+GitLab PASS。人工修改：无。
 
-### Part 1: Course Requirement Audit
+## 2026-08-05 — DELIVERY-003 / FINAL-EVIDENCE — 最终证据对账与收口
 
-- Read both course reference files: `docs/reference/general demand.md` and `docs/reference/AI4SE_Final_Project_A_Coding_Agent_Harness.md`.
-- Created `docs/verification/final-checklist.md` with 28-item compliance matrix.
-- 26/28 PASS, 1 PARTIAL (GitLab pipeline URL), 1 PENDING (REFLECTION.md body).
+- 触发的 skills：`superpowers:using-git-worktrees`、`superpowers:test-driven-development`、`superpowers:verification-before-completion`、`superpowers:requesting-code-review`、`superpowers:finishing-a-development-branch`。
+- 分支：`docs/final-evidence`，从 `origin/main` at `07e7976...` 创建。
+- Candidate：`07e7976942f54db3e0206bde6c1608474b9e92d9`。
 
-### Part 2: Render Public WebUI Verification
+### 证据验证
 
-- All 14 API tests executed against `https://nju-agentharness-demo.onrender.com/`:
-  - `GET /`: HTTP 200, `text/html`
-  - `GET /healthz`: HTTP 200, `{"status":"ok"}`
-  - `GET /api/scenarios`: HTTP 200, exactly 4 scenarios
-  - `POST /api/run-demo` guardrail-block: HTTP 200, `guardrail_blocked`, 2 rounds
-  - `POST /api/run-demo` feedback-correction: HTTP 200, feedback chain complete, 4 rounds
-  - `POST /api/run-demo` no-progress: HTTP 200, `no_progress` stop, 2 rounds
-  - `POST /api/run-demo` approval-flow + approve: HTTP 200, same `runId`/`traceId`, action executed once
-  - `POST /api/run-demo` approval-flow + reject: HTTP 200, same `runId`/`traceId`, action NOT executed
-  - 6 invalid input variants: all HTTP 400, `{"error":"invalid_request"}`
-- Evidence written to `docs/verification/render.md`.
-- Render deploy SHA: pending (requires human to read from Render Dashboard).
+- GitHub Actions run #30994601454：API 验证 success，head main/SHA `07e7976...`；3 jobs 全 PASS。
+- NJU GitLab pipeline #317991：学生在认证 UI 人工确认 URL/PASS，`unit-test` PASS；git refs 确认 `origin/main` = `nju/main` = candidate。
+- GitHub Release 1.0：API 确认非 draft/prerelease、target main；下载资产 `nju-agent-harness-win-x64.exe`，76,950,832 bytes，SHA-256 `B23EA583...`，PE32+ x86-64。
+- Render：health 200 `{"status":"ok"}`；4 scenarios；deploy SHA `07e7976...` 由 Dashboard 人工确认。
 
-### Part 3: Example Config Fix
+### TDD：finalEvidence.test.ts
 
-- **Defect:** `harness.config.example.json` referenced `examples/mock-script.json` which did not exist.
-- **Fix:** Created `examples/mock-scripts/basic-run.json` — two-round scripted mock that reads `README.md` and completes.
-- **Config update:** Changed `mockScriptPath` to `examples/mock-scripts/basic-run.json`.
-- **TDD evidence:**
-  - Added 2 tests to `tests/config/config.test.ts`: mock script existence check, full `harness run` execution.
-  - GREEN: 13 tests passed (11 existing + 2 new).
+- RED：更新文档前 26 个断言中 18 个失败；checklist 缺完整 SHA，ci.md tests 使用旧 label。
+- 修复：checklist 写完整 candidate；readme test 改为新结构 heading 与真实 URL。
+- GREEN：26/26。
 
-### Part 4: README Evaluator Guide
+### 文档修复
 
-- Added Evaluator Quick Start at top with public URL and 5-minute audit path.
-- Added complete CLI command reference (10 commands, exit codes table).
-- Added demo scenarios table with mechanisms and expected outcomes.
-- Added configuration reference (16 fields, scripted mock example, OpenAI-compatible example, credential naming convention).
-- Expanded WebUI section: public URL, local start, API endpoints table, security boundaries, free instance notes.
-- Expanded Distribution: GitHub Actions artifact download, source build, Docker as secondary path.
-- Split dependency licenses into Runtime / Web Build / Test / Packaging with actual license metadata from installed packages.
+- ci.md 围绕单一 runtime-verified candidate 重构，移除旧分支和旧 SHA，填入真实证据。
+- render.md 填 deploy SHA、main、live，删除 pending。
+- checklist 更新 PR 数 6、CI URL、Release、Render SHA；仅 Reflection PENDING。
+- README 加 evaluator/submission links；修正 provider check、扁平 llm 字段、精确 credentialRef、Release 优先级。
+- PLAN/SPEC_PROCESS/AGENT_LOG 加收口记录并清除 placeholder；SPEC 修正扁平字段列表。
 
-### Part 5: Design and Process Doc Sync
+### 验证
 
-- `SPEC.md`: Replaced all "temporary" references with deployed service references. Updated README acceptance criteria.
-- `PLAN.md`: Appended Task 17 Render Evidence and Evaluator Guide section.
-- `SPEC_PROCESS.md`: Added post-implementation revision section documenting the example config defect and README transformation.
-- `AGENT_LOG.md` (this entry): Records the full DELIVERY-002 process.
-- `docs/verification/ci.md`: Updated with Render URL, `/healthz`, scenario validation, approval validation, invalid-input validation. GitLab URL, final CI, reflection remain pending.
+- `npm test`：24 files、238 tests PASS；ci:offline、demo、build、binary、diff check PASS。
 
-### Part 6: Test Sync
+### 剩余 pending
 
-- `tests/docs/readme.test.ts`: Updated to verify real Render URL, evaluator quick start, `render.md`, `final-checklist.md`, CLI commands, demo scenarios, WebUI/API usage, artifact acquisition, security/known limits. No longer enforces global placeholder. NJU GitLab URL, reflection, final CI remain separately scoped.
+- 学生本人撰写 1500–2500 中文字 Reflection。
+- Reflection commit 后确认最新 GitHub Actions 与 GitLab `unit-test` PASS。
+- 上传课程平台。
 
-### Part 7: Verification
+### 经验总结
 
-- `npm test -- tests/docs/readme.test.ts`: PASS
-- `npm test -- tests/ci/ci.test.ts tests/packaging/docker.test.ts`: PASS
-- `npm run typecheck`: PASS
-- `npm run ci:offline`: PASS (23 files, 214+ tests)
-- `npm run demo:deterministic`: PASS
-- `npm run build`: PASS
-- `npm run build:binary`: PASS
-- Binary: PE32+, 76+ MB, SHA-256 recorded
-- `git diff --check`: PASS
-
-### Remaining Pending
-
-- Student-authored `REFLECTION.md` body.
-- Final GitHub Actions + NJU GitLab CI both PASS on evidence commit.
-- Manual/user modifications observed: none during this phase.
-
-## 2026-08-05 — DELIVERY-003 / FINAL-EVIDENCE — Final Evidence Reconciliation and Closeout
-
-- Triggered skills: `superpowers:using-git-worktrees`, `superpowers:test-driven-development`, `superpowers:verification-before-completion`, `superpowers:requesting-code-review`, `superpowers:finishing-a-development-branch`.
-- Branch: `docs/final-evidence` (worktree from `origin/main` at `07e7976...`).
-- Candidate commit: `07e7976942f54db3e0206bde6c1608474b9e92d9`.
-
-### Evidence Verification
-
-**GitHub Actions (run #30994601454):**
-- Verified via GitHub API: conclusion = success, headBranch = main, headSha = `07e7976...`.
-- All 3 jobs PASS: Offline tests and demos, Docker build, Windows binary artifact.
-
-**NJU GitLab (pipeline #317991):**
-- Pipeline URL and PASS status human-confirmed by student in authenticated NJU GitLab UI.
-- `unit-test` job: PASS.
-- `origin/main` = `nju/main` = `07e7976...` — commit match confirmed via git refs.
-
-**GitHub Release (1.0):**
-- Verified via API: not draft, not prerelease, target = main.
-- Asset downloaded and hashed: `nju-agent-harness-win-x64.exe`, 76,950,832 bytes, SHA-256 `B23EA583...`, PE32+ x86-64.
-
-**Render:**
-- Health check: HTTP 200, `{"status":"ok"}`.
-- Scenarios: HTTP 200, 4 scenarios.
-- Deploy SHA `07e7976...` human-confirmed from Render Dashboard.
-
-### TDD: finalEvidence.test.ts
-
-- RED: 18 of 26 assertions failed before document updates (full SHA missing in final-checklist.md, ci.md test assertions used old labels).
-- Fixed: `docs/verification/final-checklist.md` → full SHA `07e7976942f54db3e0206bde6c1608474b9e92d9`. `tests/docs/readme.test.ts` ci.md test → updated to check new restructured headings and real URLs.
-- GREEN: 26/26 tests pass after fixes.
-
-### Documentation Fixes
-
-- `docs/verification/ci.md`: Full restructure around runtime-verified candidate. Removed stale branch evidence and old commit SHAs. All pending fields replaced with real evidence.
-- `docs/verification/render.md`: Filled deploy SHA `07e7976...`, branch `main`, status `live`. Removed pending section.
-- `docs/verification/final-checklist.md`: Updated PR count (6), CI URLs, Release asset, Render SHA. Full candidate SHA written. Only REFLECTION.md remains PENDING.
-- `README.md`: Added evaluator/submission links table. Fixed `provider check` description (mock readiness, not network reachability). Fixed config table (`llm.baseUrl/model/credentialRef/timeoutMs` as flat fields, not nested `llm.openaiCompatible`). Fixed `credentialRef` description (exact key, not `<REF>_API_KEY`). Updated distribution to prioritize GitHub Release 1.0.
-- `PLAN.md`, `SPEC_PROCESS.md`, `AGENT_LOG.md`: Added final evidence closeout entries. Removed all pending placeholder strings.
-- `SPEC.md`: Fixed config schema listing (flat `llm.baseUrl`/`llm.model`/`llm.credentialRef`/`llm.timeoutMs`, not nested `llm.openaiCompatible`).
-
-### Verification
-
-- `npm test`: 24 files, 238 tests PASS.
-- `npm run ci:offline`: PASS.
-- `npm run demo:deterministic`: PASS.
-- `npm run build`, `npm run build:binary`: PASS.
-- `git diff --check`: PASS.
-
-### Remaining Pending
-
-- Student-authored `REFLECTION.md` body (1500–2500 Chinese characters).
-- After reflection commit: confirm latest GitHub Actions and NJU GitLab `unit-test` both PASS.
-- Course submission platform upload.
-
-### Lessons Learned
-
-- `fileURLToPath()` is essential for cross-platform path resolution in tests; `new URL().pathname` produces double-drive-letter paths on Windows.
-- Programmatic CLI API (`createCli()`) is more robust than `execSync` for tests that need to exercise the full harness.
-- Evidence documents should be structured around a single runtime-verified candidate commit, not accumulating historical runs.
-- Human-confirmed evidence (GitLab UI, Render Dashboard) needs explicit provenance notes distinguishing it from agent-verified evidence (API calls, git refs).
+- 跨平台测试路径应使用 `fileURLToPath()`；`new URL().pathname` 在 Windows 会产生双 drive-letter。
+- 需要覆盖完整 Harness 的 CLI 测试使用 `createCli()` 比 `execSync` 更稳健。
+- 证据文档应围绕单一 runtime-verified candidate，而不是累积历史 run。
+- 人工确认的 GitLab UI/Render Dashboard 证据应明确 provenance，并与 agent 通过 API/git ref 验证的证据区分。

@@ -1,107 +1,107 @@
 # NJU-AgentHarness
 
-AI4SE Coding Agent Harness V0 is a deterministic course project that implements a small coding-agent harness from explicit mechanisms: a self-owned agent loop, mockable LLM boundary, tool dispatch, governance, approval recovery, trace storage, and feedback reinjection.
+AI4SE Coding Agent Harness V0 是一个确定性的课程项目。它通过显式机制实现了一个小型 Coding Agent Harness，包括自主实现的 agent 主循环、可替换的 LLM 边界、工具分发、治理与护栏、审批恢复、轨迹存储以及反馈再注入。
 
-## Evaluator Quick Start
+## 评审者快速开始
 
-**Public WebUI:** [https://nju-agentharness-demo.onrender.com/](https://nju-agentharness-demo.onrender.com/)
+**公网 WebUI：** [https://nju-agentharness-demo.onrender.com/](https://nju-agentharness-demo.onrender.com/)
 
-> The Render free instance spins down after ~15 minutes of inactivity. The first request after a cold start may take 30–60 seconds.
+> Render 免费实例在约 15 分钟无访问后会休眠。冷启动后的第一次请求可能需要 30–60 秒。
 
-### 5-Minute Audit Path
+### 5 分钟验收路径
 
-1. **WebUI — feedback-correction:** Open the public URL, select `feedback-correction`, click Run. Observe the 4-round trace: test failure → corrective write → retest pass → explicit done. The feedback loop is the main contribution.
+1. **WebUI — feedback-correction：** 打开公网地址，选择 `feedback-correction`，点击 Run。观察 4 轮轨迹：测试失败 → 修正写入 → 重跑测试通过 → 明确完成。反馈闭环是本项目的主要贡献。
 
-2. **WebUI — guardrail-block:** Select `guardrail-block`, click Run. Observe the governance denial: `rm -rf ../outside` is blocked before tool execution. The agent completes with a summary.
+2. **WebUI — guardrail-block：** 选择 `guardrail-block`，点击 Run。观察治理拒绝：`rm -rf ../outside` 在工具执行前被拦截，agent 随后以摘要结束。
 
-3. **WebUI — approval-flow:** Select `approval-flow`, click Run. The run pauses with `waiting_for_approval`. Click **Approve** — the approved command executes, the run completes. Start a new `approval-flow`, then click **Reject** — the action is not executed, the run stops with `rejected`.
+3. **WebUI — approval-flow：** 选择 `approval-flow`，点击 Run。运行会暂停在 `waiting_for_approval`。点击 **Approve** 后，获批命令执行并完成运行。重新启动一个 `approval-flow`，点击 **Reject**，动作不会执行，运行以 `rejected` 停止。
 
-4. **Local — deterministic demos:**
+4. **本地确定性演示：**
    ```sh
    npm ci
    npm run demo:deterministic
    ```
 
-5. **Check CI and evidence:**
-   - GitHub Actions: [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions)
-   - Delivery evidence: `docs/verification/ci.md`, `docs/verification/render.md`, `docs/verification/final-checklist.md`
+5. **检查 CI 与证据：**
+   - GitHub Actions：[CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions)
+   - 交付证据：`docs/verification/ci.md`、`docs/verification/render.md`、`docs/verification/final-checklist.md`
 
-### Evaluator / Submission Links
+### 评审与提交链接
 
-| Resource | URL |
-| -------- | --- |
-| GitHub source repository | https://github.com/Dufunare/NJU-AgentHarness |
-| NJU GitLab submission repository | https://git.nju.edu.cn/Funare/nju-agentharness |
+| 资源 | URL |
+| ---- | --- |
+| GitHub 源代码仓库 | https://github.com/Dufunare/NJU-AgentHarness |
+| NJU GitLab 提交仓库 | https://git.nju.edu.cn/Funare/nju-agentharness |
 | GitHub Release 1.0 | https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0 |
-| Public WebUI | https://nju-agentharness-demo.onrender.com/ |
-| GitHub Actions candidate run | https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454 |
-| NJU GitLab candidate pipeline | https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991 |
+| 公网 WebUI | https://nju-agentharness-demo.onrender.com/ |
+| GitHub Actions 候选运行 | https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454 |
+| NJU GitLab 候选流水线 | https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991 |
 
-**Runtime-verified candidate:** `07e7976942f54db3e0206bde6c1608474b9e92d9`
+**已完成运行时验证的候选提交：** `07e7976942f54db3e0206bde6c1608474b9e92d9`
 
-**GitHub Actions:** PASS &nbsp;|&nbsp; **NJU GitLab pipeline:** PASS &nbsp;|&nbsp; **Render deployment:** live
+**GitHub Actions：** PASS &nbsp;|&nbsp; **NJU GitLab pipeline：** PASS &nbsp;|&nbsp; **Render 部署：** live
 
-## Project Summary
+## 项目概述
 
-The main contribution is the feedback loop. `ScriptedMockLLM` demos and tests prove that tool failures, guardrail outcomes, pass signals, approval states, and no-progress classifications are converted into feedback and reinjected before the next agent decision. CI, demos, and public WebUI mode run offline and do not call real LLM APIs.
+本项目的主要贡献是反馈闭环。`ScriptedMockLLM` 演示和测试证明：工具失败、护栏结果、通过信号、审批状态和无进展分类都会被转换为反馈，并在 agent 做出下一次决策前重新注入上下文。CI、演示和公网 WebUI 模式均离线运行，不会调用真实 LLM API。
 
-## Installation
+## 安装
 
-Use Node.js 22 LTS.
+使用 Node.js 22 LTS。
 
 ```sh
 npm ci
 npm run ci:offline
 ```
 
-Real-provider experiments are optional. Normal tests, demos, CI, and the public mock-only WebUI do not need credentials.
+真实 Provider 实验是可选项。正常测试、演示、CI 和公网 mock-only WebUI 均不需要凭据。
 
-## CLI Command Reference
+## CLI 命令参考
 
-Build the server first:
+首先构建服务端：
 
 ```sh
 npm run build:server
 ```
 
-### From source
+### 从源码运行
 
 ```sh
 node dist/src/cli/index.js <command> [options]
 ```
 
-### Via Windows binary
+### 使用 Windows 二进制运行
 
 ```powershell
 .\artifacts\nju-agent-harness-win-x64.exe <command> [options]
 ```
 
-### Commands
+### 命令列表
 
-| Command | Description |
-| ------- | ----------- |
-| `harness run "<goal>" --config <path>` | Start a harness run with the given goal and config. |
-| `harness demo <scenario>` | Run a deterministic mechanism demo. Scenarios: `guardrail-block`, `feedback-correction`, `no-progress`, `approval-flow`. |
-| `harness trace <runId> [--config <path>]` | Read persisted trace entries for a run. |
-| `harness config validate --config <path>` | Validate a harness config file. |
-| `harness provider check --config <path>` | Check mock readiness (scripted_mock) or credential availability (openai_compatible). Does not make network requests to remote providers. |
-| `harness provider credential set <ref>` | Store a credential in the OS keychain. Uses hidden input. |
-| `harness provider credential status <ref>` | Report whether a credential is present or missing. Never echoes the secret. |
-| `harness provider credential clear <ref>` | Remove a stored credential. |
-| `harness approve <runId> <approvalId> [--config <path>]` | Approve a pending action and resume the run. |
-| `harness reject <runId> <approvalId> [--config <path>]` | Reject a pending action and stop the run. |
+| 命令 | 说明 |
+| ---- | ---- |
+| `harness run "<goal>" --config <path>` | 使用给定目标和配置启动 Harness 运行。 |
+| `harness demo <scenario>` | 运行确定性机制演示。场景包括：`guardrail-block`、`feedback-correction`、`no-progress`、`approval-flow`。 |
+| `harness trace <runId> [--config <path>]` | 读取指定运行的持久化轨迹条目。 |
+| `harness config validate --config <path>` | 校验 Harness 配置文件。 |
+| `harness provider check --config <path>` | 检查 mock 就绪状态（`scripted_mock`）或凭据可用性（`openai_compatible`）。不会向远端 Provider 发起网络请求。 |
+| `harness provider credential set <ref>` | 通过隐藏输入将凭据保存到操作系统钥匙串。 |
+| `harness provider credential status <ref>` | 报告凭据存在或缺失状态，绝不回显密钥。 |
+| `harness provider credential clear <ref>` | 删除已保存的凭据。 |
+| `harness approve <runId> <approvalId> [--config <path>]` | 批准待审批动作并恢复运行。 |
+| `harness reject <runId> <approvalId> [--config <path>]` | 拒绝待审批动作并停止运行。 |
 
-### Exit Codes
+### 退出码
 
-| Code | Meaning |
-| ---- | ------- |
-| 0 | Command succeeded. |
-| 1 | Validation, test, feedback, or run failure. |
-| 2 | Usage/configuration error. |
-| 3 | Approval is required (run is waiting). |
-| 4 | Dangerous action denied. |
+| 代码 | 含义 |
+| ---- | ---- |
+| 0 | 命令成功。 |
+| 1 | 校验、测试、反馈或运行失败。 |
+| 2 | 使用方式或配置错误。 |
+| 3 | 需要审批，运行正在等待。 |
+| 4 | 危险动作被拒绝。 |
 
-### Example
+### 示例
 
 ```sh
 npm run build:server
@@ -110,52 +110,52 @@ node dist/src/cli/index.js demo guardrail-block
 node dist/src/cli/index.js run "Inspect the project README" --config harness.config.example.json
 ```
 
-## Demo Scenarios
+## 演示场景
 
-| Scenario | Mechanism | Expected Outcome |
-| -------- | --------- | ---------------- |
-| `guardrail-block` | Governance | `rm -rf ../outside` is denied before execution. Agent completes with `guardrail_blocked` feedback. |
-| `feedback-correction` | Feedback loop | Initial test failure → corrective write → retest passes → explicit done. |
-| `no-progress` | No-progress detection | Repeated ineffective action triggers `no_progress` stop after threshold. |
-| `approval-flow` | HITL approval | Run pauses with `waiting_for_approval`. Use `approve` or `reject` to continue. |
+| 场景 | 机制 | 预期结果 |
+| ---- | ---- | -------- |
+| `guardrail-block` | 治理护栏 | `rm -rf ../outside` 在执行前被拒绝，agent 收到 `guardrail_blocked` 反馈后完成。 |
+| `feedback-correction` | 反馈闭环 | 初始测试失败 → 修正写入 → 重跑测试通过 → 明确完成。 |
+| `no-progress` | 无进展检测 | 重复无效动作达到阈值后触发 `no_progress` 停机。 |
+| `approval-flow` | HITL 审批 | 运行暂停在 `waiting_for_approval`，使用 `approve` 或 `reject` 继续。 |
 
-> The CLI `demo approval-flow` automatically approves the pending action. To test rejection, use the WebUI reject button or the `reject` CLI command.
+> CLI 的 `demo approval-flow` 会自动批准待审批动作。要测试拒绝流程，请使用 WebUI 的 Reject 按钮或 `reject` CLI 命令。
 
-## Configuration
+## 配置
 
-`harness.config.example.json` is a runnable example config. It uses `examples/mock-scripts/basic-run.json` — a two-round scripted mock that reads the README and completes.
+`harness.config.example.json` 是可直接运行的示例配置。它使用 `examples/mock-scripts/basic-run.json`，这是一个两轮 scripted mock：先读取 README，再明确完成。
 
-### Config Fields
+### 配置字段
 
-| Field | Type | Description |
-| ----- | ---- | ----------- |
-| `workspaceRoot` | string | Workspace root directory (relative to config file). |
-| `enabledTools` | string[] | Enabled tool names: `read_file`, `write_file`, `run_command`, `run_tests`. |
-| `testCommand` | string | Command executed by `run_tests` tool. |
-| `commandTimeoutMs` | number | Timeout for tool commands in milliseconds. |
-| `maxRounds` | number | Maximum agent decision rounds. |
-| `wallClockBudgetMs` | number | Maximum wall-clock time for a run. |
-| `feedbackRetryPolicy.noProgressThreshold` | number | Repeated identical action/result threshold for no-progress stop. |
-| `outputLimits.stdoutChars` | number | Max stdout characters stored in trace. |
-| `outputLimits.stderrChars` | number | Max stderr characters stored in trace. |
-| `outputLimits.fileContentChars` | number | Max file content characters stored in trace. |
-| `approvalPolicy.requireApprovalCommands` | string[] | Command prefixes that require human approval. |
-| `llm.provider` | `"scripted_mock"` \| `"openai_compatible"` | LLM provider type. |
-| `llm.mockScriptPath` | string | Path to mock script JSON (relative to config file). Required for `scripted_mock`. |
-| `llm.baseUrl` | string | Base URL for the OpenAI-compatible API. Only for `openai_compatible`. |
-| `llm.model` | string | Model name sent to the provider. Only for `openai_compatible`. |
-| `llm.credentialRef` | string | Credential reference name for key lookup. Only for `openai_compatible`. |
-| `llm.timeoutMs` | number | Request timeout in milliseconds. Only for `openai_compatible`. |
-| `memory.path` | string | Memory storage path (optional, defaults to `.harness/memory.json`). |
-| `trace.path` | string | Trace storage path (optional, defaults to `.harness/traces`). |
+| 字段 | 类型 | 说明 |
+| ---- | ---- | ---- |
+| `workspaceRoot` | string | 工作区根目录，相对于配置文件解析。 |
+| `enabledTools` | string[] | 启用的工具名：`read_file`、`write_file`、`run_command`、`run_tests`。 |
+| `testCommand` | string | `run_tests` 工具执行的命令。 |
+| `commandTimeoutMs` | number | 工具命令超时时间，单位为毫秒。 |
+| `maxRounds` | number | agent 最大决策轮数。 |
+| `wallClockBudgetMs` | number | 单次运行的最大墙钟时间。 |
+| `feedbackRetryPolicy.noProgressThreshold` | number | 判定重复相同动作/结果为无进展的阈值。 |
+| `outputLimits.stdoutChars` | number | 轨迹中保存的 stdout 最大字符数。 |
+| `outputLimits.stderrChars` | number | 轨迹中保存的 stderr 最大字符数。 |
+| `outputLimits.fileContentChars` | number | 轨迹中保存的文件内容最大字符数。 |
+| `approvalPolicy.requireApprovalCommands` | string[] | 必须人工审批的命令前缀。 |
+| `llm.provider` | `"scripted_mock"` \| `"openai_compatible"` | LLM Provider 类型。 |
+| `llm.mockScriptPath` | string | mock 脚本 JSON 路径，相对于配置文件解析；`scripted_mock` 必填。 |
+| `llm.baseUrl` | string | OpenAI-compatible API 的基础 URL，仅用于 `openai_compatible`。 |
+| `llm.model` | string | 发送给 Provider 的模型名，仅用于 `openai_compatible`。 |
+| `llm.credentialRef` | string | 用于查找密钥的凭据引用名，仅用于 `openai_compatible`。 |
+| `llm.timeoutMs` | number | 请求超时时间，单位为毫秒，仅用于 `openai_compatible`。 |
+| `memory.path` | string | 记忆存储路径，可选，默认 `.harness/memory.json`。 |
+| `trace.path` | string | 轨迹存储路径，可选，默认 `.harness/traces`。 |
 
-### Scripted Mock Config
+### Scripted Mock 配置
 
 ```json
 "llm": { "provider": "scripted_mock", "mockScriptPath": "examples/mock-scripts/basic-run.json" }
 ```
 
-### OpenAI-Compatible Config
+### OpenAI-Compatible 配置
 
 ```json
 "llm": {
@@ -167,76 +167,76 @@ node dist/src/cli/index.js run "Inspect the project README" --config harness.con
 }
 ```
 
-The `credentialRef` field is the exact string used as the credential name with `provider credential set <ref>`, and as the exact environment variable or `.env` key. For example, `credentialRef: "OPENAI_API_KEY"` corresponds to:
+`credentialRef` 字段是 `provider credential set <ref>` 使用的精确凭据名称，同时也是环境变量或 `.env` 中使用的精确 key。例如，`credentialRef: "OPENAI_API_KEY"` 对应：
 
 ```sh
 harness provider credential set OPENAI_API_KEY
 ```
 
-or `.env`:
+或 `.env`：
 
 ```sh
 OPENAI_API_KEY=sk-...
 ```
 
-The `.env` file is plaintext — use OS keychain for production.
+`.env` 是明文文件；生产环境应优先使用操作系统钥匙串。
 
 ## WebUI
 
-### Public URL
+### 公网地址
 
 **https://nju-agentharness-demo.onrender.com/**
 
-### Local Start
+### 本地启动
 
 ```sh
 npm run build
 npm run start:web
 ```
 
-Open `http://127.0.0.1:3000` unless `PORT` is set.
+除非设置了 `PORT`，否则打开 `http://127.0.0.1:3000`。
 
-### Interface
+### 界面功能
 
-The WebUI is a thin operational surface over the same harness demo APIs. It displays:
+WebUI 是同一组 Harness demo API 之上的轻量操作界面，显示：
 
-- Scenario selector (four predefined scenarios)
-- Run button
-- Current run status and stop reason
-- Per-round trace: decision, action, governance result, tool result, feedback classification
-- Approve/Reject controls for pending approval runs
+- 场景选择器（四个预定义场景）
+- Run 按钮
+- 当前运行状态与停止原因
+- 每轮轨迹：决策、动作、治理结果、工具结果、反馈分类
+- 待审批运行的 Approve/Reject 控件
 
-### API Endpoints
+### API 端点
 
-| Method | Path | Description |
-| ------ | ---- | ----------- |
-| GET | `/` | WebUI HTML shell |
-| GET | `/healthz` | Health check → `{"status":"ok"}` |
-| GET | `/api/scenarios` | List predefined scenario IDs |
-| POST | `/api/run-demo` | Run a demo scenario `{"scenarioId":"<id>"}` |
-| GET | `/api/run/:id` | Read trace for a run |
-| POST | `/api/run/:id/approve` | Approve pending action `{"approvalId":"<id>"}` |
-| POST | `/api/run/:id/reject` | Reject pending action `{"approvalId":"<id>"}` |
+| 方法 | 路径 | 说明 |
+| ---- | ---- | ---- |
+| GET | `/` | WebUI HTML 外壳 |
+| GET | `/healthz` | 健康检查 → `{"status":"ok"}` |
+| GET | `/api/scenarios` | 列出预定义场景 ID |
+| POST | `/api/run-demo` | 运行演示场景 `{"scenarioId":"<id>"}` |
+| GET | `/api/run/:id` | 读取指定运行的轨迹 |
+| POST | `/api/run/:id/approve` | 批准待审批动作 `{"approvalId":"<id>"}` |
+| POST | `/api/run/:id/reject` | 拒绝待审批动作 `{"approvalId":"<id>"}` |
 
-### Security Boundaries
+### 安全边界
 
-- **Mock-only:** Public demo mode registers no real providers and makes no outbound LLM calls.
-- **Predefined scenarios only:** Only the four predefined scenario IDs are accepted. Arbitrary scenario IDs, user commands, project paths, mock scripts, uploads, and real provider configs are rejected with HTTP 400.
-- **Disposable workspace:** Each demo session uses an isolated temporary workspace.
-- **No accounts, no persistence:** Sessions are in-process and temporary. Run history and trace data are not persisted across service restarts.
+- **仅 mock：** 公网 demo 模式不注册真实 Provider，也不会发出任何外部 LLM 请求。
+- **仅预定义场景：** 只接受四个预定义场景 ID。任意场景 ID、用户命令、项目路径、mock 脚本、上传内容和真实 Provider 配置都会以 HTTP 400 拒绝。
+- **一次性工作区：** 每个 demo 会话使用独立的临时工作区。
+- **无账户、无持久化：** 会话仅存在于当前进程，服务重启后不会保留运行历史和轨迹数据。
 
-### Free Instance Notes
+### 免费实例说明
 
-- **Cold start:** The Render free instance spins down after ~15 minutes of inactivity. The first request may take 30–60 seconds.
-- **No persistent storage:** Trace data and run state exist only in memory during the current process lifetime.
+- **冷启动：** Render 免费实例在约 15 分钟无访问后休眠，第一次请求可能需要 30–60 秒。
+- **无持久化存储：** 轨迹数据和运行状态只存在于当前进程内存中。
 
-## Security Boundaries
+## 安全边界
 
-V0 is mock-first. Tests, CI, mechanism demos, and public-demo mode use `ScriptedMockLLM` and do not read credentials. Public-demo mode registers no real providers, accepts no arbitrary project paths, commands, mock scripts, uploads, or real provider config, and runs only predefined scenarios in disposable workspaces with restricted commands.
+V0 采用 mock-first 设计。测试、CI、机制演示和公网 demo 模式均使用 `ScriptedMockLLM`，不会读取凭据。公网 demo 模式不注册真实 Provider，不接受任意项目路径、命令、mock 脚本、上传内容或真实 Provider 配置，只会在一次性工作区中运行受限命令的预定义场景。
 
-Credentials for optional real-provider experiments are resolved through `CredentialStore`: OS keychain first, environment fallback, and `.env` development fallback with plaintext-risk warnings. Secrets must not be committed, printed, traced, or placed in harness config.
+可选的真实 Provider 实验通过 `CredentialStore` 解析凭据：优先读取操作系统钥匙串，其次读取环境变量，最后读取带明文风险提示的 `.env` 开发回退。密钥不得提交、打印、写入轨迹或放入 Harness 配置。
 
-Manage provider credentials through the CLI:
+通过 CLI 管理 Provider 凭据：
 
 ```sh
 harness provider credential set <ref>      # hidden input, stores in OS keychain
@@ -244,9 +244,9 @@ harness provider credential status <ref>   # reports present/missing, never the 
 harness provider credential clear <ref>    # removes the stored credential
 ```
 
-Config stores only `credentialRef`, never raw keys. OS keychain is the preferred store; environment variables and `.env` files are fallbacks. `.env` files are plaintext and carry a plaintext-risk warning.
+配置只保存 `credentialRef`，绝不保存原始 key。操作系统钥匙串是首选存储；环境变量和 `.env` 是回退方案。`.env` 为明文文件，存在明文泄露风险。
 
-## Testing
+## 测试
 
 ```sh
 npm test
@@ -254,33 +254,33 @@ npm run typecheck
 npm run ci:offline
 ```
 
-`npm run ci:offline` is the shared local and CI gate. It remains offline and mock-only.
+`npm run ci:offline` 是本地与 CI 共用的质量门，始终离线且仅使用 mock。
 
-## Distribution
+## 分发
 
-### Primary: Windows x64 Binary
+### 主要分发：Windows x64 二进制
 
-The primary distribution artifact is a single-file Windows x64 executable.
+主要分发产物是单文件 Windows x64 可执行程序。
 
-**Download from GitHub Release 1.0:** [https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0](https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0)
+**从 GitHub Release 1.0 下载：** [https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0](https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0)
 
-Release asset: `nju-agent-harness-win-x64.exe` (76,950,832 bytes, SHA-256 `B23EA583...`)
+Release 资产：`nju-agent-harness-win-x64.exe`（76,950,832 bytes，SHA-256 `B23EA583...`）
 
-**Download from GitHub Actions (secondary):** Go to the [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions), open the latest passing run, scroll to Artifacts, and download `nju-agent-harness-win-x64`.
+**从 GitHub Actions 下载（次选）：** 打开 [CI workflow](https://github.com/Dufunare/NJU-AgentHarness/actions)，进入最新通过的运行，在 Artifacts 区域下载 `nju-agent-harness-win-x64`。
 
-**Build from source:**
+**从源码构建：**
 
 ```sh
 npm run build:binary
 ```
 
-Expected artifact:
+预期产物：
 
 ```text
 artifacts/nju-agent-harness-win-x64.exe
 ```
 
-The Windows executable is unsigned. Windows SmartScreen or antivirus tools may warn on first run. Verify the artifact came from the final CI run, prefer the downloaded GitHub Actions artifact over local ad hoc builds, and run smoke commands before evaluation:
+Windows 可执行文件未签名。Windows SmartScreen 或杀毒软件首次运行时可能发出警告。请确认产物来自最终 CI 运行；相较于本地临时构建，应优先使用下载的 GitHub Actions 产物，并在验收前运行 smoke 命令：
 
 ```powershell
 .\artifacts\nju-agent-harness-win-x64.exe --version
@@ -289,11 +289,11 @@ The Windows executable is unsigned. Windows SmartScreen or antivirus tools may w
 .\artifacts\nju-agent-harness-win-x64.exe provider credential status TEST_CREDENTIAL
 ```
 
-Expected smoke exits are `0` for `--version` and `config validate`, `4` for the guardrail-block demo denial, and `1` for a missing `TEST_CREDENTIAL` status check.
+预期退出码：`--version` 和 `config validate` 为 `0`，guardrail-block demo 的拒绝为 `4`，缺失 `TEST_CREDENTIAL` 的状态检查为 `1`。
 
-### Additional: Docker (Linux x64, Render)
+### 附加分发：Docker（Linux x64、Render）
 
-Docker is an additional Linux x64 runtime and Render deployment path, not the primary distribution artifact. The Docker image is not pushed to a public registry.
+Docker 是附加的 Linux x64 运行与 Render 部署路径，不是主要分发产物。镜像未推送到公共 registry。
 
 ```sh
 docker build -t nju-agent-harness-demo:local .
@@ -301,90 +301,90 @@ docker run --rm -e PORT=3000 -p 3000:3000 nju-agent-harness-demo:local
 sh scripts/docker-smoke.sh
 ```
 
-## Deployment
+## 部署
 
-**Public mock-only WebUI:** [https://nju-agentharness-demo.onrender.com/](https://nju-agentharness-demo.onrender.com/)
+**公网 mock-only WebUI：** [https://nju-agentharness-demo.onrender.com/](https://nju-agentharness-demo.onrender.com/)
 
-The public demo exposes only predefined mock scenarios and does not accept arbitrary project paths, commands, uploaded repositories, real provider credentials, or real LLM calls.
+公网 demo 仅暴露预定义 mock 场景，不接受任意项目路径、命令、上传仓库、真实 Provider 凭据或真实 LLM 调用。
 
-### Render Deployment
+### Render 部署
 
-1. Create a Render Web Service from this repository with the included `render.yaml`.
-2. Keep it as a Docker web service with one instance and `MOCK_ONLY=true`.
-3. Deploy and verify `/healthz`.
-4. Run one predefined mock demo through the WebUI or `/api/run-demo`.
+1. 使用仓库中的 `render.yaml` 创建 Render Web Service。
+2. 保持 Docker Web Service、单实例与 `MOCK_ONLY=true`。
+3. 部署并验证 `/healthz`。
+4. 通过 WebUI 或 `/api/run-demo` 运行一个预定义 mock demo。
 
-See `docs/verification/render.md` for the full verification record.
+完整验证记录见 `docs/verification/render.md`。
 
-## CI and Delivery Evidence
+## CI 与交付证据
 
-**GitHub Actions** runs `npm run ci:offline`, `npm run demo:deterministic`, Docker build, Windows x64 binary build, Windows binary smoke, and artifact upload.
+**GitHub Actions** 执行 `npm run ci:offline`、`npm run demo:deterministic`、Docker 构建、Windows x64 二进制构建、Windows 二进制 smoke 以及 artifact 上传。
 
-**NJU GitLab CI** runs a `unit-test` job that calls the same `npm run ci:offline` and `npm run demo:deterministic`. NJU GitLab shared runners do not support privileged Docker-in-Docker, so Docker build is covered by GitHub Actions instead.
+**NJU GitLab CI** 运行名为 `unit-test` 的 job，调用相同的 `npm run ci:offline` 和 `npm run demo:deterministic`。NJU GitLab 共享 runner 不支持 privileged Docker-in-Docker，因此 Docker 构建由 GitHub Actions 覆盖。
 
-Final external evidence is tracked in:
-- `docs/verification/ci.md` — CI/CD pipeline and artifact evidence
-- `docs/verification/render.md` — Render public WebUI verification
-- `docs/verification/final-checklist.md` — Course requirement compliance matrix
+最终外部证据记录在：
+- `docs/verification/ci.md` — CI/CD 流水线与产物证据
+- `docs/verification/render.md` — Render 公网 WebUI 验证
+- `docs/verification/final-checklist.md` — 课程要求符合性矩阵
 
-## Third-party Dependencies and Licenses
+## 第三方依赖与许可证
 
-### Runtime
+### 运行时
 
-| Dependency | Purpose | License |
-| --- | --- | --- |
-| `@fastify/static` | Serve built WebUI assets from the Fastify server. | MIT |
-| `commander` | Define stable CLI commands and exit behavior. | MIT |
-| `dotenv` | Load optional local `.env` development credential fallback. | BSD-2-Clause |
-| `fastify` | Provide the Web API and health endpoint. | MIT |
-| `keytar` | Access the OS keychain for provider credentials. | MIT |
-| `zod` | Validate config, action, trace, and provider response shapes. | MIT |
+| 依赖 | 用途 | 许可证 |
+| ---- | ---- | ------ |
+| `@fastify/static` | 从 Fastify 服务提供已构建的 WebUI 静态资源。 | MIT |
+| `commander` | 定义稳定的 CLI 命令和退出行为。 | MIT |
+| `dotenv` | 加载可选的本地 `.env` 开发凭据回退。 | BSD-2-Clause |
+| `fastify` | 提供 Web API 与健康检查端点。 | MIT |
+| `keytar` | 访问操作系统钥匙串中的 Provider 凭据。 | MIT |
+| `zod` | 校验配置、动作、轨迹和 Provider 响应结构。 | MIT |
 
-### Web Build
+### Web 构建
 
-| Dependency | Purpose | License |
-| --- | --- | --- |
-| `react` | WebUI component library. | MIT |
-| `react-dom` | WebUI DOM rendering. | MIT |
-| `vite` | WebUI build tool. | MIT |
-| `@vitejs/plugin-react` | Vite React integration. | MIT |
+| 依赖 | 用途 | 许可证 |
+| ---- | ---- | ------ |
+| `react` | WebUI 组件库。 | MIT |
+| `react-dom` | WebUI DOM 渲染。 | MIT |
+| `vite` | WebUI 构建工具。 | MIT |
+| `@vitejs/plugin-react` | Vite 的 React 集成。 | MIT |
 
-### Test
+### 测试
 
-| Dependency | Purpose | License |
-| --- | --- | --- |
-| `vitest` | Test runner and assertion library. | MIT |
-| `@testing-library/react` | React component testing utilities. | MIT |
-| `@testing-library/jest-dom` | DOM-specific matchers for tests. | MIT |
-| `jsdom` | Browser-like DOM environment for WebUI tests. | MIT |
+| 依赖 | 用途 | 许可证 |
+| ---- | ---- | ------ |
+| `vitest` | 测试运行器与断言库。 | MIT |
+| `@testing-library/react` | React 组件测试工具。 | MIT |
+| `@testing-library/jest-dom` | 测试使用的 DOM 专用 matcher。 | MIT |
+| `jsdom` | WebUI 测试使用的类浏览器 DOM 环境。 | MIT |
 
-### Packaging
+### 打包
 
-| Dependency | Purpose | License |
-| --- | --- | --- |
-| `@yao-pkg/pkg` | Package Node.js project into a single-file executable. | MIT |
-| `typescript` | TypeScript compiler and type checker. | Apache-2.0 |
-| `@types/node` | TypeScript type definitions for Node.js. | MIT |
-| `@types/react` | TypeScript type definitions for React. | MIT |
-| `@types/react-dom` | TypeScript type definitions for React DOM. | MIT |
+| 依赖 | 用途 | 许可证 |
+| ---- | ---- | ------ |
+| `@yao-pkg/pkg` | 将 Node.js 项目打包为单文件可执行程序。 | MIT |
+| `typescript` | TypeScript 编译器与类型检查器。 | Apache-2.0 |
+| `@types/node` | Node.js 的 TypeScript 类型定义。 | MIT |
+| `@types/react` | React 的 TypeScript 类型定义。 | MIT |
+| `@types/react-dom` | React DOM 的 TypeScript 类型定义。 | MIT |
 
-## Directory Structure
+## 目录结构
 
 ```text
-src/                  Harness core, providers, governance, tools, feedback, CLI, and Web API
+src/                  Harness 核心、Provider、治理、工具、反馈、CLI 与 Web API
 src/web/app/          React WebUI
-tests/                Offline Vitest coverage for mechanisms, packaging, CI, and docs
-examples/mock-scripts/ Deterministic ScriptedMockLLM demo scripts
-scripts/              Binary, deterministic demo, and Docker smoke helpers
-docs/verification/    Final CI/CD and deployment evidence
-artifacts/            Local/CI binary output, not committed
-SPEC.md               Approved V0 specification
-PLAN.md               Task-by-task implementation plan
-AGENT_LOG.md          Process evidence
-SPEC_PROCESS.md       Spec and plan process record
-REFLECTION.md         Student-authored 1500-2500 Chinese-character reflection skeleton
+tests/                机制、打包、CI 与文档的离线 Vitest 测试
+examples/mock-scripts/ 确定性的 ScriptedMockLLM demo 脚本
+scripts/              二进制、确定性 demo 与 Docker smoke 辅助脚本
+docs/verification/    最终 CI/CD 与部署证据
+artifacts/            本地/CI 二进制输出，不提交
+SPEC.md               已批准的 V0 规约
+PLAN.md               按任务拆分的实现计划
+AGENT_LOG.md          过程证据
+SPEC_PROCESS.md       SPEC 与 PLAN 的生成过程记录
+REFLECTION.md         学生本人撰写的 1500–2500 中文字反思骨架
 ```
 
-## Known Limits
+## 已知限制
 
-V0 intentionally excludes MCP, Skills, multi-agent orchestration, parallel scheduling, vector memory, complex RAG, global registries, a full Agent OS, and production-grade real provider management. The OpenAI-compatible provider is experimental and tested only through mock HTTP transport.
+V0 有意排除 MCP、Skills、多 agent 编排、并行调度、向量记忆、复杂 RAG、全局 registry、完整 Agent OS 和生产级真实 Provider 管理。OpenAI-compatible Provider 仍处于实验状态，仅通过 mock HTTP transport 测试。

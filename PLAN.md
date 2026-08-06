@@ -1,50 +1,50 @@
-# Coding Agent Harness V0 Implementation Plan
+# Coding Agent Harness V0 实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **供 agentic worker 使用：** 必须使用 `superpowers:subagent-driven-development`（推荐）或 `superpowers:executing-plans`，按任务逐项实施本计划。步骤使用 checkbox（`- [ ]`）语法跟踪。
 
-**Goal:** Build the course-deliverable AI4SE Coding Agent Harness V0: a minimal deterministic coding harness whose core contribution is feedback reinjection, retry, and no-progress termination.
+**目标：** 构建满足课程交付要求的 AI4SE Coding Agent Harness V0：一个最小、确定性的 Coding Harness，其核心贡献是反馈再注入、重试与无进展终止。
 
-**Architecture:** Implement one UI-agnostic `HarnessCore` and reuse it from CLI, WebUI, demos, and tests. Keep modules small: config, data model, action parsing, LLM providers, tools, governance, approval state, memory, trace, feedback, core loop, CLI, Web API/UI, packaging, and CI. `ScriptedMockLLM` is the deterministic baseline; the OpenAI-compatible provider is experimental and tested only through mock HTTP transport.
+**架构：** 实现一个与 UI 无关的 `HarnessCore`，由 CLI、WebUI、demo 和测试共同复用。模块保持小而清晰：config、data model、action parsing、LLM Provider、tools、governance、approval state、memory、trace、feedback、core loop、CLI、Web API/UI、packaging 与 CI。`ScriptedMockLLM` 是确定性基线；OpenAI-compatible Provider 为实验性能力，只通过 mock HTTP transport 测试。
 
-**Tech Stack:** Node.js 22 LTS, TypeScript strict mode, ESM with `NodeNext` module/moduleResolution and `.js` relative imports in emitted server code, Vitest, Zod, Commander, Fastify, Vite + React + TypeScript with `react-jsx`, `@types/react`, `@types/react-dom`, Open Design operational-tool guidance, `@yao-pkg/pkg` for the tested single-file Windows x64 executable, Linux x64 Docker, Render Docker Web Service mock-only deployment, GitHub Actions, and NJU GitLab CI.
+**技术栈：** Node.js 22 LTS、TypeScript strict mode、ESM（`NodeNext` module/moduleResolution，服务端相对 import 使用 `.js` 后缀）、Vitest、Zod、Commander、Fastify、Vite + React + TypeScript（`react-jsx`、`@types/react`、`@types/react-dom`）、Open Design 操作工具指导、`@yao-pkg/pkg` 单文件 Windows x64 可执行程序、Linux x64 Docker、Render Docker Web Service mock-only 部署、GitHub Actions 与 NJU GitLab CI。
 
-## Global Constraints
+## 全局约束
 
-- Do not implement MCP, Skill systems, multi-agent orchestration, parallel scheduling, read/write locking, vector memory, embedding retrieval, complex RAG, cross-project registries, full Agent OS behavior, or production-grade real provider management.
-- All core tests, mechanism demos, and CI checks must pass without network access and without real LLM credentials.
-- `ScriptedMockLLM` is the deterministic runtime baseline; its input assertions must prove feedback was reinjected before corrective actions are returned.
-- Real-provider protocol conversion is tested through mock HTTP transport only.
-- `GovernanceDecision.kind` is exactly `allow | deny | requires_approval`.
-- Governance performs policy judgment and approval state transition only; it does not execute tools and does not depend on the LLM.
-- Command timeout is represented by `ToolResult.status = "timeout"` and `FeedbackResult.classification = "timeout"`.
-- Passing tests are feedback only; completion requires an explicit later `done` action.
-- `invalid_action` is feedback and does not directly stop the run; repeated invalid actions stop through retry/no-progress policy.
-- `run_tests` is an explicit agent tool action and executes only `config.testCommand`; the agent cannot override that command through arguments.
-- `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars` bound tool results, traces, and feedback excerpts.
-- Memory, trace, and pending approvals default to protected `.harness/` paths; agent-requested `write_file` cannot modify `.harness/`.
-- Credentials are stored through `CredentialStore`; config stores only `credentialRef`, never raw keys.
-- Public-demo mode registers no real providers, reads no credentials, exposes only predefined scenarios, accepts no user commands or project paths, uses disposable workspaces, and command execution is restricted by an explicit allowlist.
-- Primary distribution is a tested single-file Windows x64 executable. Docker is an additional Linux runtime and Render deployment path built from source.
-- Approval approve/reject APIs require both `runId` and public `approvalId`; CLI/Web layers must pass the generation token from `RunResult.approvalId` and must not inspect private approval-store files.
-- Each independent `HarnessCore.run()` starts with fresh retry/no-progress state; approval resume restores the persisted pending run state.
-- Every formal task must use TDD: failing test, observed failure, minimal implementation, passing verification, review, commit.
+- 不实现 MCP、Skill 系统、多 agent 编排、并行调度、读写锁、向量记忆、embedding 检索、复杂 RAG、跨项目 registry、完整 Agent OS 或生产级真实 Provider 管理。
+- 所有核心测试、机制 demo 与 CI 检查必须在无网络、无真实 LLM 凭据时通过。
+- `ScriptedMockLLM` 是确定性运行基线；其输入断言必须证明修正动作返回前，反馈已经重新注入。
+- 真实 Provider 协议转换只通过 mock HTTP transport 测试。
+- `GovernanceDecision.kind` 精确限定为 `allow | deny | requires_approval`。
+- Governance 只负责策略判断和审批状态转换，不执行工具，也不依赖 LLM。
+- 命令超时表示为 `ToolResult.status = "timeout"` 和 `FeedbackResult.classification = "timeout"`。
+- 测试通过只是反馈；必须由后续显式 `done` 动作完成运行。
+- `invalid_action` 是反馈，不直接停止运行；重复非法动作由 retry/no-progress 策略终止。
+- `run_tests` 是显式 agent 工具动作，只执行 `config.testCommand`，agent 不能通过参数覆盖该命令。
+- `outputLimits.stdoutChars`、`outputLimits.stderrChars`、`outputLimits.fileContentChars` 限制工具结果、轨迹和反馈摘要。
+- Memory、trace 与 pending approval 默认位于受保护的 `.harness/` 路径；agent 请求的 `write_file` 不能修改 `.harness/`。
+- 凭据通过 `CredentialStore` 存储；配置只保存 `credentialRef`，绝不保存原始 key。
+- public-demo 模式不注册真实 Provider、不读取凭据，只暴露预定义场景，不接受用户命令或项目路径，使用一次性工作区，并通过显式 allowlist 限制命令执行。
+- 主要分发是经过测试的单文件 Windows x64 可执行程序。Docker 是从源码构建的附加 Linux 运行与 Render 部署路径。
+- 审批 approve/reject API 同时要求 `runId` 和公开 `approvalId`；CLI/Web 层必须传递 `RunResult.approvalId` 中的 generation token，不得读取私有 approval-store 文件。
+- 每次独立 `HarnessCore.run()` 使用全新的 retry/no-progress state；审批恢复使用持久化的 pending run state。
+- 每个正式任务必须使用 TDD：失败测试、观察 RED、最小实现、通过验证、审查、提交。
 
 ---
 
-## Pre-Implementation Gate: Cold-Start Validation
+## 实现前门禁：冷启动验证
 
-This gate happens after SPEC/PLAN consistency review and before Task 1. It is not an implementation task.
+该门禁在 SPEC/PLAN 一致性审查后、Task 1 前执行，不属于实现任务。
 
-- [ ] Give a fresh different-type non-primary agent only `SPEC.md`, `PLAN.md`, and the repository tree.
-- [ ] Start it in a new session with no imported conversation history, memory, or oral explanation.
-- [ ] Ask it to attempt 1-2 dependency-ready early tasks, recommended Task 1 and Task 2.
-- [ ] Tell it to pause immediately when uncertain rather than guessing.
-- [ ] Record every ambiguity, false start, or missing interface in `SPEC_PROCESS.md`.
-- [ ] Record its code artifacts and whether the cold-start worktree is retained or discarded.
-- [ ] Revise `SPEC.md` or `PLAN.md` if the cold-start result exposes a real ambiguity.
-- [ ] Obtain human confirmation before formal Task 1 begins.
+- [ ] 只向一个全新、不同类型、非主 agent 提供 `SPEC.md`、`PLAN.md` 和仓库树。
+- [ ] 在新会话启动，不导入先前对话历史、记忆或口头解释。
+- [ ] 要求其尝试 1–2 个依赖已满足的早期任务，推荐 Task 1 与 Task 2。
+- [ ] 告知其遇到不确定立即暂停，不得猜测。
+- [ ] 将所有歧义、错误开端或缺失接口记录到 `SPEC_PROCESS.md`。
+- [ ] 记录其代码产物，以及冷启动 worktree 被保留还是丢弃。
+- [ ] 若冷启动发现真实歧义，修订 `SPEC.md` 或 `PLAN.md`。
+- [ ] 正式 Task 1 前取得人工确认。
 
-Expected evidence in `SPEC_PROCESS.md`:
+`SPEC_PROCESS.md` 中的预期证据：
 
 ```markdown
 ## YYYY-MM-DD - Cold-start Validation
@@ -58,24 +58,24 @@ Expected evidence in `SPEC_PROCESS.md`:
 - Human confirmation:
 ```
 
-## Formal Implementation Protocol
+## 正式实施协议
 
-For each formal task:
+每个正式任务均需：
 
-- [ ] Use a feature branch or one of these implementation worktrees when execution starts: `feature/core-loop`, `feature/governance`, `feature/feedback`, `feature/integration`, or `feature/delivery`.
-- [ ] Use a fresh subagent for the task when using subagent-driven development.
-- [ ] Write failing tests first and run the narrow failing command.
-- [ ] Implement the minimum real behavior needed to pass the test.
-- [ ] Run the narrow test, then the relevant regression command.
-- [ ] Review SPEC compliance and code quality before commit.
-- [ ] Fix critical review findings before moving on.
-- [ ] Check off the task in `PLAN.md` and attach the commit hash.
-- [ ] Record human modifications in `AGENT_LOG.md`.
-- [ ] Maintain one PR per worktree; each PR description names the subagent used and any human modifications.
+- [ ] 在开始执行时使用 feature branch，或使用以下实施 worktree：`feature/core-loop`、`feature/governance`、`feature/feedback`、`feature/integration`、`feature/delivery`。
+- [ ] 使用 subagent-driven development 时，每个任务使用新的 subagent。
+- [ ] 先编写失败测试并运行窄范围失败命令。
+- [ ] 实现使测试通过所需的最小真实行为。
+- [ ] 运行窄范围测试，再运行相关回归命令。
+- [ ] 提交前审查 SPEC 符合性和代码质量。
+- [ ] 进入下一任务前修复 critical review finding。
+- [ ] 在 `PLAN.md` 勾选任务并附上 commit hash。
+- [ ] 在 `AGENT_LOG.md` 记录人工修改。
+- [ ] 每个 worktree 保持一个 PR；PR 描述列出使用的 subagent 与人工修改。
 
-Do not create one worktree per task. Use the five worktrees above to keep related state together while still using fresh task agents.
+不要为每个 Task 创建一个 worktree。使用以上五个 worktree 聚合相关状态，同时保持每个任务由新的 agent 执行。
 
-## Dependency And Worktree Map
+## 依赖与 Worktree 映射
 
 ```text
 Tasks 1-4:   feature/core-loop
@@ -85,23 +85,23 @@ Tasks 8-9:   feature/integration
 Tasks 10-17: feature/delivery
 ```
 
-Task dependencies:
+任务依赖：
 
-- Task 1 blocks all implementation tasks.
-- Task 2 depends on Task 1.
-- Task 3 depends on Tasks 1-2.
-- Task 4 depends on Tasks 1-3.
-- Task 5 depends on Tasks 1-4.
-- Tasks 6 and 7 depend on Tasks 1-4 and may run in parallel with Task 5.
-- Merge governance and feedback PRs before Task 8.
-- After `feature/governance` and `feature/feedback` are merged, create `feature/integration` from latest `main` for Tasks 8-9.
-- Task 8 depends on Tasks 5-7.
-- Task 9 depends on Task 8.
-- Tasks 10-11 depend on Task 3 and may run before Task 8 if interfaces are stable.
-- Tasks 12-13 depend on Task 8.
-- Tasks 14-17 depend on Tasks 9-13.
+- Task 1 阻塞所有实现任务。
+- Task 2 依赖 Task 1。
+- Task 3 依赖 Tasks 1–2。
+- Task 4 依赖 Tasks 1–3。
+- Task 5 依赖 Tasks 1–4。
+- Tasks 6 和 7 依赖 Tasks 1–4，可与 Task 5 并行。
+- Task 8 前先合并 governance 与 feedback PR。
+- `feature/governance` 与 `feature/feedback` 合并后，从最新 `main` 创建 `feature/integration`，执行 Tasks 8–9。
+- Task 8 依赖 Tasks 5–7。
+- Task 9 依赖 Task 8。
+- Tasks 10–11 依赖 Task 3；若接口稳定，可在 Task 8 前执行。
+- Tasks 12–13 依赖 Task 8。
+- Tasks 14–17 依赖 Tasks 9–13。
 
-## File Structure
+## 文件结构
 
 ```text
 package.json
@@ -152,11 +152,9 @@ docs/verification/ci.md
 REFLECTION.md
 ```
 
-## Core Interfaces
+## 核心接口
 
-These names are shared across tasks and must not drift:
-
-The block below is the final cross-task contract, not a list of symbols that Task 1 must place in `src/types.ts`. Task 1 owns shared type/interface declarations only. Each runtime symbol is implemented only in its owning task and module.
+以下名称是跨任务最终契约，不得漂移。该代码块不是要求 Task 1 将所有 runtime symbol 都放入 `src/types.ts`；Task 1 只负责共享类型与接口声明，每个 runtime symbol 只在其归属任务与模块中实现。
 
 ```ts
 export type ToolName = "read_file" | "write_file" | "run_command" | "run_tests";
@@ -440,14 +438,14 @@ export class HarnessCore {
 }
 ```
 
-## Task 1: Engineering Scaffold, Lockfile, and Shared Data Model
+## Task 1：工程脚手架、Lockfile 与共享数据模型
 
-**Files:** create `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `src/types.ts`, `tests/types/types.test.ts`.
+**文件：** 创建 `package.json`、`package-lock.json`、`tsconfig.json`、`vitest.config.ts`、`src/types.ts`、`tests/types/types.test.ts`。
 
-**Interfaces:** produces strict TypeScript project, `npm ci`, `npm run typecheck`, `npm test`, `npm run ci:offline`, and the shared types listed above.
+**接口产物：** strict TypeScript 项目、`npm ci`、`npm run typecheck`、`npm test`、`npm run ci:offline`，以及上面列出的共享类型。
 
-- [x] Write `tests/types/types.test.ts` using production imports, `satisfies`, and `@ts-expect-error`; do not test union types by copying allowed values into hand-written arrays.
-- [x] Include these type-contract checks:
+- [x] 使用 production import、`satisfies` 和 `@ts-expect-error` 编写 `tests/types/types.test.ts`；不得通过手写允许值数组复制 union 类型来测试。
+- [x] 包含以下类型契约检查：
 
 ```ts
 import type { GovernanceDecision, RunResult, RunStopReason } from "../../src/types.js";
@@ -471,10 +469,10 @@ const validResult = {
 } satisfies RunResult;
 ```
 
-- [x] Run `npm test -- tests/types/types.test.ts`; expected failure before scaffold exists.
-- [x] Run `npm install` once to create `package-lock.json`. Dependencies: `zod`, `commander`, `fastify`, `@fastify/static`, `dotenv`, `keytar`. Dev dependencies: `typescript`, `vitest`, `vite`, `@vitejs/plugin-react`, `react`, `react-dom`, `@types/node`, `@types/react`, `@types/react-dom`, `@testing-library/react`, `@testing-library/jest-dom`, `jsdom`, `@yao-pkg/pkg`.
-- [x] Configure `package.json` scripts exactly as `build:server`, `build:web`, `build`, `start:web`, `build:binary`, `typecheck`, `test`, and `ci:offline`.
-- [x] Use this script contract in `package.json`:
+- [x] 运行 `npm test -- tests/types/types.test.ts`；脚手架不存在时预期失败。
+- [x] 运行一次 `npm install` 生成 `package-lock.json`。Dependencies：`zod`、`commander`、`fastify`、`@fastify/static`、`dotenv`、`keytar`。Dev dependencies：`typescript`、`vitest`、`vite`、`@vitejs/plugin-react`、`react`、`react-dom`、`@types/node`、`@types/react`、`@types/react-dom`、`@testing-library/react`、`@testing-library/jest-dom`、`jsdom`、`@yao-pkg/pkg`。
+- [x] 在 `package.json` 中精确定义 `build:server`、`build:web`、`build`、`start:web`、`build:binary`、`typecheck`、`test` 和 `ci:offline`。
+- [x] 在 `package.json` 中使用以下 script 契约：
 
 ```json
 {
@@ -491,40 +489,40 @@ const validResult = {
 }
 ```
 
-- [x] Configure `tsconfig.json` with `module: "NodeNext"`, `moduleResolution: "NodeNext"`, `jsx: "react-jsx"`, strict mode, and `include: ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]`. Use `.js` suffixes in relative TypeScript imports that emit to Node ESM.
-- [x] Configure Vitest projects or per-file environment so WebUI tests run in `jsdom` and core/server tests run in Node.
-- [x] Implement `src/types.ts` with shared types and interfaces only.
-- [x] Do not provide executable implementations or throwing stubs for `parseAgentResponse` or `HarnessCore`; their runtime definitions belong to Task 3 and Task 8.
-- [x] After scaffold green, demonstrate at least one genuine type-contract RED before completion by temporarily applying one invalid type change, confirming `npm run typecheck` fails because of `@ts-expect-error` or `satisfies`, then restoring the correct type and rerunning green.
-- [x] Run `npm ci`, `npm run typecheck`, and `npm test -- tests/types/types.test.ts`; expected pass.
-- [x] Commit: `chore: scaffold harness project`.
+- [x] 配置 `tsconfig.json`：`module: "NodeNext"`、`moduleResolution: "NodeNext"`、`jsx: "react-jsx"`、strict mode，并包含 `src/**/*.ts`、`src/**/*.tsx`、`tests/**/*.ts`、`tests/**/*.tsx`、`vitest.config.ts`。会输出到 Node ESM 的相对 TypeScript import 使用 `.js` 后缀。
+- [x] 配置 Vitest project 或按文件指定环境，使 WebUI 测试运行于 `jsdom`，core/server 测试运行于 Node。
+- [x] `src/types.ts` 只实现共享类型与接口。
+- [x] 不为 `parseAgentResponse` 或 `HarnessCore` 提供可执行实现或抛错 stub；其 runtime 定义分别属于 Task 3 和 Task 8。
+- [x] 脚手架 GREEN 后，临时应用至少一个真实的非法类型改动，证明 `npm run typecheck` 因 `@ts-expect-error` 或 `satisfies` 而 RED；随后恢复正确类型并重新 GREEN。
+- [x] 运行 `npm ci`、`npm run typecheck`、`npm test -- tests/types/types.test.ts`；预期 PASS。
+- [x] 提交：`chore: scaffold harness project`。
 
+Task 1 完成提交：`7fb9eb996021e0d3ad416daf12f67f574a95bcdc`。
 
-Task 1 completion commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc`.
-## Task 2: Config Loader, Defaults, and Output Limits
+## Task 2：Config Loader、默认值与输出限制
 
-**Files:** create `src/config/schema.ts`, `src/config/loadConfig.ts`, `harness.config.example.json`, `tests/config/config.test.ts`.
+**文件：** 创建 `src/config/schema.ts`、`src/config/loadConfig.ts`、`harness.config.example.json`、`tests/config/config.test.ts`。
 
-**Interfaces:** `loadConfig(configPath: string): Promise<HarnessConfig>` normalizes paths relative to config file directory and rejects raw secrets.
+**接口：** `loadConfig(configPath: string): Promise<HarnessConfig>` 相对于配置文件目录标准化路径，并拒绝原始 secret。
 
-- [x] Write tests for valid config including `testCommand` and `outputLimits`, relative path normalization, missing `testCommand`, invalid output limit, raw `apiKey`, and memory/trace paths outside workspace.
-- [x] Write tests proving `memory` and `trace` may be omitted from `HarnessConfigInput` and default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
-- [x] Write tests proving explicit relative `memory.path` and `trace.path` resolve relative to the config file directory and must still land inside the workspace.
-- [x] Write tests proving every config object is strict and unknown fields are rejected.
-- [x] Write tests proving sensitive keys are recursively rejected in nested objects before Zod parsing strips anything.
-- [x] Sensitive-key tests must normalize each object key by lowercasing and removing `_`, `-`, and `.` characters; reject exact normalized keys `apikey`, `token`, `secret`, and `password`; do not reject substring-only keys such as `tokenLimit`.
-- [x] Use `os.tmpdir()` and `path.join()` for all test paths, and remove temp directories in `afterEach` or `finally`.
-- [x] Run `npm test -- tests/config/config.test.ts`; expected failure.
-- [x] Implement Zod schema with required `testCommand`, `outputLimits.stdoutChars`, `outputLimits.stderrChars`, and `outputLimits.fileContentChars`.
-- [x] Mark every Zod config object `.strict()` so unknown fields are rejected by policy.
-- [x] Recursively scan the raw parsed JSON for sensitive key names before schema parsing using the exact normalization algorithm above.
-- [x] Define `HarnessConfigInput` with optional `memory.path` and `trace.path`; define normalized `HarnessConfig` with required absolute `memory.path` and `trace.path`.
-- [x] Resolve `workspaceRoot` relative to the config file directory.
-- [x] Resolve explicit `llm.mockScriptPath`, `memory.path`, and `trace.path` relative to the config file directory.
-- [x] If `memory` or `trace` is omitted, default to `<canonicalWorkspace>/.harness/memory.json` and `<canonicalWorkspace>/.harness/traces`.
-- [x] Ensure explicit and default runtime paths are inside the workspace after normalization.
-- [x] Use lexical normalization for non-existing config-owned paths in Task 2; full symlink escape and nearest-existing-parent canonicalization for tool paths belongs to Task 5 governance.
-- [x] Update `harness.config.example.json` with:
+- [x] 为合法配置编写测试，覆盖 `testCommand` 和 `outputLimits`、相对路径标准化、缺失 `testCommand`、非法输出限制、原始 `apiKey`、越出工作区的 memory/trace path。
+- [x] 证明 `HarnessConfigInput` 可省略 `memory` 和 `trace`，并默认到 `<canonicalWorkspace>/.harness/memory.json` 与 `<canonicalWorkspace>/.harness/traces`。
+- [x] 证明显式相对 `memory.path` 和 `trace.path` 相对于配置文件目录解析，且必须仍位于工作区内。
+- [x] 证明所有配置对象均为 strict，未知字段被拒绝。
+- [x] 证明 Zod 解析剥离字段前，嵌套对象中的敏感 key 会被递归拒绝。
+- [x] 敏感 key 测试将对象 key 转小写并移除 `_`、`-`、`.`；精确拒绝规范化后的 `apikey`、`token`、`secret`、`password`，但不拒绝 `tokenLimit` 等仅包含子串的 key。
+- [x] 所有测试路径使用 `os.tmpdir()` 和 `path.join()`，并在 `afterEach` 或 `finally` 中删除临时目录。
+- [x] 运行 `npm test -- tests/config/config.test.ts`；预期失败。
+- [x] 实现 Zod schema，要求 `testCommand`、`outputLimits.stdoutChars`、`outputLimits.stderrChars`、`outputLimits.fileContentChars`。
+- [x] 每个 Zod 配置对象使用 `.strict()`，按策略拒绝未知字段。
+- [x] 在 schema 解析前，使用上述精确规范化算法递归扫描原始 JSON 的敏感 key。
+- [x] 定义可选 `memory.path`、`trace.path` 的 `HarnessConfigInput`；定义要求绝对 `memory.path`、`trace.path` 的规范化 `HarnessConfig`。
+- [x] 相对于配置文件目录解析 `workspaceRoot`。
+- [x] 相对于配置文件目录解析显式 `llm.mockScriptPath`、`memory.path`、`trace.path`。
+- [x] 省略 `memory` 或 `trace` 时，默认到 `<canonicalWorkspace>/.harness/memory.json` 和 `<canonicalWorkspace>/.harness/traces`。
+- [x] 规范化后，确保显式与默认 runtime path 均位于工作区内。
+- [x] Task 2 对不存在的 config-owned path 使用 lexical normalization；工具路径的完整 symlink escape 和 nearest-existing-parent canonicalization 属于 Task 5 governance。
+- [x] 将 `harness.config.example.json` 更新为：
 
 ```json
 {
@@ -543,468 +541,479 @@ Task 1 completion commit: `7fb9eb996021e0d3ad416daf12f67f574a95bcdc`.
 }
 ```
 
-- [x] Run `npm test -- tests/config/config.test.ts` and `npm run typecheck`; expected pass.
-- [x] Commit: `feat: add validated harness config`.
+- [x] 运行 `npm test -- tests/config/config.test.ts` 和 `npm run typecheck`；预期 PASS。
+- [x] 提交：`feat: add validated harness config`。
 
+Task 2 完成提交：`def876b37cee1392ae256390f8588606594aa7cc`。
 
-Task 2 completion commit: `def876b37cee1392ae256390f8588606594aa7cc`.
-## Task 3: Action Parsing and ScriptedMockLLM
+## Task 3：动作解析与 ScriptedMockLLM
 
-**Files:** create `src/llm/provider.ts`, `src/llm/actionParser.ts`, `src/llm/scriptedMock.ts`, `tests/llm/actionParser.test.ts`, `tests/llm/scriptedMock.test.ts`.
+**文件：** 创建 `src/llm/provider.ts`、`src/llm/actionParser.ts`、`src/llm/scriptedMock.ts`、`tests/llm/actionParser.test.ts`、`tests/llm/scriptedMock.test.ts`。
 
-**Interfaces:** `LLMProvider.next(input): Promise<LlmOutput>`; `parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision`; `ScriptedMockLLM.next(input): Promise<LlmOutput>`.
+**接口：** `LLMProvider.next(input): Promise<LlmOutput>`；`parseAgentResponse(output: LlmOutput, enabledTools: ToolName[], round: number): AgentDecision`；`ScriptedMockLLM.next(input): Promise<LlmOutput>`。
 
-- [x] Write parser tests for `done`, valid tool call, unknown tool, disabled tool, invalid JSON, missing fields, invalid args, and `run_tests` with extra `command`. Invalid responses must return nested `AgentDecision.action.type = "invalid"` rather than throwing.
-- [x] Write mock tests where a second script step only returns after `feedbackClassification: "test_failure"` and `contextContains: "TEST_FAILURE"` are present.
-- [x] Write a mock/parser integration test proving `ScriptedMockLLM.next()` returns raw `LlmOutput`.
-- [x] In the same test, pass that output to `parseAgentResponse()` and assert the parsed nested decision shape.
-- [x] Run `npm test -- tests/llm`; expected failure.
-- [x] Implement Zod action schemas and redaction-ready raw capture.
-- [x] Define strict tool argument schemas: `read_file { path }`, `write_file { path, content }`, `run_command { command }`, and `run_tests {}`.
-- [x] Implement `ScriptedMockLLM` input assertions: `feedbackClassification`, `contextContains`, `lastTool`, and `lastStopReason`.
-- [x] Run `npm test -- tests/llm` and `npm run typecheck`; expected pass.
-- [x] Commit: `feat: add deterministic llm contracts`.
+- [x] 为 `done`、合法 tool call、未知工具、禁用工具、非法 JSON、缺失字段、非法参数以及带额外 `command` 的 `run_tests` 编写 parser 测试。非法响应必须返回嵌套 `AgentDecision.action.type = "invalid"`，而不是抛异常。
+- [x] 编写 mock 测试：第二个 script step 仅在输入出现 `feedbackClassification: "test_failure"` 和 `contextContains: "TEST_FAILURE"` 后返回。
+- [x] 编写 mock/parser 集成测试，证明 `ScriptedMockLLM.next()` 返回原始 `LlmOutput`。
+- [x] 在同一测试中，将该输出传给 `parseAgentResponse()`，并断言解析后的嵌套 decision shape。
+- [x] 运行 `npm test -- tests/llm`；预期失败。
+- [x] 实现 Zod action schema 与可脱敏的 raw capture。
+- [x] 定义严格工具参数 schema：`read_file { path }`、`write_file { path, content }`、`run_command { command }`、`run_tests {}`。
+- [x] 实现 `ScriptedMockLLM` 输入断言：`feedbackClassification`、`contextContains`、`lastTool`、`lastStopReason`。
+- [x] 运行 `npm test -- tests/llm` 和 `npm run typecheck`；预期 PASS。
+- [x] 提交：`feat: add deterministic llm contracts`。
 
+Task 3 完成提交：`2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`。
 
-Task 3 completion commit: `2b7ea07027eb32eda41b09d9ab9e4e0e9ae52190`.
-## Task 4: Tool Registry, File Tools, Command Tools, and run_tests
+## Task 4：Tool Registry、文件工具、命令工具与 run_tests
 
-**Files:** create `src/tools/toolTypes.ts`, `src/tools/toolRegistry.ts`, `src/tools/fileTools.ts`, `src/tools/commandTools.ts`, `tests/tools/tools.test.ts`.
+**文件：** 创建 `src/tools/toolTypes.ts`、`src/tools/toolRegistry.ts`、`src/tools/fileTools.ts`、`src/tools/commandTools.ts`、`tests/tools/tools.test.ts`。
 
-**Interfaces:** `ToolRegistry.dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>`; registered tools are `read_file`, `write_file`, `run_command`, `run_tests`.
+**接口：** `ToolRegistry.dispatch(action: Extract<Action, { type: "call_tool" }>, config: HarnessConfig): Promise<ToolResult>`；注册工具为 `read_file`、`write_file`、`run_command`、`run_tests`。
 
-- [x] Write parser-level tests proving disabled tools, unknown tools, and `run_tests` extra arguments become nested `Action.type = "invalid"`.
-- [x] Write registry tests proving only validated `call_tool` actions reach dispatch.
-- [x] Write tool tests proving `read_file` and `write_file` respect `outputLimits.fileContentChars`, process stdout/stderr are truncated with `[TRUNCATED]`, command timeout returns status `timeout`, and `run_tests` executes `config.testCommand`.
-- [x] Run `npm test -- tests/tools/tools.test.ts`; expected failure.
-- [x] Implement a real `Map<ToolName, ToolHandler>` registry that filters by `enabledTools`.
-- [x] Implement `read_file`, `write_file`, `run_command`, and `run_tests` as distinct handlers; `run_tests` may share process execution helper code but must return `tool: "run_tests"`.
-- [x] Run `npm test -- tests/tools/tools.test.ts`; expected pass.
-- [x] Commit: `feat: add tool registry and core tools`.
+- [x] 编写 parser 层测试，证明禁用工具、未知工具和带额外参数的 `run_tests` 会成为嵌套 `Action.type = "invalid"`。
+- [x] 编写 registry 测试，证明只有已校验的 `call_tool` action 能进入 dispatch。
+- [x] 编写工具测试，证明 `read_file`、`write_file` 遵守 `outputLimits.fileContentChars`，process stdout/stderr 使用 `[TRUNCATED]` 截断，命令 timeout 返回 `timeout`，`run_tests` 执行 `config.testCommand`。
+- [x] 运行 `npm test -- tests/tools/tools.test.ts`；预期失败。
+- [x] 实现真实的 `Map<ToolName, ToolHandler>` registry，并按 `enabledTools` 过滤。
+- [x] 将 `read_file`、`write_file`、`run_command`、`run_tests` 实现为独立 handler；`run_tests` 可复用进程执行 helper，但必须返回 `tool: "run_tests"`。
+- [x] 运行 `npm test -- tests/tools/tools.test.ts`；预期 PASS。
+- [x] 提交：`feat: add tool registry and core tools`。
 
+Task 4 完成提交：`bee1a72c87986e071a31fb15ddd44161426b69c1`。
 
-Task 4 completion commit: `bee1a72c87986e071a31fb15ddd44161426b69c1`.
+Task 4 外部审查修复提交：`4658247a6dafae9a794f545e1ddd89d01131cfe3`。覆盖总长度截断、使用共享 action schema 的严格 registry action 校验、POSIX 进程树 timeout，以及 Task 2 symlink workspace/runtime path 行为。
 
-Task 4 external review fix commit: `4658247a6dafae9a794f545e1ddd89d01131cfe3`. Fixes cover total-length truncation, strict registry action validation with shared action schemas, POSIX process-tree timeout handling, and Task 2 symlink workspace/runtime path behavior.
-## Task 5: Workspace Boundary, Dangerous Commands, and Approval State
+## Task 5：工作区边界、危险命令与审批状态
 
-**Files:** create `src/governance/pathPolicy.ts`, `src/governance/commandPolicy.ts`, `src/governance/governance.ts`, `src/approvals/approvalStore.ts`, `src/approvals/runSnapshotStore.ts`, `tests/governance/governance.test.ts`, `tests/approvals/runSnapshotStore.test.ts`.
+**文件：** 创建 `src/governance/pathPolicy.ts`、`src/governance/commandPolicy.ts`、`src/governance/governance.ts`、`src/approvals/approvalStore.ts`、`src/approvals/runSnapshotStore.ts`、`tests/governance/governance.test.ts`、`tests/approvals/runSnapshotStore.test.ts`。
 
-**Interfaces:** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`; `ApprovalStore` persists approval status by `runId`; `RunSnapshotStore.save/load/acquireClaim/consume/releaseClaim/delete` persists and resumes `PendingRunSnapshot`.
+**接口：** `GovernanceEngine.evaluate(action, state): Promise<GovernanceDecision>`；`ApprovalStore` 按 `runId` 持久化审批状态；`RunSnapshotStore.save/load/acquireClaim/consume/releaseClaim/delete` 持久化并恢复 `PendingRunSnapshot`。
 
-- [x] Write tests for `foo/../.harness/memory.json` protected-path denial, symlink escape denial, command allow, dangerous command denial, approval-required command, approve resume state, and reject state.
-- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected failure.
-- [x] Implement canonical path checks: use realpath for existing paths; for new writes, realpath the nearest existing parent and append the entire unresolved path suffix; require final canonical path inside canonical workspace.
-- [x] Deny agent writes to protected `.harness/` runtime paths.
-- [x] Implement command classifier for workspace-external recursive deletion, privilege escalation, credential print/export, network publishing/deployment commands, and approval-policy matches.
-- [x] Persist pending approvals under `.harness/approvals/`.
-- [x] Persist resumable run snapshots under `.harness/runs/<run-id>.json`.
-- [x] Run `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`; expected pass.
-- [x] Commit: `feat: add governance and approval state`.
+- [x] 编写测试：`foo/../.harness/memory.json` 受保护路径拒绝、symlink escape 拒绝、命令 allow、危险命令 deny、需要审批的命令、approve 恢复状态、reject 状态。
+- [x] 运行 `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`；预期失败。
+- [x] 实现 canonical path 检查：存在路径使用 realpath；新写入路径对最近存在父目录 realpath，并拼接完整未解析后缀；最终 canonical path 必须位于 canonical workspace 内。
+- [x] 拒绝 agent 写入受保护的 `.harness/` runtime path。
+- [x] 实现命令分类器，覆盖工作区外递归删除、权限提升、凭据打印/导出、网络发布/部署命令和审批策略匹配。
+- [x] 将 pending approval 持久化到 `.harness/approvals/`。
+- [x] 将可恢复 run snapshot 持久化到 `.harness/runs/<run-id>.json`。
+- [x] 运行 `npm test -- tests/governance/governance.test.ts tests/approvals/runSnapshotStore.test.ts`；预期 PASS。
+- [x] 提交：`feat: add governance and approval state`。
 
-Task 5 completion commit: `98ed65dc52827fa75fc0e26d00d459e22990dfc7`.
+Task 5 完成提交：`98ed65dc52827fa75fc0e26d00d459e22990dfc7`。
 
-Task 5 review fix commit: `563cc1c316f6a2cfcd109686376fb4590f5b6a55`. Fixes cover relative workspace-external recursive deletion, multi-target recursive deletion, and bare `env`/`printenv` credential-exposure command denial.
+Task 5 审查修复提交：`563cc1c316f6a2cfcd109686376fb4590f5b6a55`。覆盖相对工作区外递归删除、多目标递归删除和裸 `env`/`printenv` 凭据暴露命令拒绝。
 
-Task 5 external branch review fix commit: `1a999e67dbc0f859f53472b4c6af3d75c69215d5`. Fixes cover quoted recursive deletion parsing with fail-closed behavior, Windows x64 recursive deletion forms, token-sequence approval policy matching, provider-prefixed credential output denial, and CMD option handling for allowed in-workspace recursive deletion.
+Task 5 外部分支审查修复提交：`1a999e67dbc0f859f53472b4c6af3d75c69215d5`。覆盖带引号递归删除的 fail-closed 解析、Windows x64 递归删除形式、token-sequence 审批策略匹配、Provider 前缀凭据输出拒绝，以及允许工作区内递归删除时的 CMD 选项处理。
 
-## Task 6: Memory, Trace, and Redaction
+## Task 6：Memory、Trace 与脱敏
 
-**Files:** create `src/memory/memoryStore.ts`, `src/trace/redact.ts`, `src/trace/traceStore.ts`, `tests/memory/memory.test.ts`, `tests/trace/trace.test.ts`.
+**文件：** 创建 `src/memory/memoryStore.ts`、`src/trace/redact.ts`、`src/trace/traceStore.ts`、`tests/memory/memory.test.ts`、`tests/trace/trace.test.ts`。
 
-**Interfaces:** `MemoryStore.loadContext(): Promise<ContextMessage[]>`; `TraceStore.append(runId, entry): Promise<void>`; `TraceStore.read(runId): Promise<TraceEntry[]>`; `redactSecrets(value, secrets): unknown`.
+**接口：** `MemoryStore.loadContext(): Promise<ContextMessage[]>`；`TraceStore.append(runId, entry): Promise<void>`；`TraceStore.read(runId): Promise<TraceEntry[]>`；`redactSecrets(value, secrets): unknown`。
 
-- [x] Write tests for missing memory initialization, invalid memory JSON pre-loop failure, fixed context injection order, checkpoint write, incremental trace persistence, fatal trace persistence, and redaction of `AgentDecision.raw`, secret fields, and configured secret values.
-- [x] Run `npm test -- tests/memory tests/trace`; expected failure.
-- [x] Implement JSON memory with `project_notes` before `checkpoints` in context.
-- [x] Implement append-only trace entries persisted on each state change, not only at run end.
-- [x] Ensure trace and memory paths default to protected `.harness/` paths.
-- [x] Run `npm test -- tests/memory tests/trace`; expected pass.
-- [x] Commit: `feat: add memory and trace stores`.
+- [x] 编写测试：缺失 memory 初始化、非法 memory JSON 在主循环前失败、固定 context 注入顺序、checkpoint 写入、增量 trace 持久化、fatal trace 持久化，以及 `AgentDecision.raw`、secret 字段和已配置 secret 值脱敏。
+- [x] 运行 `npm test -- tests/memory tests/trace`；预期失败。
+- [x] 实现 JSON memory，在 context 中先注入 `project_notes`，再注入 `checkpoints`。
+- [x] 每次状态变化均持久化 append-only trace entry，而不是只在运行结束时写入。
+- [x] 确保 trace 和 memory path 默认到受保护的 `.harness/` 路径。
+- [x] 运行 `npm test -- tests/memory tests/trace`；预期 PASS。
+- [x] 提交：`feat: add memory and trace stores`。
 
-Task 6 completion commit: `eb8bf033db9ffb993c137818e196c14c74e193f0`.
+Task 6 完成提交：`eb8bf033db9ffb993c137818e196c14c74e193f0`。
 
-Task 6 review fix commit: `c2f0615569371b260b6907430e658dc07c0af300`. Fixes cover serialized trace appends and safe trace run id handling.
+Task 6 审查修复提交：`c2f0615569371b260b6907430e658dc07c0af300`。覆盖串行 trace append 与安全 trace run id 处理。
 
-## Task 7: Deterministic Feedback, Sensor Report, Retry, and No-Progress
+## Task 7：确定性反馈、Sensor Report、重试与无进展
 
-**Files:** create `src/feedback/processSensor.ts`, `src/feedback/classifier.ts`, `src/feedback/fingerprint.ts`, `src/feedback/retryPolicy.ts`, `tests/feedback/feedback.test.ts`.
+**文件：** 创建 `src/feedback/processSensor.ts`、`src/feedback/classifier.ts`、`src/feedback/fingerprint.ts`、`src/feedback/retryPolicy.ts`、`tests/feedback/feedback.test.ts`。
 
-**Interfaces:** `buildSensorReport(toolResult, outputLimits): SensorReport`; `classifyFeedback(input): FeedbackResult`; `NoProgressTracker.record(fingerprint): boolean`.
+**接口：** `buildSensorReport(toolResult, outputLimits): SensorReport`；`classifyFeedback(input): FeedbackResult`；`NoProgressTracker.record(fingerprint): boolean`。
 
-- [x] Write tests for pass, test failure, command error, timeout, guardrail blocked, approval required, approval rejected, invalid action, stable failure summary, stable truncation, and no-progress after threshold.
-- [x] Write a fingerprint test proving timestamp, run id, duration, trace id, and temp absolute paths do not change the fingerprint.
-- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected failure.
-- [x] Implement `ProcessResultSensor` for `run_tests` and command results with failed-test extraction from common output patterns and bounded excerpts.
-- [x] Implement fixed severity mapping and feedback context messages containing stable classification tokens such as `TEST_FAILURE`, `TIMEOUT`, and `NO_PROGRESS`.
-- [x] Implement no-progress using normalized action + normalized tool result + stable failure summary.
-- [x] Ensure no-progress writes a final `FeedbackResult` classification and trace entry when used by core.
-- [x] Run `npm test -- tests/feedback/feedback.test.ts`; expected pass.
-- [x] Commit: `feat: add deterministic feedback loop`.
+- [x] 编写测试：pass、test failure、command error、timeout、guardrail blocked、approval required、approval rejected、invalid action、稳定 failure summary、稳定截断，以及达到阈值后的 no-progress。
+- [x] 编写 fingerprint 测试，证明 timestamp、run id、duration、trace id 和临时绝对路径不会改变 fingerprint。
+- [x] 运行 `npm test -- tests/feedback/feedback.test.ts`；预期失败。
+- [x] 为 `run_tests` 和命令结果实现 `ProcessResultSensor`，从常见输出模式提取 failed test，并生成有界摘要。
+- [x] 实现固定 severity mapping，以及包含 `TEST_FAILURE`、`TIMEOUT`、`NO_PROGRESS` 等稳定 classification token 的 feedback context message。
+- [x] 使用规范化 action + 规范化 tool result + 稳定 failure summary 实现 no-progress。
+- [x] core 使用 no-progress 时，确保写入最终 `FeedbackResult` classification 和 trace entry。
+- [x] 运行 `npm test -- tests/feedback/feedback.test.ts`；预期 PASS。
+- [x] 提交：`feat: add deterministic feedback loop`。
 
-Task 7 completion commit: `d7dfed052032dc183b06205f413f96d567c8bedd`.
+Task 7 完成提交：`d7dfed052032dc183b06205f413f96d567c8bedd`。
 
-Task 7 review fix commit: `e1b286c934915e601c2b87fa75222d90ff54e913`. Fixes cover timestamp text normalization, Jest failed-test extraction, and omitted exit-code summaries.
+Task 7 审查修复提交：`e1b286c934915e601c2b87fa75222d90ff54e913`。覆盖 timestamp 文本规范化、Jest failed-test 提取和缺省 exit-code summary。
 
-Feedback branch final review fix commit: `c68d4ec4e4c14b1ecb406c4b74add720fa42f55f`. Fixes cover invalid-action retry recommendation, fingerprint over-normalization, and memory checkpoint append serialization.
+Feedback 分支最终审查修复提交：`c68d4ec4e4c14b1ecb406c4b74add720fa42f55f`。覆盖 invalid-action retry recommendation、fingerprint 过度规范化和 memory checkpoint append 串行化。
 
-## Task 8: HarnessCore Complete Loop
+## Task 8：HarnessCore 完整循环
 
-**Files:** create `src/core/context.ts`, `src/core/harnessCore.ts`, `tests/core/harnessCore.test.ts`.
+**文件：** 创建 `src/core/context.ts`、`src/core/harnessCore.ts`、`tests/core/harnessCore.test.ts`。
 
-**Interfaces:** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`; `run`, `approvePendingAction(runId, approvalId)`, `rejectPendingAction(runId, approvalId)`.
+**接口：** `new HarnessCore({ config, llm, tools, governance, feedback, memory, trace, approvals, snapshots })`；`run`、`approvePendingAction(runId, approvalId)`、`rejectPendingAction(runId, approvalId)`。
 
-- [x] Write integration tests for config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop.
-- [x] Include tests proving pass does not complete until later `done`, invalid action is reinjected as feedback, dangerous actions do not reach tools, approval resumes same run, rejection records feedback, and fatal errors still create trace.
-- [x] Add cross-process approval recovery test: first `HarnessCore` reaches pending, discard that instance, create a new `HarnessCore`, load `.harness/runs/<run-id>.json`, approve with the public `approvalId`, and verify same run id, round count, trace id, provider cursor, and retry state continue.
-- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected failure.
-- [x] Implement deterministic context order: system rules, config summary, memory, goal, prior observations.
-- [x] Implement run guards for max rounds and wall-clock budget in core, not governance.
-- [x] On approval pending, save both approval state and `PendingRunSnapshot` with `approvalId`, runtime config identity, retry state, elapsed budget, and provider state.
-- [x] On approve/reject, require `(runId, approvalId)`, acquire an exclusive claim, validate the approval record, load the snapshot, validate snapshot generation, validate runtime config identity, restore provider/retry state, consume the matching snapshot, and then continue or reject.
-- [x] Preserve snapshots and pending approval state for request-level errors before consume, including stale generation, runtime mismatch, approval-store validation failure, and provider restore failure.
-- [x] Treat duplicate/stale approval requests as request-level failures that do not write `fatal_error` into the authoritative run trace.
-- [x] Treat duplicate approve/reject after terminal approval or rejection as request-level `approval_not_pending` failures; do not append `fatal_error`, execute tools again, or return a random new trace id.
-- [x] Treat pending approval with a missing snapshot as request-level `approval_snapshot_unavailable`; preserve pending approval state and do not append `fatal_error`.
-- [x] Validate runtime identity fields for feedback retry policy, canonical memory path, canonical trace path, and OpenAI-compatible `credentialRef` before consuming a snapshot.
-- [x] On approve, execute the pending action at most once, preserve elapsed budget and retry state, and delete the consumed snapshot before dispatch.
-- [x] Implement stop reasons exactly from `RunStopReason`.
-- [x] Return full `RunResult` with `runId`, `status`, `stopReason`, `rounds`, `traceId`, `finalMessage`, `summary`, and optional `approvalId`.
-- [x] Run `npm test -- tests/core/harnessCore.test.ts`; expected pass.
-- [x] Commit: `feat: add harness core loop`.
+- [x] 编写集成测试，覆盖 config -> memory -> context -> LLM -> LlmOutput -> parse action -> maxRounds -> governance -> tool registry -> ToolResult -> feedback -> trace -> feedback reinjection -> next/stop。
+- [x] 包含测试，证明 pass 不会完成，直到后续 `done`；invalid action 会作为 feedback 再注入；危险动作不会进入 tools；审批恢复同一 run；拒绝会记录 feedback；fatal error 仍会创建 trace。
+- [x] 增加跨进程审批恢复测试：第一个 `HarnessCore` 到达 pending 后丢弃该实例；创建新的 `HarnessCore`，加载 `.harness/runs/<run-id>.json`，使用公开 `approvalId` 批准，并验证同一 run id、round count、trace id、Provider cursor 和 retry state 继续。
+- [x] 运行 `npm test -- tests/core/harnessCore.test.ts`；预期失败。
+- [x] 实现确定性 context 顺序：system rules、config summary、memory、goal、prior observations。
+- [x] 在 core 而不是 governance 中实现 max rounds 与 wall-clock budget guard。
+- [x] 审批 pending 时，同时保存 approval state 和 `PendingRunSnapshot`，包含 `approvalId`、runtime config identity、retry state、elapsed budget、Provider state。
+- [x] approve/reject 时要求 `(runId, approvalId)`，获取 exclusive claim，校验 approval record，加载 snapshot，校验 snapshot generation，校验 runtime config identity，恢复 Provider/retry state，消费匹配 snapshot，再继续或拒绝。
+- [x] 对 consume 前的 request-level error 保留 snapshot 与 pending approval state，包括 stale generation、runtime mismatch、approval-store 校验失败和 Provider restore 失败。
+- [x] 将 duplicate/stale approval request 作为 request-level failure，不向权威 run trace 写入 `fatal_error`。
+- [x] terminal approval 或 rejection 后的重复 approve/reject 返回 request-level `approval_not_pending`；不追加 `fatal_error`、不重复执行工具、不返回随机新 trace id。
+- [x] pending approval 但 snapshot 缺失时返回 request-level `approval_snapshot_unavailable`；保留 pending approval state，不追加 `fatal_error`。
+- [x] 消费 snapshot 前校验 feedback retry policy、canonical memory path、canonical trace path、OpenAI-compatible `credentialRef` 等 runtime identity 字段。
+- [x] approve 时至多执行一次 pending action，保留 elapsed budget 和 retry state，并在 dispatch 前删除已消费 snapshot。
+- [x] 按 `RunStopReason` 精确实现 stop reason。
+- [x] 返回完整 `RunResult`：`runId`、`status`、`stopReason`、`rounds`、`traceId`、`finalMessage`、`summary`、可选 `approvalId`。
+- [x] 运行 `npm test -- tests/core/harnessCore.test.ts`；预期 PASS。
+- [x] 提交：`feat: add harness core loop`。
 
-Task 8 completion commit: `728ea216b64d5ba317caa7ce338862991bfc3b83`.
+Task 8 完成提交：`728ea216b64d5ba317caa7ce338862991bfc3b83`。
 
-Task 8 review fix commit: `5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`. Fixes cover centralized terminal feedback through `FeedbackEngine`, consistent `RunResult.finalMessage`, exact retry-state restoration, elapsed-budget continuity, and deterministic wall-clock guard coverage.
+Task 8 审查修复提交：`5ea4415d55c0769b8088fc3bb87ed17bfbdd0656`。覆盖通过 `FeedbackEngine` 集中处理 terminal feedback、一致的 `RunResult.finalMessage`、精确恢复 retry state、延续 elapsed budget，以及确定性 wall-clock guard 覆盖。
 
-## Task 9: Mock Mechanism Demos and E2E Acceptance
+## Task 9：Mock 机制 Demo 与 E2E 验收
 
-**Files:** create `src/demos/scenarios.ts`, `tests/acceptance/mechanisms.test.ts`, `examples/mock-scripts/*.json`.
+**文件：** 创建 `src/demos/scenarios.ts`、`tests/acceptance/mechanisms.test.ts`、`examples/mock-scripts/*.json`。
 
-**Interfaces:** `runDemoScenario(name): Promise<{ runResult: RunResult; traceEntries: TraceEntry[] }>` for one-shot scenarios; `startDemoSession(name)` for managed approval-flow lifecycle with `start`, `readTrace`, `approve`, `reject`, and `dispose`.
+**接口：** 一次性场景使用 `runDemoScenario(name): Promise<{ runResult: RunResult; traceEntries: TraceEntry[] }>`；managed approval-flow 生命周期使用 `startDemoSession(name)`，提供 `start`、`readTrace`、`approve`、`reject`、`dispose`。
 
-- [x] Write acceptance tests that inspect behavior, not demo-name strings: guardrail action has no tool result, feedback correction contains failing test feedback before corrective write, no-progress stops with `no_progress`, and approval flow reaches `waiting_for_approval` then resumes or rejects the same pending run through a managed session.
-- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected failure.
-- [x] Implement predefined demo scenarios using `ScriptedMockLLM` and disposable workspaces.
-- [x] Ensure all demos run offline and make no real provider calls.
-- [x] Run `npm test -- tests/acceptance/mechanisms.test.ts`; expected pass.
-- [x] Commit: `test: add deterministic mechanism demos`.
+- [x] 编写检查真实行为而非 demo 名称字符串的验收测试：guardrail action 没有 tool result；feedback correction 中失败测试反馈先于修正写入；no-progress 以 `no_progress` 停止；approval flow 到达 `waiting_for_approval`，随后通过 managed session 恢复或拒绝同一个 pending run。
+- [x] 运行 `npm test -- tests/acceptance/mechanisms.test.ts`；预期失败。
+- [x] 使用 `ScriptedMockLLM` 和一次性工作区实现预定义 demo 场景。
+- [x] 确保所有 demo 离线运行，不发起真实 Provider 调用。
+- [x] 运行 `npm test -- tests/acceptance/mechanisms.test.ts`；预期 PASS。
+- [x] 提交：`test: add deterministic mechanism demos`。
 
-Task 9 completion commit: `e53ca8e4dd894d41c2baac50a2ff95defef5de81`.
+Task 9 完成提交：`e53ca8e4dd894d41c2baac50a2ff95defef5de81`。
 
-Task 9 review fix commit: `6db286c0645a8981f61af542251867be5a4c5b40`. Fixes cover module-anchored mock script resolution with an external-CWD regression test.
+Task 9 审查修复提交：`6db286c0645a8981f61af542251867be5a4c5b40`。覆盖基于模块位置的 mock script 解析，并增加外部 CWD 回归测试。
 
-Integration final review fix commit: `8ac71bcf01dbafd0c0104d412f74c3b626081412`. Fixes cover ScriptedMockLLM provider-state persistence across approval recovery, exclusive snapshot claims, replacement snapshot preservation, and repeated governance-denial no-progress termination.
+集成最终审查修复提交：`8ac71bcf01dbafd0c0104d412f74c3b626081412`。覆盖审批恢复时持久化 ScriptedMockLLM Provider state、exclusive snapshot claim、保留 replacement snapshot，以及重复 governance deny 的 no-progress 终止。
 
-Integration targeted re-review fix commit: `73a1f16213a223b3a4b1507082d9a198e08effe0`. Fixes cover approval-generation binding so stale approval retries cannot execute later pending actions.
+集成定向复审修复提交：`73a1f16213a223b3a4b1507082d9a198e08effe0`。覆盖审批 generation 绑定，使 stale approval retry 无法执行后续 pending action。
 
-PR #4 external review fix commit: `e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`. Fixes cover per-run feedback retry-state isolation, production `createFeedbackEngine`, canonical runtime config identity validation before approval resume, workspace-root-relative mock script identity resolution for direct Core composition, separated claim/load/validate/consume lifecycle, request-level stale/conflict/consume-failure approval errors without fatal trace pollution, approval status persistence after consume without duplicate fatal terminal trace, managed resumable approval demo sessions, public `(runId, approvalId)` approval API contract, and single terminal trace emission for approved no-progress stops. V0 tradeoff: a hard process crash after snapshot consume and before or during approved-action dispatch is not automatically recovered in order to preserve at-most-once semantics.
+PR #4 外部审查修复提交：`e9e752dd6adeef782c0af3d0c4df8dc2542e9e6e`。覆盖每次 run 的 feedback retry-state 隔离、production `createFeedbackEngine`、审批恢复前 canonical runtime config identity 校验、直接 Core composition 时相对 workspace root 的 mock script identity 解析、分离 claim/load/validate/consume 生命周期、stale/conflict/consume-failure 等 request-level 审批错误不污染 fatal trace、consume 后持久化审批状态且不产生重复 fatal terminal trace、managed 可恢复审批 demo session、公开 `(runId, approvalId)` 审批 API 契约，以及批准后 no-progress 只写一个 terminal trace。V0 权衡：为保持 at-most-once 语义，snapshot consume 后、获批动作 dispatch 前或期间发生硬进程崩溃时，不自动恢复。
 
-PR #4 terminal approval/runtime identity review fix commit: `43257b595607db3425ae5da641511712d86dbd7b`. Fixes cover duplicate approve/reject after terminal approval or rejection as `approval_not_pending` request-level errors, pending approval with missing snapshot as `approval_snapshot_unavailable`, no fatal trace pollution or duplicate tool execution for those request errors, and runtime identity coverage for `feedbackRetryPolicy`, canonical `memory.path`, canonical `trace.path`, and OpenAI-compatible `credentialRef`.
+PR #4 terminal approval/runtime identity 审查修复提交：`43257b595607db3425ae5da641511712d86dbd7b`。覆盖 terminal approval/rejection 后重复 approve/reject 返回 `approval_not_pending` request-level error、pending approval 缺失 snapshot 返回 `approval_snapshot_unavailable`、这些请求错误不污染 fatal trace 或重复执行工具，以及 `feedbackRetryPolicy`、canonical `memory.path`、canonical `trace.path`、OpenAI-compatible `credentialRef` 的 runtime identity 覆盖。
 
-PR #4 docs-only crash tradeoff clarification commit: `a3312aeaa432ad2150dfe0c00b1d969f4ab66488`. The current file-claim design releases claims for ordinary exceptions and request-level errors through the catch path, but hard process termination after exclusive claim acquisition is not automatically recovered in V0. If the hard crash occurs before snapshot consume, the snapshot and pending approval remain stored but the leftover claim may require explicit operator cleanup before retry. If it occurs after snapshot consume and before or during approved-action dispatch, V0 does not automatically replay the action in order to preserve at-most-once semantics. Claim leases, TTL, PID checks, and automatic stale-claim recovery remain out of scope for V0.
+PR #4 docs-only 崩溃权衡澄清提交：`a3312aeaa432ad2150dfe0c00b1d969f4ab66488`。当前 file-claim 设计通过 catch 路径为普通异常和 request-level error 释放 claim，但 V0 不会自动恢复 exclusive claim 获取后的硬进程终止。若硬崩溃发生在 snapshot consume 前，snapshot 与 pending approval 仍被保存，但遗留 claim 可能需要 operator 显式清理后才能重试。若发生在 snapshot consume 后、获批动作 dispatch 前或期间，V0 不自动 replay 动作，以保持 at-most-once 语义。claim lease、TTL、PID 检查和自动 stale-claim recovery 不属于 V0。
 
-## Task 10: Experimental OpenAI-Compatible Provider
+## Task 10：实验性 OpenAI-Compatible Provider
 
-**Files:** create `src/llm/openaiCompatible.ts`, `tests/provider/openaiCompatible.test.ts`.
+**文件：** 创建 `src/llm/openaiCompatible.ts`、`tests/provider/openaiCompatible.test.ts`。
 
-**Interfaces:** `new OpenAICompatibleProvider({ baseUrl, model, credentialRef, timeoutMs, credentials, transport }): LLMProvider`; returns `LlmOutput`, not `AgentDecision`.
+**接口：** `new OpenAICompatibleProvider({ baseUrl, model, credentialRef, timeoutMs, credentials, transport }): LLMProvider`；返回 `LlmOutput` 而不是 `AgentDecision`。
 
-- [x] Write success test: mock HTTP transport receives one non-streaming request and provider returns `LlmOutput` with `message`, raw `action`, and `raw`.
-- [x] Write HTTP non-2xx test: transport returns 500 and provider throws normalized provider error without leaking credential.
-- [x] Write transport-error test: transport rejects and provider returns normalized error type.
-- [x] Write timeout test: fake clock or timeout transport produces fixed timeout error.
-- [x] Write empty-response test: missing message/action becomes normalized provider error.
-- [x] Write invalid-action JSON test: provider still returns raw `LlmOutput`; `parseAgentResponse()` later creates nested `invalid_action`.
-- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts`; expected failure.
-- [x] Implement single-turn non-streaming request conversion.
-- [x] Implement response conversion to `LlmOutput`.
-- [x] Implement fixed timeout and basic error normalization.
-- [x] Run `npm test -- tests/provider/openaiCompatible.test.ts` and `npm run typecheck`; expected pass.
-- [x] Commit: `feat: add experimental openai provider`.
+- [x] 编写成功测试：mock HTTP transport 接收一次非流式请求，Provider 返回包含 `message`、原始 `action` 和 `raw` 的 `LlmOutput`。
+- [x] 编写 HTTP 非 2xx 测试：transport 返回 500，Provider 抛出标准化 Provider error，且不泄漏 credential。
+- [x] 编写 transport-error 测试：transport reject，Provider 返回标准化 error type。
+- [x] 编写 timeout 测试：fake clock 或 timeout transport 产生固定 timeout error。
+- [x] 编写空响应测试：缺失 message/action 时成为标准化 Provider error。
+- [x] 编写 invalid-action JSON 测试：Provider 仍返回原始 `LlmOutput`；后续 `parseAgentResponse()` 创建嵌套 `invalid_action`。
+- [x] 运行 `npm test -- tests/provider/openaiCompatible.test.ts`；预期失败。
+- [x] 实现单轮非流式请求转换。
+- [x] 实现响应到 `LlmOutput` 的转换。
+- [x] 实现固定 timeout 与基础错误标准化。
+- [x] 运行 `npm test -- tests/provider/openaiCompatible.test.ts` 和 `npm run typecheck`；预期 PASS。
+- [x] 提交：`feat: add experimental openai provider`。
 
-Task 10 completion commit: `dc6e53e67a9eee323bab4b02e73d87b2317192e3`.
+Task 10 完成提交：`dc6e53e67a9eee323bab4b02e73d87b2317192e3`。
 
-Task 10 review fix commit: `ad09b8bc21b4a233054344e50be218cee502b98e`. Fixes cover credential-bearing HTTP and transport failure tests, deterministic fake-timer timeout coverage, missing-message response coverage, and normalization of provider-shaped transport errors without secret leakage.
+Task 10 审查修复提交：`ad09b8bc21b4a233054344e50be218cee502b98e`。覆盖含 credential 的 HTTP/transport failure 测试、确定性 fake-timer timeout、缺失 message 响应，以及不泄漏 secret 的 Provider-shaped transport error 标准化。
 
-## Task 11: CredentialStore and First-Run Credential Flow
+## Task 11：CredentialStore 与首次运行凭据流程
 
-**Files:** create `src/credentials/store.ts`, `src/credentials/osKeychain.ts`, `src/credentials/envStore.ts`, `.env.example`, modify `.gitignore`, `tests/credentials/credentials.test.ts`.
+**文件：** 创建 `src/credentials/store.ts`、`src/credentials/osKeychain.ts`、`src/credentials/envStore.ts`、`.env.example`；修改 `.gitignore`；创建 `tests/credentials/credentials.test.ts`。
 
-**Interfaces:** `CredentialStore.set(ref, secret)`, `CredentialStore.get(ref)`, `CredentialStore.status(ref)`, `CredentialStore.clear(ref)`; OS keychain adapter is lazy-loaded.
+**接口：** `CredentialStore.set(ref, secret)`、`CredentialStore.get(ref)`、`CredentialStore.status(ref)`、`CredentialStore.clear(ref)`；OS keychain adapter 为 lazy-loaded。
 
-- [x] Write OS keychain contract test using a test double for set/status/get/clear.
-- [x] Write lazy-load test proving mock-only commands do not import or initialize the native keychain adapter.
-- [x] Write environment fallback test for `OPENAI_API_KEY`-style source.
-- [x] Write `.env` fallback test that emits plaintext risk warning and reports only present/missing status.
-- [x] Write first-run test: interactive missing credential prompts hidden input and stores through `CredentialStore`.
-- [x] Write non-interactive missing credential test: fails before LLM call and prints setup command without echoing a secret.
-- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected failure.
-- [x] Implement credential resolution order: OS keychain, environment or `.env`, missing.
-- [x] Add `.env` to `.gitignore` and `.env.example` with variable names only.
-- [x] Run `npm test -- tests/credentials/credentials.test.ts`; expected pass.
-- [x] Commit: `feat: add credential store`.
+- [x] 使用 test double 为 set/status/get/clear 编写 OS keychain contract test。
+- [x] 编写 lazy-load 测试，证明 mock-only 命令不会 import 或初始化 native keychain adapter。
+- [x] 为 `OPENAI_API_KEY` 风格来源编写 environment fallback 测试。
+- [x] 编写 `.env` fallback 测试：输出明文风险警告，对外只报告 present/missing。
+- [x] 编写首次运行测试：交互式缺失 credential 时提示隐藏输入，并通过 `CredentialStore` 保存。
+- [x] 编写非交互缺失 credential 测试：在 LLM 调用前失败，打印 setup command，且不回显 secret。
+- [x] 运行 `npm test -- tests/credentials/credentials.test.ts`；预期失败。
+- [x] 实现凭据解析顺序：OS keychain → environment 或 `.env` → missing。
+- [x] 将 `.env` 加入 `.gitignore`，并创建仅含变量名的 `.env.example`。
+- [x] 运行 `npm test -- tests/credentials/credentials.test.ts`；预期 PASS。
+- [x] 提交：`feat: add credential store`。
 
-Task 11 completion commit: `4be2d88cf497987db5ef5994128285a8a2d4f8e5`.
+Task 11 完成提交：`4be2d88cf497987db5ef5994128285a8a2d4f8e5`。
 
-Task 11 review fix commit: `d94d82dc8636ec4ca419d92e5e3677673db650a1`. Fixes cover environment and `.env` fallback when keychain load/read fails, default native-module lazy-load coverage, and present/missing-only public credential status.
+Task 11 审查修复提交：`d94d82dc8636ec4ca419d92e5e3677673db650a1`。覆盖 keychain load/read 失败时继续 environment 与 `.env` fallback、默认 native module lazy-load 覆盖，以及 public credential status 仅返回 present/missing。
 
-## Task 12: Functional CLI
+## Task 12：可用 CLI
 
-**Files:** create `src/cli/index.ts`, `tests/cli/cli.test.ts`, modify `package.json`.
+**文件：** 创建 `src/cli/index.ts`、`tests/cli/cli.test.ts`；修改 `package.json`。
 
-**Interfaces:** commands `harness run --config <path> "<goal>"`, `harness demo <scenario>`, `harness trace <run-id>`, `harness config validate --config <path>`, `harness provider check --config <path>`, `harness provider credential set/status/clear <ref>`, `harness approve <run-id> <approval-id>`, `harness reject <run-id> <approval-id>`.
+**接口：** 命令包括 `harness run --config <path> "<goal>"`、`harness demo <scenario>`、`harness trace <run-id>`、`harness config validate --config <path>`、`harness provider check --config <path>`、`harness provider credential set/status/clear <ref>`、`harness approve <run-id> <approval-id>`、`harness reject <run-id> <approval-id>`。
 
-- [x] Write CLI tests using fakes to verify each command calls the correct core/provider/credential interface and returns stable exit codes `0`, `1`, `2`, `3`, and `4`.
-- [x] Include approval CLI contract tests proving `approve` and `reject` pass the public `approvalId` generation token to `HarnessCore` and do not inspect private approval-store files.
-- [x] Include demo CLI tests that assert returned `RunResult` and trace summaries, not fixed dummy strings.
-- [x] Run `npm test -- tests/cli/cli.test.ts`; expected failure.
-- [x] Implement Commander commands wired to real modules.
-- [x] Ensure `provider credential set` uses hidden input and never echoes the secret.
-- [x] Ensure `trace` reads persisted trace by run id.
-- [x] Add `--version` command and smoke behavior needed by Windows binary CI.
-- [x] Run `npm test -- tests/cli/cli.test.ts` and `npm run build:server`; expected pass.
-- [x] Commit: `feat: add functional cli`.
+- [x] 使用 fake 编写 CLI 测试，验证每个命令调用正确的 core/provider/credential 接口，并返回稳定退出码 `0`、`1`、`2`、`3`、`4`。
+- [x] 包含审批 CLI 契约测试，证明 `approve` 和 `reject` 将公开 `approvalId` generation token 传给 `HarnessCore`，且不读取私有 approval-store 文件。
+- [x] 包含 demo CLI 测试，断言返回的 `RunResult` 与 trace summary，而不是固定 dummy string。
+- [x] 运行 `npm test -- tests/cli/cli.test.ts`；预期失败。
+- [x] 实现连接真实模块的 Commander 命令。
+- [x] 确保 `provider credential set` 使用隐藏输入，绝不回显 secret。
+- [x] 确保 `trace` 按 run id 读取持久化轨迹。
+- [x] 增加 Windows binary CI 所需的 `--version` 命令和 smoke 行为。
+- [x] 运行 `npm test -- tests/cli/cli.test.ts` 和 `npm run build:server`；预期 PASS。
+- [x] 提交：`feat: add functional cli`。
 
-Task 12 completion commit: `b3f8f9b083b6c4767199f2a317ef46ab292c0a6b`.
+Task 12 完成提交：`b3f8f9b083b6c4767199f2a317ef46ab292c0a6b`。
 
-Task 12 review fix commits: `ff6bcef63e6c06838a31aba48b6bba608d45b809`, `340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d`. Fixes cover unknown-command exit code 2, secret-safe credential command errors, help exit semantics, credential status/clear/provider-check/hidden-prompt coverage, and preserving real command failures when `--help` is a positional argument after `--`.
+Task 12 审查修复提交：`ff6bcef63e6c4767199f2a317ef46ab292c0a6b`、`340b1aff2766e6f3d03b9e46c1a6e149b8f52b5d`。覆盖未知命令退出码 2、credential 命令错误不泄漏 secret、help 退出语义、credential status/clear/provider-check/hidden-prompt 覆盖，以及 `--help` 作为 `--` 后位置参数时保留真实命令失败。
 
-## Task 13: Fastify Web API
+## Task 13：Fastify Web API
 
-**Files:** create `src/web/server.ts`, `src/web/start.ts`, `tests/web/server.test.ts`, `tests/web/publicMode.test.ts`.
+**文件：** 创建 `src/web/server.ts`、`src/web/start.ts`、`tests/web/server.test.ts`、`tests/web/publicMode.test.ts`。
 
-**Interfaces:** `createServer(options): FastifyInstance`; endpoints `GET /api/scenarios`, `POST /api/run-demo`, `GET /api/run/:id`, `POST /api/run/:id/approve` with `approvalId` in the request body, `POST /api/run/:id/reject` with `approvalId` in the request body, `GET /healthz`.
+**接口：** `createServer(options): FastifyInstance`；端点包括 `GET /api/scenarios`、`POST /api/run-demo`、`GET /api/run/:id`、请求体含 `approvalId` 的 `POST /api/run/:id/approve`、请求体含 `approvalId` 的 `POST /api/run/:id/reject`、`GET /healthz`。
 
-- [x] Write `/healthz` test expecting status 200 and no credential/provider initialization.
-- [x] Write scenarios endpoint test expecting only predefined scenario ids.
-- [x] Write run-demo endpoint test expecting `{ runResult, traceEntries }` from shared demo/core path.
-- [x] Write run lookup test expecting trace lookup by `runId`.
-- [x] Write approve/reject endpoint tests expecting calls to `approvePendingAction(runId, approvalId)` and `rejectPendingAction(runId, approvalId)`.
-- [x] Write public-mode tests proving arbitrary scenario ids, user commands, project paths, mock scripts, uploads, and real provider config are rejected.
-- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`; expected failure.
-- [x] Implement `createServer()` with dependency injection for demo/core services.
-- [x] Implement `src/web/start.ts` to listen on `process.env.PORT ?? 3000`.
-- [x] Serve static WebUI files from `dist/web` when present.
-- [x] Run `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` and `npm run build:server`; expected pass.
-- [x] Commit: `feat: add web api`.
+- [x] 编写 `/healthz` 测试，期望 status 200，且不初始化 credential/provider。
+- [x] 编写 scenarios endpoint 测试，只期望预定义 scenario id。
+- [x] 编写 run-demo endpoint 测试，期望共享 demo/core 路径返回 `{ runResult, traceEntries }`。
+- [x] 编写 run lookup 测试，按 `runId` 查找 trace。
+- [x] 编写 approve/reject endpoint 测试，期望调用 `approvePendingAction(runId, approvalId)` 和 `rejectPendingAction(runId, approvalId)`。
+- [x] 编写 public-mode 测试，证明任意 scenario id、用户命令、项目路径、mock script、上传和真实 Provider config 均被拒绝。
+- [x] 运行 `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts`；预期失败。
+- [x] 使用 demo/core service 依赖注入实现 `createServer()`。
+- [x] 实现 `src/web/start.ts`，监听 `process.env.PORT ?? 3000`。
+- [x] 存在时从 `dist/web` 提供静态 WebUI 文件。
+- [x] 运行 `npm test -- tests/web/server.test.ts tests/web/publicMode.test.ts` 和 `npm run build:server`；预期 PASS。
+- [x] 提交：`feat: add web api`。
 
-Task 13 completion commits: `1d4854fab5cccd012814a9ea3917be5f93748178`, `1c962b5`.
+Task 13 完成提交：`1d4854fab5cccd012814a9ea3917be5f93748178`、`1c962b5`。
 
-Task 13 review fix commit: `5634b606f837e5990dd42773ef3dbf42d1fc2641`. Fixes cover structured `ApprovalRequestError` HTTP mapping for approve/reject and removal of an accidentally tracked `.superpowers/sdd/` scratch artifact.
+Task 13 审查修复提交：`5634b606f837e5990dd42773ef3dbf42d1fc2641`。覆盖 approve/reject 的结构化 `ApprovalRequestError` HTTP mapping，以及删除误跟踪的 `.superpowers/sdd/` scratch artifact。
 
-## Task 14: React WebUI
+## Task 14：React WebUI
 
-**Files:** create `vite.config.ts`, `src/web/app/index.html`, `src/web/app/main.tsx`, `src/web/app/App.tsx`, `tests/web/webui.test.ts`.
+**文件：** 创建 `vite.config.ts`、`src/web/app/index.html`、`src/web/app/main.tsx`、`src/web/app/App.tsx`、`tests/web/webui.test.ts`。
 
-**Interfaces:** WebUI calls the Fastify API only; it has no direct provider, filesystem, or tool logic.
+**接口：** WebUI 只调用 Fastify API；不包含直接 Provider、filesystem 或 tool 逻辑。
 
-- [x] Write React Testing Library UI test for scenario select, Run button, status region, trace list, feedback classification display, stop reason display, and approve/reject controls when pending.
-- [x] Run `npm test -- tests/web/webui.test.ts`; expected failure.
-- [x] Create `vite.config.ts` with React plugin, `root: "src/web/app"`, and `build.outDir: "../../../dist/web"`.
-- [x] Create `src/web/app/index.html` with a single `root` element.
-- [x] Create `main.tsx` using React `createRoot`.
-- [x] Create `App.tsx` with one operational screen: scenario select, Run, current status, per-round decision/action, governance result, tool result, feedback classification, stop reason, and pending approve/reject controls.
-- [x] Keep styling restrained and inspectable; do not add router, account flow, editor, project management, or independent business logic.
-- [x] Run `npm test -- tests/web/webui.test.ts` and `npm run build:web`; expected pass.
-- [x] Commit: `feat: add webui screen`.
+- [x] 使用 React Testing Library 编写 UI 测试，覆盖 scenario select、Run button、status region、trace list、feedback classification 展示、stop reason 展示，以及 pending 时的 approve/reject 控件。
+- [x] 运行 `npm test -- tests/web/webui.test.ts`；预期失败。
+- [x] 创建带 React plugin 的 `vite.config.ts`，设置 `root: "src/web/app"`、`build.outDir: "../../../dist/web"`。
+- [x] 创建仅含一个 `root` 元素的 `src/web/app/index.html`。
+- [x] 创建使用 React `createRoot` 的 `main.tsx`。
+- [x] 创建一个操作屏式 `App.tsx`：scenario select、Run、当前状态、逐轮 decision/action、governance result、tool result、feedback classification、stop reason、pending approve/reject 控件。
+- [x] 样式保持克制、可检查；不增加 router、账户流程、编辑器、项目管理或独立业务逻辑。
+- [x] 运行 `npm test -- tests/web/webui.test.ts` 和 `npm run build:web`；预期 PASS。
+- [x] 提交：`feat: add webui screen`。
 
-Task 14 completion commit: `3cca93e32bca75d39ced4edb8fd4a7f3101a0936`.
+Task 14 完成提交：`3cca93e32bca75d39ced4edb8fd4a7f3101a0936`。
 
-Task 14 review fix commit: `fdace666c7f9522288a44a6a17e244f0e03fa214`. Fixes cover disabling approve/reject controls while either approval request is in flight and RTL coverage for approve/reject API calls with public `approvalId` plus refreshed status/trace.
+Task 14 审查修复提交：`fdace666c7f9522288a44a6a17e244f0e03fa214`。覆盖任一审批请求 in-flight 时禁用 approve/reject 控件，以及 RTL 对携带公开 `approvalId` 的 approve/reject API 调用和刷新后 status/trace 的覆盖。
 
-## Task 15: Windows Single-File Binary
+## Task 15：Windows 单文件二进制
 
-**Files:** create `scripts/build-binary.mjs`, modify `package.json`, `tests/packaging/binary.test.ts`.
+**文件：** 创建 `scripts/build-binary.mjs`；修改 `package.json`；创建 `tests/packaging/binary.test.ts`。
 
-**Interfaces:** `npm run build:binary` creates `artifacts/nju-agent-harness-win-x64.exe`.
+**接口：** `npm run build:binary` 创建 `artifacts/nju-agent-harness-win-x64.exe`。
 
-- [x] Write packaging test requiring `@yao-pkg/pkg`, `node22-win-x64`, and output path `artifacts/nju-agent-harness-win-x64.exe`.
-- [x] Write test requiring package config or build script to include keytar `.node` native asset handling.
-- [x] Write test proving binary smoke commands are listed for Windows CI: `--version`, `config validate`, `demo guardrail-block`, `provider credential status`, and test credential set/status/clear.
-- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected failure.
-- [x] Implement `scripts/build-binary.mjs` with `@yao-pkg/pkg`.
-- [x] Configure keytar/native addon asset handling for the package tool.
-- [x] Ensure mock-only commands do not eagerly load keytar.
-- [x] Add implementation-note requirement: if keytar cannot work inside the single-file artifact, record the failure and replace it with a Windows Credential Manager adapter.
-- [x] Run `npm test -- tests/packaging/binary.test.ts`; expected pass.
-- [x] Commit: `chore: add windows binary packaging`.
+- [x] 编写 packaging 测试，要求 `@yao-pkg/pkg`、`node22-win-x64` 和输出路径 `artifacts/nju-agent-harness-win-x64.exe`。
+- [x] 编写测试，要求 package config 或 build script 包含 keytar `.node` native asset 处理。
+- [x] 编写测试，证明 Windows CI 列出 binary smoke 命令：`--version`、`config validate`、`demo guardrail-block`、`provider credential status`，以及测试 credential set/status/clear。
+- [x] 运行 `npm test -- tests/packaging/binary.test.ts`；预期失败。
+- [x] 使用 `@yao-pkg/pkg` 实现 `scripts/build-binary.mjs`。
+- [x] 为 package tool 配置 keytar/native addon asset 处理。
+- [x] 确保 mock-only 命令不会提前加载 keytar。
+- [x] 增加实现说明要求：若 keytar 无法在单文件产物中工作，记录失败并替换为 Windows Credential Manager adapter。
+- [x] 运行 `npm test -- tests/packaging/binary.test.ts`；预期 PASS。
+- [x] 提交：`chore: add windows binary packaging`。
 
-Task 15 completion commit: `066c1890e69c80dbac938f443a1729b1e2af1cc1`.
+Task 15 完成提交：`066c1890e69c80dbac938f443a1729b1e2af1cc1`。
 
-Task 15 review fix commit: `e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`. Fixes keytar native-addon packaging coverage so the test parses real `package.json` `pkg.assets` instead of matching build-script comments.
+Task 15 审查修复提交：`e2a5347a64a45e1afd2dbc21449fd66d31e3c8bb`。修复 keytar native-addon packaging 覆盖，使测试解析真实 `package.json` 的 `pkg.assets`，而不是匹配 build-script 注释。
 
-## Task 16: Docker and Render Public Demo Path
+## Task 16：Docker 与 Render 公网 Demo 路径
 
-**Files:** create `Dockerfile`, `render.yaml`, `tests/packaging/docker.test.ts`, modify `README.md`.
+**文件：** 创建 `Dockerfile`、`render.yaml`、`tests/packaging/docker.test.ts`；修改 `README.md`。
 
-**Interfaces:** Docker image builds from source and starts Web service on `$PORT`; Render uses mock-only mode.
+**接口：** Docker image 从源码构建并在 `$PORT` 启动 Web service；Render 使用 mock-only 模式。
 
-- [x] Write Dockerfile test requiring `npm ci`, `npm run build`, `MOCK_ONLY=true`, `EXPOSE 3000`, and a Web service command, not a one-shot CLI demo.
-- [x] Write Render config test requiring Docker web service and `MOCK_ONLY=true`.
-- [x] Write smoke script test requiring docker build, docker run with `PORT`, `/healthz` 200, and predefined demo API call.
-- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected failure.
-- [x] Implement Dockerfile using Node 22 Linux x64 image.
-- [x] Implement `render.yaml` for a single-instance mock-only Web service.
-- [x] Document Render deployment steps and the final README URL replacement requirement.
-- [x] Run `npm test -- tests/packaging/docker.test.ts`; expected pass.
-- [x] Commit: `chore: add docker render path`.
+- [x] 编写 Dockerfile 测试，要求 `npm ci`、`npm run build`、`MOCK_ONLY=true`、`EXPOSE 3000` 和 Web service command，而不是一次性 CLI demo。
+- [x] 编写 Render config 测试，要求 Docker Web Service 和 `MOCK_ONLY=true`。
+- [x] 编写 smoke script 测试，要求 docker build、带 `PORT` 的 docker run、`/healthz` 200，以及预定义 demo API 调用。
+- [x] 运行 `npm test -- tests/packaging/docker.test.ts`；预期失败。
+- [x] 使用 Node 22 Linux x64 image 实现 Dockerfile。
+- [x] 为单实例 mock-only Web service 实现 `render.yaml`。
+- [x] 记录 Render 部署步骤和最终 README URL 替换要求。
+- [x] 运行 `npm test -- tests/packaging/docker.test.ts`；预期 PASS。
+- [x] 提交：`chore: add docker render path`。
 
-Task 16 commit: `9e4a5be73de15c42329730bfede6dcca98810905`. Adds Docker source build, Render mock-only service config, deterministic packaging tests, smoke script, and README deployment instructions.
+Task 16 提交：`9e4a5be73de15c42329730bfede6dcca98810905`。增加 Docker 源码构建、Render mock-only 服务配置、确定性 packaging 测试、smoke script 和 README 部署说明。
 
-Task 16 review fix commit: `bb73fc4fed7a70be96c5c693e67b536b264d2ec9`. Adds restrictive `.dockerignore` coverage for host dependencies, local secrets, runtime state, trace/build/artifact output, VCS metadata, and local tooling caches; hardens `scripts/docker-smoke.sh` with bounded `/healthz` readiness and exact HTTP 200 verification.
+Task 16 审查修复提交：`bb73fc4fed7a70be96c5c693e67b536b264d2ec9`。增加严格 `.dockerignore`，覆盖 host dependency、本地 secret、runtime state、trace/build/artifact 输出、VCS metadata 和本地工具 cache；使用有界 `/healthz` readiness 与精确 HTTP 200 验证强化 `scripts/docker-smoke.sh`。
 
-Task 16 review: clean after scoped re-review. Remaining non-blocking note: `.dockerignore` can later expand uncommon credential bundle extensions, but current V0 secret/runtime/build exclusion requirements are met.
+Task 16 定向复审后无问题。剩余非阻塞说明：`.dockerignore` 可在以后扩展非常见 credential bundle extension，但当前 V0 secret/runtime/build 排除要求已满足。
 
-## Task 17: Dual CI, README, Evidence, and Final Delivery Gate
+## Task 17：双 CI、README、证据与最终交付门禁
 
-**Files:** create `.github/workflows/ci.yml`, `.gitlab-ci.yml`, `docs/verification/ci.md`, `REFLECTION.md`, `tests/ci/ci.test.ts`, `tests/docs/readme.test.ts`; modify `README.md`, `AGENT_LOG.md`, `SPEC_PROCESS.md`, `package.json`.
+**文件：** 创建 `.github/workflows/ci.yml`、`.gitlab-ci.yml`、`docs/verification/ci.md`、`REFLECTION.md`、`tests/ci/ci.test.ts`、`tests/docs/readme.test.ts`；修改 `README.md`、`AGENT_LOG.md`、`SPEC_PROCESS.md`、`package.json`。
 
-**Interfaces:** GitHub Actions, NJU GitLab CI with `unit-test`, final delivery evidence doc, README delivery sections, and student reflection skeleton.
+**接口：** GitHub Actions、包含 `unit-test` 的 NJU GitLab CI、最终交付证据文档、README 交付章节和学生反思骨架。
 
-- [x] Write CI tests requiring GitHub Actions to run `npm ci`, `npm run ci:offline`, deterministic demos, Windows binary smoke commands, binary artifact upload, and Docker build.
-- [x] Write CI tests requiring `.gitlab-ci.yml` to contain job `unit-test` and call the same `npm run ci:offline` script.
-- [x] Write README tests for project summary, installation, running, WebUI, distribution, directory structure, security boundaries, deployment URL, third-party dependencies/licenses, unsigned binary warning, and CI evidence links.
-- [x] Write delivery-doc tests requiring `docs/verification/ci.md` fields for GitHub Actions URL, NJU GitLab pipeline URL or screenshot reference, commit hash, final status, Windows binary artifact name, Docker build status, and Render URL.
-- [x] Run `npm test -- tests/ci tests/docs`; expected failure.
-- [x] Add GitHub Actions and `.gitlab-ci.yml` using `npm ci` and `npm run ci:offline`.
-- [x] Add `docs/verification/ci.md` with empty fields that must be filled during final delivery.
-- [x] Update README with direct dependency purpose/license table, unsigned binary warning, Docker/Render deployment instructions, and a public mock-only WebUI URL field that cannot remain pending at final delivery.
-- [x] Create `REFLECTION.md` skeleton only, clearly stating that the 1500-2500 Chinese-character body must be student-authored.
-- [x] Add Final Delivery Gate instructions: push to GitHub and NJU GitLab, wait for final pipelines, record real run URLs and commit hashes, download and run Windows artifact, deploy Render, verify `/healthz`, run predefined public mock demo, write real URL into README, write real CI data into `docs/verification/ci.md`, and confirm student-authored `REFLECTION.md`.
-- [ ] Run `npm run ci:offline`, `npm run build`, `npm run build:binary`, Docker build/run health check, all mechanism demos, and final public deployment checks. Final public deployment checks must pass before Task 17 is marked complete.
-- [ ] After final delivery evidence is real, commit it:
+- [x] 编写 CI 测试，要求 GitHub Actions 运行 `npm ci`、`npm run ci:offline`、确定性 demo、Windows binary smoke 命令、binary artifact upload 和 Docker build。
+- [x] 编写 CI 测试，要求 `.gitlab-ci.yml` 包含 `unit-test` job，并调用同一个 `npm run ci:offline` script。
+- [x] 编写 README 测试，覆盖项目概述、安装、运行、WebUI、分发、目录结构、安全边界、部署 URL、第三方依赖/许可证、未签名二进制警告和 CI 证据链接。
+- [x] 编写交付文档测试，要求 `docs/verification/ci.md` 包含 GitHub Actions URL、NJU GitLab pipeline URL 或截图引用、commit hash、最终状态、Windows binary artifact 名称、Docker build 状态和 Render URL。
+- [x] 运行 `npm test -- tests/ci tests/docs`；预期失败。
+- [x] 增加使用 `npm ci` 和 `npm run ci:offline` 的 GitHub Actions 与 `.gitlab-ci.yml`。
+- [x] 增加带空字段的 `docs/verification/ci.md`，要求最终交付时填写。
+- [x] 更新 README：直接依赖用途/许可证表、未签名二进制警告、Docker/Render 部署说明，以及最终交付时不得保持 pending 的公网 mock-only WebUI URL 字段。
+- [x] 只创建 `REFLECTION.md` 骨架，明确 1500-2500 中文字正文必须由学生本人撰写。
+- [x] 增加 Final Delivery Gate 指令：推送到 GitHub 与 NJU GitLab；等待最终流水线；记录真实 run URL 与 commit hash；下载并运行 Windows artifact；部署 Render；验证 `/healthz`；运行预定义公网 mock demo；将真实 URL 写入 README；将真实 CI 数据写入 `docs/verification/ci.md`；确认学生本人撰写 `REFLECTION.md`。
+- [ ] 运行 `npm run ci:offline`、`npm run build`、`npm run build:binary`、Docker build/run health check、全部机制 demo 和最终公网部署检查。最终公网部署检查通过前，不得将 Task 17 标为完成。
+- [ ] 最终交付证据真实后，提交：
 
 ```bash
 git add README.md docs/verification/ci.md REFLECTION.md PLAN.md AGENT_LOG.md
 git commit -m "docs: record final delivery evidence"
 ```
 
-- [ ] Confirm the final GitHub Actions and NJU GitLab pipelines correspond to the final delivery evidence commit and both pass.
-- [x] Commit: `docs: add ci evidence and final delivery gate`.
+- [ ] 确认最终 GitHub Actions 与 NJU GitLab 流水线对应最终交付证据提交，并且均 PASS。
+- [x] 提交：`docs: add ci evidence and final delivery gate`。
 
-Task 17 commit: `fae9940939c24ce5c2c04837bd4c180d9fd7fce8`. Adds dual CI configs, deterministic demo script, README delivery sections, final evidence placeholders, reflection skeleton, CI/docs tests, and a CI stability setting for full-suite Vitest.
+Task 17 提交：`fae9940939c24ce5c2c04837bd4c180d9fd7fce8`。增加双 CI 配置、确定性 demo script、README 交付章节、最终证据占位符、reflection 骨架、CI/docs 测试，以及完整 Vitest suite 的 CI 稳定性设置。
 
-Task 17 review fix commit: `0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8`. Adds RED coverage and workflow checks for Windows binary smoke exit codes, plus GitLab Docker-in-Docker connection variables and README smoke exit expectations.
+Task 17 审查修复提交：`0e7e35d095bff29e90d7a7dfbdb2e3805d99a1b8`。增加 Windows binary smoke exit code 的 RED 覆盖和 workflow 检查，以及 GitLab Docker-in-Docker 连接变量和 README smoke exit 预期。
 
-Final branch review fix commits:
+最终分支审查修复提交：
 
-- `f7dea6ef2c60d95291490352da15a15b5c299248`. Adds CLI regression coverage and composition wiring so an OpenAI-compatible provider credential is shared with `JsonTraceStore` redaction and cannot leak through parsed LLM messages/actions in persisted traces.
-- `52c2433952ce995dbb7ad76684c5031087e1bf8d`. Extends the same configured-secret redaction to `JsonMemoryStore` checkpoints and `FileRunSnapshotStore` pending snapshots, with RED coverage for memory and approval snapshot persistence.
-- `df6e60099e9fa16385b3065015141137a090eb3c`. Redacts CLI JSON `RunResult` output with the same resolved provider secret list and strengthens snapshot coverage so the secret is present in a persisted pending action before redaction.
-- `dbf55e71d9d0d834694c85c64e2247ea700ab34f`. Redacts persisted approval records with the same configured secret list and narrows field-name redaction so non-secret `credentialRef` runtime identity remains resumable.
+- `f7dea6ef2c60d95291490352da15a15b5c299248`：增加 CLI 回归覆盖与 composition wiring，使 OpenAI-compatible Provider credential 与 `JsonTraceStore` 脱敏共享，不能通过解析后的 LLM message/action 泄漏到持久化 trace。
+- `52c2433952ce995dbb7ad76684c5031087e1bf8d`：将同一已配置 secret 的脱敏扩展到 `JsonMemoryStore` checkpoint 与 `FileRunSnapshotStore` pending snapshot，并增加 memory 与 approval snapshot persistence 的 RED 覆盖。
+- `df6e60099e9fa16385b3065015141137a090eb3c`：使用同一 resolved Provider secret list 脱敏 CLI JSON `RunResult` 输出，并强化 snapshot 覆盖，证明脱敏前持久化 pending action 中确实包含 secret。
+- `dbf55e71d9d0d834694c85c64e2247ea700ab34f`：使用同一已配置 secret list 脱敏持久化 approval record，并收窄字段名脱敏，使非 secret `credentialRef` runtime identity 保持可恢复。
 
-Pre-PR review fix commit: `f66325439eeb6e72a574c6b23c6713a07ad28831`. Fixes OpenAI-compatible timeout cancellation with `AbortSignal`, default fetch transport classification for non-JSON HTTP errors, and fail-closed handling for secret-bearing pending approval executable state so raw secrets are not persisted and redacted placeholder actions are not later executed.
+Pre-PR 审查修复提交：`f66325439eeb6e72a574c6b23c6713a07ad28831`。修复使用 `AbortSignal` 取消 OpenAI-compatible timeout、默认 fetch transport 对非 JSON HTTP error 的分类，以及对含 secret 的 pending approval 可执行状态进行 fail-closed 处理，使原始 secret 不被持久化，且后续不会执行已脱敏 placeholder action。
 
-Pre-PR scoped review fix commit: `5ed0d2e416d741882fb5f6fbae232b251d7b1496`. Fixes the snapshot-only secret ordering gap by saving/verifying the resumable snapshot before writing the approval record and rolling back snapshots if approval persistence fails.
+Pre-PR 定向审查修复提交：`5ed0d2e416d741882fb5f6fbae232b251d7b1496`。修复 snapshot-only secret 顺序缺陷：先保存/验证可恢复 snapshot，再写 approval record；approval persistence 失败时回滚 snapshot。
 
-Pre-PR CI stability fix commit: `d14c213ada457c16c3822b0b244f0a9264df87f6`. Adds RED CI configuration coverage requiring the Vitest offline suite to run with one worker, then sets `maxWorkers: 1` so the slow jsdom WebUI project does not intermittently starve the server tests during full-suite local and CI execution.
+Pre-PR CI 稳定性修复提交：`d14c213ada457c16c3822b0b244f0a9264df87f6`。增加 RED CI 配置覆盖，要求 Vitest 离线 suite 使用一个 worker；随后设置 `maxWorkers: 1`，避免慢 jsdom WebUI project 在完整本地/CI suite 中间歇性饿死 server tests。
 
-Task 17 final delivery evidence remains open until real GitHub Actions, NJU GitLab, Docker/Render, public mock WebUI URL, downloaded Windows artifact smoke, and student-authored `REFLECTION.md` evidence are recorded.
+Task 17 最终交付证据保持开放，直到记录真实 GitHub Actions、NJU GitLab、Docker/Render、公网 mock WebUI URL、下载后的 Windows artifact smoke 和学生本人撰写的 `REFLECTION.md` 证据。
 
-## 2026-08-05 — Task 17 Post-Completion: GitLab DinD Removal and Contract Sync
+## 2026-08-05 — Task 17 完成后：移除 GitLab DinD 并同步契约
 
-**Background:** The original Task 17 plan required GitLab CI to include a Docker build job using `docker:27-dind`. The fix commit `0e7e35d` added `DOCKER_HOST` and `DOCKER_TLS_CERTDIR` variables for this purpose.
+**背景：** 原 Task 17 计划要求 GitLab CI 使用 `docker:27-dind` 包含 Docker build job。修复提交 `0e7e35d` 为此增加了 `DOCKER_HOST` 与 `DOCKER_TLS_CERTDIR` 变量。
 
-**Runtime finding:** When the NJU GitLab shared runner executed the Docker-in-Docker job, the DinD service failed with a mount permission denied error. The Docker daemon did not listen on port 2375/2376. This was not a Dockerfile build failure — the Dockerfile itself is correct and builds successfully on GitHub Actions. The root cause was that the NJU GitLab shared runner lacked the `privileged` capability required for DinD.
+**运行时发现：** NJU GitLab 共享 runner 执行 Docker-in-Docker job 时，DinD service 因 mount permission denied 失败。Docker daemon 未监听 2375/2376 端口。这不是 Dockerfile 构建失败——Dockerfile 本身正确，并在 GitHub Actions 上成功构建。根因是 NJU GitLab 共享 runner 缺少 DinD 所需的 `privileged` capability。
 
-**Human decision (2026-08-05):** Remove the DinD job from `.gitlab-ci.yml`. The GitLab scope is contracted to the course-required `unit-test` job running `npm ci`, `npm run ci:offline`, and `npm run demo:deterministic`. Docker build, Windows binary build/smoke, and artifact upload remain on GitHub Actions.
+**人工决策（2026-08-05）：** 从 `.gitlab-ci.yml` 移除 DinD job。GitLab 范围收缩为课程要求的 `unit-test` job，执行 `npm ci`、`npm run ci:offline`、`npm run demo:deterministic`。Docker build、Windows binary build/smoke 和 artifact upload 继续由 GitHub Actions 覆盖。
 
-**Contract RED/GREEN verification:**
-- RED: `tests/ci/ci.test.ts` asserted that `.gitlab-ci.yml` does NOT contain `docker:27-dind` or `DOCKER_HOST` — this test already passed after the GitLab CI was simplified in commit `ae2a74f`.
-- GREEN: The same test continues to pass. The test now verifies the real intent: GitLab runs `unit-test` with offline tests and demos; Docker build is covered by GitHub Actions.
+**契约 RED/GREEN 验证：**
 
-**Documentation sync scope:**
-- `.gitlab-ci.yml`: Removed unused `package` stage, kept only `test` stage with `unit-test`.
-- `SPEC.md` §15: Revised to state that GitHub Actions covers Docker build; NJU GitLab shared runners do not support privileged DinD.
-- `README.md`: Revised CI section to explicitly describe platform responsibilities.
-- `tests/ci/ci.test.ts`: Contract already aligned with the new reality.
-- `PLAN.md` (this section): Records the decision and its rationale.
-- `SPEC_PROCESS.md`: Records the post-spec revision.
-- `AGENT_LOG.md`: Records the operational log.
+- RED：`tests/ci/ci.test.ts` 断言 `.gitlab-ci.yml` 不包含 `docker:27-dind` 或 `DOCKER_HOST`——GitLab CI 在提交 `ae2a74f` 简化后，该测试已经通过。
+- GREEN：同一测试持续通过。测试现在验证真实意图：GitLab 运行包含离线测试和 demo 的 `unit-test`；Docker build 由 GitHub Actions 覆盖。
 
-**Remaining pending:**
-- Render deployment and final evidence commit.
-- Student-authored `REFLECTION.md` body.
-- Final GitHub Actions and NJU GitLab pipelines for the final delivery commit.
+**文档同步范围：**
 
-Task 17 is not marked as fully complete because the external evidence items listed above are still pending.
+- `.gitlab-ci.yml`：删除未使用的 `package` stage，仅保留含 `unit-test` 的 `test` stage。
+- `SPEC.md` §15：改为说明 GitHub Actions 覆盖 Docker build；NJU GitLab shared runner 不支持 privileged DinD。
+- `README.md`：修订 CI 章节，明确平台职责。
+- `tests/ci/ci.test.ts`：契约已经与新现实一致。
+- `PLAN.md`：由本节记录决策与理由。
+- `SPEC_PROCESS.md`：记录 post-spec 修订。
+- `AGENT_LOG.md`：记录 operational log。
 
-## Self-Review Checklist
+**当时剩余 pending：**
 
-- Spec coverage: every V0 requirement in `SPEC.md` maps to one or more tasks above.
-- Cold-start order: cold-start validation happens before Task 1 and before formal implementation.
-- Main contribution: Task 7 and Task 8 prove feedback classification, reinjection, retry, and no-progress through deterministic tests.
-- No empty-shell acceptance: CLI, demos, WebUI, Docker, and CI tests inspect real behavior and shared core outputs, not only fixed text or declared names.
-- Type consistency: `RunResult`, `RunStopReason`, `GovernanceDecision`, `ToolResult`, and `FeedbackResult` match SPEC names.
-- Scope boundary: no task implements non-goals as V0 requirements.
-- Distribution: Windows x64 single-file executable is primary; Docker is Linux runtime and Render deployment path.
-- Delivery: README, `REFLECTION.md`, and `docs/verification/ci.md` cover final course checklist items.
+- Render 部署与最终证据提交。
+- 学生本人撰写的 `REFLECTION.md` 正文。
+- 最终交付提交的 GitHub Actions 与 NJU GitLab 流水线。
 
-## 2026-08-05 — Task 17 Render Evidence and Evaluator Guide
+由于上述外部证据当时仍 pending，Task 17 在该阶段未标记为完全完成。
 
-**Background:** Render deployment was deferred to the human operator during Phase 1. The human created the Render Web Service, and the agent performed public verification.
+## 自审清单
 
-**Human actions:**
-- Created Render Web Service `nju-agent-harness-demo` from `main` branch using `render.yaml` and `Dockerfile`.
-- Set `MOCK_ONLY=true`, single free instance, health check `/healthz`.
-- Public URL: `https://nju-agentharness-demo.onrender.com/`.
+- SPEC 覆盖：`SPEC.md` 中每个 V0 要求都映射到上面的一个或多个任务。
+- 冷启动顺序：冷启动验证发生在 Task 1 前、正式实现前。
+- 主要贡献：Task 7 和 Task 8 通过确定性测试证明 feedback classification、reinjection、retry 和 no-progress。
+- 无空壳验收：CLI、demo、WebUI、Docker 和 CI 测试检查真实行为与共享 core 输出，而不是只检查固定文本或声明名称。
+- 类型一致性：`RunResult`、`RunStopReason`、`GovernanceDecision`、`ToolResult`、`FeedbackResult` 与 SPEC 名称一致。
+- 范围边界：没有任务将 non-goal 实现成 V0 验收要求。
+- 分发：Windows x64 单文件 executable 是主要分发；Docker 是 Linux runtime 与 Render 部署路径。
+- 交付：README、`REFLECTION.md`、`docs/verification/ci.md` 覆盖最终课程清单项。
 
-**Agent verification (2026-08-05):**
-- All 14 API tests passed: `/`, `/healthz`, `/api/scenarios`, 4 scenarios, approve/reject flow, 6 invalid-input rejections.
-- Full evidence in `docs/verification/render.md`.
+## 2026-08-05 — Task 17 Render 证据与评审指南
 
-**Example config defect fix:**
-- `harness.config.example.json` referenced `examples/mock-script.json` which did not exist.
-- Created `examples/mock-scripts/basic-run.json` — a two-round scripted mock that reads `README.md` and completes.
-- Added TDD tests: mock script existence check, full `harness run` execution.
-- RED: new test failed before `basic-run.json` existed.
-- GREEN: tests pass after creating the script and updating the config.
+**背景：** Phase 1 中，Render 部署留给人工操作。人工创建 Render Web Service，agent 负责公网验证。
 
-**README evaluator guide:**
-- Added Evaluator Quick Start at the top with public URL and 5-minute audit path.
-- Added complete CLI command reference with exit codes table.
-- Added demo scenarios table with mechanism descriptions.
-- Added configuration reference with field table and provider examples.
-- Expanded WebUI section with API endpoints, security boundaries, free instance notes.
-- Expanded Distribution section with GitHub Actions artifact download instructions.
-- Split dependency licenses into Runtime / Web Build / Test / Packaging categories with actual license metadata from installed packages.
+**人工操作：**
 
-**Documentation sync:**
-- `SPEC.md`: Updated all "temporary" references to reflect the deployed Render service.
-- `docs/verification/render.md`: Created with full verification evidence.
-- `docs/verification/final-checklist.md`: Created with course requirement compliance matrix.
-- `docs/verification/ci.md`: Updated with Render evidence and pending status.
-- `README.md`: Rewritten as evaluator audit guide.
-- `tests/docs/readme.test.ts`: Updated to verify real Render URL, evaluator quick start, render.md, final-checklist.md.
-- `SPEC_PROCESS.md`: Added post-implementation revision section.
-- `AGENT_LOG.md`: Added DELIVERY-002 log entry.
+- 使用 `render.yaml` 和 `Dockerfile`，从 `main` 分支创建 Render Web Service `nju-agent-harness-demo`。
+- 设置 `MOCK_ONLY=true`、单个免费实例、健康检查 `/healthz`。
+- 公网 URL：`https://nju-agentharness-demo.onrender.com/`。
 
-**Remaining pending:**
-- Student-authored `REFLECTION.md` body.
-- Final GitHub Actions + NJU GitLab CI both PASS on reflection commit.
+**Agent 验证（2026-08-05）：**
 
-## 2026-08-05 — Final Evidence Closeout
+- 14 项 API 测试全部通过：`/`、`/healthz`、`/api/scenarios`、4 个场景、approve/reject flow、6 项非法输入拒绝。
+- 完整证据位于 `docs/verification/render.md`。
 
-**PR #6:** Merged as `07e7976942f54db3e0206bde6c1608474b9e92d9` (merge commit).
+**示例配置缺陷修复：**
 
-**Final evidence reconciliation (this task):**
-- GitHub Actions run #30994601454: PASS (all 3 jobs).
-- NJU GitLab pipeline #317991: PASS (unit-test PASS).
-- GitHub Release 1.0: verified, asset `nju-agent-harness-win-x64.exe` (76,950,832 bytes, SHA-256 `B23EA583...`).
-- Render deploy SHA: `07e7976...` (human-confirmed from Dashboard).
-- Render status: live.
-- `origin/main` = `nju/main` = `07e7976...` — commit match confirmed.
+- `harness.config.example.json` 引用了不存在的 `examples/mock-script.json`。
+- 创建 `examples/mock-scripts/basic-run.json`——一个读取 `README.md` 后完成的两轮 scripted mock。
+- 增加 TDD 测试：mock script 存在性检查、完整 `harness run` 执行。
+- RED：`basic-run.json` 不存在前，新测试失败。
+- GREEN：创建脚本并更新配置后，测试通过。
 
-**Cleanup:**
-- Removed all stale placeholder markers from delivery documents.
-- Updated `docs/verification/ci.md` with runtime-verified candidate evidence.
-- Updated `docs/verification/render.md` with deploy SHA and live status.
-- Updated `docs/verification/final-checklist.md` with real PR count, CI URLs, Release asset, Render SHA.
-- Fixed README provider check description (mock readiness, not network reachability).
-- Fixed README config table (flat `llm` fields, not nested `llm.openaiCompatible`).
-- Fixed README credentialRef description (exact key, not `<REF>_API_KEY` transformation).
-- Added evaluator/submission links table to README.
-- Added `tests/docs/finalEvidence.test.ts` with 20 assertions covering all evidence documents.
+**README 评审指南：**
 
-**Verification:** Full test suite passes, typecheck passes, demo passes, build passes, binary builds.
+- 顶部增加 Evaluator Quick Start，包含公网 URL 与 5 分钟验收路径。
+- 增加完整 CLI 命令参考和退出码表。
+- 增加带机制说明的 demo 场景表。
+- 增加配置字段表和 Provider 示例。
+- 扩展 WebUI 章节：API endpoint、安全边界、免费实例说明。
+- 扩展 Distribution 章节：GitHub Actions artifact 下载说明。
+- 根据已安装 package 的真实 license metadata，将依赖许可证拆为 Runtime / Web Build / Test / Packaging 类别。
+
+**文档同步：**
+
+- `SPEC.md`：更新所有“temporary”表述，反映已部署的 Render service。
+- `docs/verification/render.md`：创建完整验证证据。
+- `docs/verification/final-checklist.md`：创建课程要求符合性矩阵。
+- `docs/verification/ci.md`：更新 Render 证据与 pending 状态。
+- `README.md`：重写为评审者验收指南。
+- `tests/docs/readme.test.ts`：更新为验证真实 Render URL、Evaluator Quick Start、`render.md`、`final-checklist.md`。
+- `SPEC_PROCESS.md`：增加 post-implementation 修订章节。
+- `AGENT_LOG.md`：增加 DELIVERY-002 日志条目。
+
+**剩余 pending：**
+
+- 学生本人撰写的 `REFLECTION.md` 正文。
+- Reflection 提交上的最终 GitHub Actions + NJU GitLab CI 均 PASS。
+
+## 2026-08-05 — 最终证据收口
+
+**PR #6：** 以 merge commit `07e7976942f54db3e0206bde6c1608474b9e92d9` 合并。
+
+**最终证据核对（本任务）：**
+
+- GitHub Actions run #30994601454：PASS，3 个 job 全部通过。
+- NJU GitLab pipeline #317991：PASS，`unit-test` PASS。
+- GitHub Release 1.0：已验证；资产 `nju-agent-harness-win-x64.exe`（76,950,832 bytes，SHA-256 `B23EA583...`）。
+- Render deploy SHA：`07e7976...`，由 Dashboard 人工确认。
+- Render 状态：live。
+- `origin/main` = `nju/main` = `07e7976...`，commit match 已确认。
+
+**清理：**
+
+- 删除交付文档中的所有陈旧占位符。
+- 使用已完成运行时验证的候选证据更新 `docs/verification/ci.md`。
+- 使用 deploy SHA 与 live 状态更新 `docs/verification/render.md`。
+- 使用真实 PR 数、CI URL、Release asset、Render SHA 更新 `docs/verification/final-checklist.md`。
+- 修正 README 的 Provider check 描述：检查 mock readiness，而不是网络可达性。
+- 修正 README 配置表：使用扁平 `llm` 字段，而不是嵌套 `llm.openaiCompatible`。
+- 修正 README `credentialRef` 描述：使用精确 key，而不是 `<REF>_API_KEY` 转换。
+- 向 README 增加 evaluator/submission links 表。
+- 增加 `tests/docs/finalEvidence.test.ts`，包含覆盖全部证据文档的 20 项断言。
+
+**验证：** 完整测试 suite 通过，typecheck 通过，demo 通过，build 通过，binary 构建通过。

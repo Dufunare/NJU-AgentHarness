@@ -1,16 +1,16 @@
-# Reflection
+# 项目反思
 
-> Agent may not write the final body. The 1500-2500 Chinese-character reflection must be student-authored before final delivery.
+> 不得由 agent 代写最终正文。最终交付前，必须由学生本人撰写 1500-2500 中文字的反思报告。
 
-## Suggested Structure
+## 建议结构
 
-1. Project motivation and course connection.
-2. Harness architecture and why the agent loop is implemented explicitly.
-3. Main contribution: feedback classification, reinjection, retry, and no-progress termination.
-4. Governance, approval, credentials, and public-demo security boundaries.
-5. Testing, CI, Windows binary, Docker, and Render delivery evidence.
-6. Limitations and future work.
+1. 项目动机及其与课程主题的联系。
+2. Harness 架构，以及为何显式实现 agent 主循环。
+3. 主要贡献：反馈分类、反馈再注入、重试和无进展终止。
+4. 治理、审批、凭据管理和公网 demo 的安全边界。
+5. 测试、CI、Windows 二进制、Docker 和 Render 交付证据。
+6. 已知限制与未来工作。
 
-## Student-Authored Body
+## 学生本人撰写的正文
 
 FINAL_DELIVERY_REQUIRED
