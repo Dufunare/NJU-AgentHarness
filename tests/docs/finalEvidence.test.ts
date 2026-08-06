@@ -59,7 +59,7 @@ describe("最终交付证据 — ci.md", () => {
     }
     expect(evidence).toContain("PASS");
     expect(evidence).toContain("unit-test");
-    expect(evidence).toContain("commit match");
+    expect(evidence).toContain("GitHub 与 GitLab 提交一致");
   });
 
   test("不包含旧交付占位符", async () => {
