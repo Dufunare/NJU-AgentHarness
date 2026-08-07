@@ -14,34 +14,21 @@ const CANDIDATE = "07e7976942f54db3e0206bde6c1608474b9e92d9";
 const GH_RUN = "https://github.com/Dufunare/NJU-AgentHarness/actions/runs/30994601454";
 const GL_PIPELINE = "https://git.nju.edu.cn/Funare/nju-agentharness/-/pipelines/317991";
 const REFLECTION_COMMIT = "def4443aa4377a2436cf86dbaaf3779aa73703f9";
-const REFLECTION_CI_HEAD = "c38ad0d80985ddd524ab5e0b682a8cf6afffed1d";
-const REFLECTION_MERGE = "72701fa9bd458c5ac0dd490db69476ba95c78c71";
+const FINAL_CI_HEAD = "c38ad0d80985ddd524ab5e0b682a8cf6afffed1d";
 const FINAL_GH_RUN = "https://github.com/Dufunare/NJU-AgentHarness/actions/runs/31167009431";
+const FINAL_MERGE = "72701fa9bd458c5ac0dd490db69476ba95c78c71";
 const RELEASE = "https://github.com/Dufunare/NJU-AgentHarness/releases/tag/1.0";
 const WEBUI = "https://nju-agentharness-demo.onrender.com/";
 const GH_REPO = "https://github.com/Dufunare/NJU-AgentHarness";
 const GL_REPO = "https://git.nju.edu.cn/Funare/nju-agentharness";
 
 describe("最终交付证据 — README", () => {
-  test("包含运行时证据与 Reflection 后 GitHub CI 证据", async () => {
+  test("包含评审链接、运行时候选与 Reflection 后 CI 锚点", async () => {
     const readme = await readProjectFile("README.md");
 
-    for (const value of [
-      GH_REPO,
-      GL_REPO,
-      RELEASE,
-      WEBUI,
-      GH_RUN,
-      GL_PIPELINE,
-      CANDIDATE,
-      REFLECTION_COMMIT,
-      REFLECTION_CI_HEAD,
-      REFLECTION_MERGE,
-      FINAL_GH_RUN,
-    ]) {
+    for (const value of [GH_REPO, GL_REPO, RELEASE, WEBUI, GH_RUN, GL_PIPELINE, CANDIDATE, FINAL_GH_RUN, FINAL_MERGE]) {
       expect(readme).toContain(value);
     }
-    expect(readme).not.toContain("REFLECTION.md         学生本人撰写的 1500–2500 中文字反思骨架");
   });
 
   test("Provider check 描述为 mock/credential readiness，而非网络可达性", async () => {
@@ -65,24 +52,15 @@ describe("最终交付证据 — README", () => {
 });
 
 describe("最终交付证据 — ci.md", () => {
-  test("记录 runtime candidate、双 CI、Reflection GitHub CI、Release 与 Render", async () => {
+  test("记录运行时候选、双 CI、Reflection 后 GitHub CI、Release 与 Render", async () => {
     const evidence = await readProjectFile("docs/verification/ci.md");
-    for (const value of [
-      CANDIDATE,
-      GH_RUN,
-      GL_PIPELINE,
-      REFLECTION_COMMIT,
-      REFLECTION_CI_HEAD,
-      REFLECTION_MERGE,
-      FINAL_GH_RUN,
-      RELEASE,
-      WEBUI,
-    ]) {
+    for (const value of [CANDIDATE, GH_RUN, GL_PIPELINE, REFLECTION_COMMIT, FINAL_CI_HEAD, FINAL_GH_RUN, FINAL_MERGE, RELEASE, WEBUI]) {
       expect(evidence).toContain(value);
     }
     expect(evidence).toContain("PASS");
     expect(evidence).toContain("unit-test");
     expect(evidence).toContain("GitHub 与 GitLab 提交一致");
+    expect(evidence).toContain("docs-only closeout");
   });
 
   test("不包含旧交付占位符", async () => {
@@ -108,25 +86,13 @@ describe("最终交付证据 — render.md", () => {
 });
 
 describe("最终交付证据 — final-checklist.md", () => {
-  test("记录课程要求映射、Reflection PASS 和剩余外部 GitLab 门禁", async () => {
+  test("记录课程要求映射、Reflection 完成状态和最终证据锚点", async () => {
     const checklist = await readProjectFile("docs/verification/final-checklist.md");
-    for (const value of [
-      "SPEC.md",
-      "PLAN.md",
-      "SPEC_PROCESS.md",
-      "AGENT_LOG.md",
-      "REFLECTION.md",
-      "317991",
-      CANDIDATE,
-      "31167009431",
-      "10 个 PR",
-      "1.0",
-      "PASS",
-      "PENDING",
-    ]) {
+    for (const value of ["SPEC.md", "PLAN.md", "SPEC_PROCESS.md", "AGENT_LOG.md", "REFLECTION.md", "317991", CANDIDATE, "1.0", "PASS", FINAL_GH_RUN, FINAL_MERGE, "10 个 PR"]) {
       expect(checklist).toContain(value);
     }
-    expect(checklist).toMatch(/REFLECTION\.md.*PASS/);
+    expect(checklist).not.toMatch(/REFLECTION[^\n|]*PENDING|REFLECTION\.md[^\n|]*PENDING/i);
+    expect(checklist).not.toContain("唯一剩余课程交付项");
   });
 
   test("不包含旧运行或旧测试计数", async () => {
@@ -136,6 +102,7 @@ describe("最终交付证据 — final-checklist.md", () => {
     expect(checklist).not.toMatch(/213 tests/);
     expect(checklist).not.toMatch(/26\/28/);
     expect(checklist).not.toMatch(/5 PRs/);
+    expect(checklist).not.toMatch(/9 个 PR/);
   });
 });
 
