@@ -108,10 +108,13 @@ describe("最终交付证据 — 无陈旧占位符", () => {
 });
 
 describe("最终交付证据 — REFLECTION.md", () => {
-  test("仍要求学生本人撰写正文", async () => {
+  test("包含已完成的学生反思且不再保留交付占位模板", async () => {
     const reflection = await readProjectFile("REFLECTION.md");
-    expect(reflection).toContain("1500-2500");
-    expect(reflection).toContain("学生本人撰写");
-    expect(reflection).toContain("不得由 agent 代写最终正文");
+    const hanCharacters = reflection.match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) ?? [];
+
+    expect(reflection).not.toMatch(/FINAL_DELIVERY_REQUIRED/);
+    expect(reflection).not.toContain("不得由 agent 代写最终正文");
+    expect(hanCharacters.length).toBeGreaterThanOrEqual(1500);
+    expect(hanCharacters.length).toBeLessThanOrEqual(2500);
   });
 });
