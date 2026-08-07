@@ -478,3 +478,67 @@ After: all config objects are strict and sensitive keys are recursively rejected
 
 - 学生本人撰写 `REFLECTION.md` 正文。
 - Reflection 提交后确认最终 GitHub/GitLab CI PASS。
+
+## 关键对话节选（原始开发对话补充证据）
+
+说明：早期 brainstorming 的原始逐字转录在当前仓库中并未完整保留，因此上面的 12 次 Iteration 是当时形成的结构化过程记录。以下节选来自后续实际开发、合并门禁和评审对话，用于补充证明 human-owned decision、gate 与 review/fix 过程；这些节选不被冒充为缺失的早期 brainstorming 逐字稿。
+
+### 对话节选 1 — PR #4 merge gate 与明确停止边界
+
+人工：
+
+> “PR #4 已通过最终 merge gate。请执行合并、合并后验证和 delivery worktree 初始化。”
+>
+> “完成 delivery worktree 的 baseline verification 后停止。不要开始 Task 10，也不要修改 Task 10–17 的文件。”
+
+agent：
+
+> “已完成 PR #4 合并、main 验证和 delivery worktree 初始化。未开始 Task 10，未修改 Task 10–17 文件。”
+
+**决策与影响：** 人工明确控制 merge method、expected head/base、合并后验证和停止点。agent 只能在通过 gate 后创建 `feature/delivery`，不能提前进入 Task 10。这说明分支推进与 scope boundary 不是由 agent 自行放宽。
+
+### 对话节选 2 — Tasks 10–17 的 subagent-driven + TDD 执行协议
+
+人工：
+
+> “请调用 subagent-driven-development，以 PLAN.md 为正式实施计划，从 Task 10 连续执行到 Task 17。”
+>
+> “对 Task 10、11、12、13、14、15、16、17 分别执行：1. 派遣一个新的 implementer subagent。…… 3. 实施时严格使用 TDD…… 7. 每个 Task 完成后派遣一个未参与实现的 task reviewer……”
+
+agent：
+
+> “我会按你给的 delivery 分支规则推进：先读取 SDD 工作流和 Tasks 10–17 的实际 PLAN 内容，做一次阻塞性冲突扫描；若没有硬冲突，直接从 Task 10 开始派 implementer。”
+
+**决策与影响：** `PLAN.md` 被明确设为实施权威；每个 Task 使用 fresh implementer，先 RED 再 GREEN，并由独立 reviewer 检查 SPEC/PLAN compliance、代码质量、安全边界与范围扩张。Critical/Important 必须进入 fix loop，人工没有允许 agent 跳过 task review 或改用“先实现后补测试”的流程。
+
+### 对话节选 3 — pre-PR 人工评审实际改变实现
+
+人工：
+
+> “对 feature/delivery 执行最后一次 pre-PR review-fix loop。”
+>
+> “Important 2：真正取消超时的 Provider 请求”
+>
+> “Important 3：非 JSON 非 2xx 必须保持 HTTP error”
+>
+> “Important 4：不得通过 redaction 静默改变可执行 pending action”
+
+agent：
+
+> “四个 Important 都是可验证的工程问题：SHA 文档错配、provider timeout 未 abort、默认 fetch transport 的非 JSON HTTP 分类、以及 ‘redaction 不能改写可恢复执行动作’。我先用 git rev-parse 和代码现状做基线核对，然后分批写 RED tests。”
+
+后续 agent 对安全边界的确认：
+
+> “当前实现会把 pending action 里的 secret 红成 [REDACTED] 后保存，这确实会改变恢复时的可执行动作。我会改成更保守的 V0 行为：任何待恢复执行状态含已配置 secret，就在保存 approval/snapshot 前 fail closed，不保存、不执行、不尝试恢复替换。”
+
+**决策与影响：** 这一轮人工评审直接触发了真实实现修改：Provider timeout 增加 `AbortSignal` 取消；默认 fetch transport 对非 JSON HTTP 失败保持 HTTP 分类；含 secret 的 pending executable state 从“脱敏后继续恢复执行”改为 fail-closed；同时核对并修正文档中的完整 commit SHA。对应修复通过 RED/GREEN、scoped re-review 后才进入 PR。
+
+### 对话节选证据说明
+
+上述三轮节选分别证明：
+
+1. 人工拥有 merge gate、branch/worktree 和停止边界的最终决定权；
+2. 人工明确规定 fresh subagent、TDD 与独立 reviewer 的执行协议；
+3. 人工 review finding 会实质改变实现，而不是只做形式确认。
+
+结合前文 12 次 brainstorming / revision 结构化记录、冷启动验证和 `AGENT_LOG.md`，这些原始对话节选构成课程要求中“关键对话 / 人工干预 / agent 反馈闭环”的补充过程证据。
