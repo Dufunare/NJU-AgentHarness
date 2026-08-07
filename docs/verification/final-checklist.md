@@ -20,7 +20,7 @@
 | 1.10 | 独立完成（§3.5） | 单作者，所有 PR 均由同一 GitHub 用户完成 | PASS |
 | 1.11 | Superpowers 框架（§3.6） | `AGENT_LOG.md` 记录所有 Superpowers skill 使用 | PASS |
 | 1.12 | TDD 硬性要求（§3.6） | `AGENT_LOG.md` 记录每个任务的 RED/GREEN | PASS |
-| 1.13 | 公开 GitHub + PR 工作流（§4.7） | 6 个 PR（#1–#6），均使用 merge commit | PASS |
+| 1.13 | 公开 GitHub + PR 工作流（§4.7） | 8 个 merged PR（#1–#8）：#1–#5 为实现阶段 worktree PR，#6–#8 为部署/最终证据/文档收口 PR；均保留 merge-commit 历史 | PASS |
 | 1.14 | AGENT_LOG（§4.9） | `AGENT_LOG.md` — 完整时间线记录 | PASS |
 | 1.15 | CI 配置（§4.8） | `.github/workflows/ci.yml`、`.gitlab-ci.yml` | PASS |
 | 1.16 | 云部署（§4.11） | `https://nju-agentharness-demo.onrender.com/` | PASS |
@@ -60,7 +60,7 @@
 
 | 编号 | 要求 | 证据 | 状态 |
 | ---- | ---- | ---- | ---- |
-| 4.1 | Git history 与 PR 工作流 | 6 个 PR（#1–#6），均为 merge commit | PASS |
+| 4.1 | Git history 与 PR 工作流 | 8 个 merged PR（#1–#8）：5 个实现 worktree PR（#1–#5）+ 3 个部署/证据/文档 PR（#6–#8），均保留 merge-commit 历史 | PASS |
 | 4.2 | 仓库无真实凭据 | 已验证：源码、配置和历史中没有 API key | PASS |
 | 4.3 | 第三方许可证文档 | `README.md` — 按类别记录依赖用途和许可证 | PASS |
 | 4.4 | README 必需章节 | 验收入口、提交链接、概述、安装、CLI、WebUI、分发、安全、依赖、CI、目录 | PASS |
