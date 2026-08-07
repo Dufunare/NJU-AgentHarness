@@ -870,15 +870,10 @@ Task 16 定向复审后无问题。剩余非阻塞说明：`.dockerignore` 可�
 - [x] 更新 README：直接依赖用途/许可证表、未签名二进制警告、Docker/Render 部署说明，以及最终交付时不得保持 pending 的公网 mock-only WebUI URL 字段。
 - [x] 只创建 `REFLECTION.md` 骨架，明确 1500-2500 中文字正文必须由学生本人撰写。
 - [x] 增加 Final Delivery Gate 指令：推送到 GitHub 与 NJU GitLab；等待最终流水线；记录真实 run URL 与 commit hash；下载并运行 Windows artifact；部署 Render；验证 `/healthz`；运行预定义公网 mock demo；将真实 URL 写入 README；将真实 CI 数据写入 `docs/verification/ci.md`；确认学生本人撰写 `REFLECTION.md`。
-- [ ] 运行 `npm run ci:offline`、`npm run build`、`npm run build:binary`、Docker build/run health check、全部机制 demo 和最终公网部署检查。最终公网部署检查通过前，不得将 Task 17 标为完成。
-- [ ] 最终交付证据真实后，提交：
-
-```bash
-git add README.md docs/verification/ci.md REFLECTION.md PLAN.md AGENT_LOG.md
-git commit -m "docs: record final delivery evidence"
-```
-
-- [ ] 确认最终 GitHub Actions 与 NJU GitLab 流水线对应最终交付证据提交，并且均 PASS。
+- [x] 对运行时验证候选完成 `npm run ci:offline`、`npm run build`、`npm run build:binary`、全部机制 demo 与公网部署检查。Docker build 由 GitHub Actions 成功覆盖，Render `/healthz` 与预定义 mock demo API 已公网验证；本地 Docker build/run 因开发机未安装 Docker 而未伪造通过。证据见后文“2026-08-05 — 最终证据收口”与 `docs/verification/`。
+- [x] 在不代写学生 reflection 正文的前提下，提交并核验运行时最终交付证据，清除旧占位符；运行时验证候选为 `07e7976942f54db3e0206bde6c1608474b9e92d9`，对应 GitHub Actions run #30994601454 与 NJU GitLab pipeline #317991 均 PASS。
+- [ ] 学生本人完成 `REFLECTION.md` 1500–2500 中文字正文后，将 reflection 与必要证据作为最终提交推送到 GitHub 与 NJU GitLab。
+- [ ] 确认上述 **reflection 最终提交** 对应的最新 GitHub Actions 与 NJU GitLab `unit-test` 均 PASS；不得使用较早运行时验证候选的流水线代替最终提交 CI 证据。
 - [x] 提交：`docs: add ci evidence and final delivery gate`。
 
 Task 17 提交：`fae9940939c24ce5c2c04837bd4c180d9fd7fce8`。增加双 CI 配置、确定性 demo script、README 交付章节、最终证据占位符、reflection 骨架、CI/docs 测试，以及完整 Vitest suite 的 CI 稳定性设置。
@@ -898,7 +893,7 @@ Pre-PR 定向审查修复提交：`5ed0d2e416d741882fb5f6fbae232b251d7b1496`。�
 
 Pre-PR CI 稳定性修复提交：`d14c213ada457c16c3822b0b244f0a9264df87f6`。增加 RED CI 配置覆盖，要求 Vitest 离线 suite 使用一个 worker；随后设置 `maxWorkers: 1`，避免慢 jsdom WebUI project 在完整本地/CI suite 中间歇性饿死 server tests。
 
-Task 17 最终交付证据保持开放，直到记录真实 GitHub Actions、NJU GitLab、Docker/Render、公网 mock WebUI URL、下载后的 Windows artifact smoke 和学生本人撰写的 `REFLECTION.md` 证据。
+Task 17 的运行时交付证据已在后文“2026-08-05 — 最终证据收口”完成；课程最终提交仍保持开放，直到学生本人完成 `REFLECTION.md` 正文，并在该 reflection 最终提交上确认 GitHub Actions 与 NJU GitLab `unit-test` 均 PASS。
 
 ## 2026-08-05 — Task 17 完成后：移除 GitLab DinD 并同步契约
 
