@@ -54,6 +54,15 @@ npm ci
 npm run ci:offline
 ```
 
+### Windows 下 Vitest worker 偶发启动超时
+
+在部分 Windows 本地环境中，全量执行 `npm run ci:offline` 时，Vitest 4 默认的 `forks` worker 偶尔可能出现启动超时。已观察到的现象包括 `webui.test.ts` 报告 `Timeout waiting for worker to respond`，并可能伴随其他测试因调度延迟触发默认的 5 秒测试超时。
+
+该现象目前仅在 Windows 本地测试过程中偶发出现，且无法稳定复现。相关测试文件在隔离运行时均可正常通过；同一环境重新执行完整测试套件也可全部通过。项目在 Linux CI 环境中未观察到该问题。
+
+本项目的确定性机制 demo、TypeScript 构建和 WebUI 构建不受该现象影响。若在 Windows 上遇到此问题，建议首先重新执行测试或单独运行对应测试文件，以区分测试运行器启动延迟与实际功能故障。
+
+
 真实 Provider 实验是可选项。正常测试、演示、CI 和公网 mock-only WebUI 均不需要凭据。
 
 ## CLI 命令参考
