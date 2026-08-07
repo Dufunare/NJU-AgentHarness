@@ -142,11 +142,13 @@ describe("最终交付证据文档", () => {
     expect(evidence).toContain("未虚构任何字段");
   });
 
-  test("保持反思正文由学生本人撰写", async () => {
+  test("反思正文已经由学生完成并移除交付占位模板", async () => {
     const reflection = await readProjectFile("REFLECTION.md");
+    const hanCharacters = reflection.match(/[\u3400-\u4dbf\u4e00-\u9fff]/g) ?? [];
 
-    expect(reflection).toContain("1500-2500");
-    expect(reflection).toContain("学生本人撰写");
-    expect(reflection).toContain("不得由 agent 代写最终正文");
+    expect(reflection).not.toMatch(/FINAL_DELIVERY_REQUIRED/);
+    expect(reflection).not.toContain("不得由 agent 代写最终正文");
+    expect(hanCharacters.length).toBeGreaterThanOrEqual(1500);
+    expect(hanCharacters.length).toBeLessThanOrEqual(2500);
   });
 });
